@@ -171,6 +171,8 @@ public static class Lists
             Open();
         list.AttachedToVisualTree += (_, _) => { if (list.SelectedIndex > 0) list.ScrollIntoView(list.SelectedIndex); };
         var left = new Border { Child = header is null ? list : new DockPanel { Children = { header.Dock(Dock.Top), list } }, Width = listWidth }.Cls("inset");
+        // Selecting the first entry must not scroll the whole page to the list; only keyboard use moves the page along.
+        left.AddHandler(Control.RequestBringIntoViewEvent, (_, e) => { if (!list.IsKeyboardFocusWithin) e.Handled = true; });
         return Ui.Row("Auto,*", 18, left, Ui.Scroll(host.Pad(0, 0, 12, 0))).Also(g => g.Height = height);
     }
 }

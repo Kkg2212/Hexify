@@ -7,6 +7,8 @@ namespace Hexify.Services;
 public static class Cries
 {
     private static Process? _current;
+    /// <summary>Set by the tests, so pressing every button never makes a sound.</summary>
+    public static bool Silent { get; set; }
 
     public static string? Find(PKM pk)
     {
@@ -21,7 +23,14 @@ public static class Cries
 
     public static void Play(PKM pk)
     {
-        if (Find(pk) is not { } file)
+        if (Find(pk) is { } file)
+            PlayFile(file);
+    }
+
+    /// <summary>Plays a sound file, stopping any sound still playing.</summary>
+    public static void PlayFile(string file)
+    {
+        if (Silent)
             return;
         try
         {
