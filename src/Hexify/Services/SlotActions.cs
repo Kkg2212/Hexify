@@ -25,6 +25,7 @@ public static class SlotActions
     public static IEntityEditor Editor { get; set; } = null!;
 
     private static PKM? _copy;
+    public static string? CopiedName => _copy is null ? null : Name(_copy);
     public static bool CanPaste => _copy is not null;
     public static event Action? ClipboardChanged;
     internal static void ClearClipboard() { _copy = null; ClipboardChanged?.Invoke(); }

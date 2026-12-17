@@ -36,10 +36,10 @@ public sealed class SettingsPage : AppPage
             f.Row("Language", f.Pick([.. Loc.Languages.Select(l => l.Name)], () => codes.IndexOf(s.Settings.Startup.Language), v => s.SetLanguage(codes[v]), 190), tip: "Names of Pokémon, moves, items and game text"));
 
         var groups = typeof(AppSettings).GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Where(p => p.PropertyType.IsClass && p.GetCustomAttribute<BrowsableAttribute>()?.Browsable != false && p.Name is not ("SlotExport" or "EntityDb" or "EncounterDb" or "MysteryDb" or "Report" or "Appearance")).ToList();
+            .Where(p => p.PropertyType.IsClass && p.GetCustomAttribute<BrowsableAttribute>()?.Browsable != false && p.Name is not ("SlotExport" or "EntityDb" or "EncounterDb" or "MysteryDb" or "Report" or "Appearance" or "Backup")).ToList();
         var rest = Ui.Section("Everything else", Lists.MasterDetail(f, () => groups, g => Ui.Txt(Loc.Words(g.Name)),
             (df, g) => Ui.V(12, Ui.Txt(Loc.Words(g.Name), "h3"), PropertyPanel.Build(df, () => g.GetValue(s.Settings)!, null, 0, "", 260)), 220, 520));
-        var folder = Ui.Section("Files", Ui.Txt($"Settings and backups are kept in {AppPaths.Root}", "muted wrap"));
+        var folder = Ui.Section("Files", Ui.Txt($"Save replaces the open file without creating a backup. Settings are kept in {AppPaths.Root}", "muted wrap"));
         Content = Ui.Scroll(Ui.V(16, look, rest, folder).Pad(20, 6, 20, 24).MaxW(1500));
     }
 }

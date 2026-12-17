@@ -68,8 +68,10 @@ public abstract class DexEditor : SaveEditor
         var counts = F.Label(() => { int c = _rows.Count(r => Counts(r) && Caught(r)), s = _rows.Count(r => Counts(r) && Seen(r)); return $"{c:N0} caught · {s:N0} seen · {total:N0} in all"; }, "num strong");
         var complete = Ui.Btn("Complete Pokédex", CompletePokedex, "sparkles", "primary").Id("dex-complete-all")
             .Tip("Mark every entry seen and caught, including supported forms, languages and completion flags. Undo restores your previous progress.");
-        var top = Ui.Card(Ui.Row("Auto,*,Auto,Auto", 14, counts, bar.Mid(),
-            Sav.Generation < 8 ? Ui.MenuBtn("Mark many", "list-checks", Bulk, "small").Id("dex-bulk") : null, complete), Header());
+        var progress = Ui.V(7, counts, bar);
+        var actions = Ui.Wrap(8, complete,
+            Sav.Generation < 8 ? Ui.MenuBtn("Mark many", "list-checks", Bulk, "small").Id("dex-bulk") : null);
+        var top = Ui.Card(AdaptiveGrid.Create(340, 2, [progress, actions], 16), Header());
 
         var start = Math.Max(0, _rows.ToList().FindIndex(r => r.Index == _index));
         var list = Lists.MasterDetail(F, () => _shown, Label, (f, r) => Ui.V(14, Detail(f, r)), 300, double.NaN, Ui.V(6, _search, _filter).Pad(8), start, r => _index = r.Index);

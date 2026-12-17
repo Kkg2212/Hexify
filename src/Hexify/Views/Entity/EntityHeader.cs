@@ -121,18 +121,28 @@ public static class EntityHeader
         var copy = Ui.Btn("Copy", () => SlotActions.Copy(ed.PreparePKM()), "copy", "ghost").Id("entity-copy").Stretch();
         var paste = Ui.Btn("Paste", () => { if (ed.Target is { } t) _ = SlotActions.Paste(t); }, "clipboard-paste", "ghost").Id("entity-paste").Stretch();
         var remove = Ui.Btn("Remove", () => { if (ed.Target is { } t) _ = SlotActions.Delete(t); }, "trash-2", "ghost danger").Id("entity-remove").Stretch();
+        var save = Ui.Btn("Apply & save", async () =>
+        {
+            var sav = S.Sav;
+            if (await ed.Apply() && ReferenceEquals(sav, S.Sav))
+                await Files.Save();
+        }, "save").Id("entity-apply-save").Tip("Apply this edit and save all changes to the file");
         void Update()
         {
             bool write = ed.Target?.CanWriteTo(S.Sav) == true;
             bool changed = ed.HasUnappliedChanges;
             copy.IsEnabled = ed.EditsComplete;
             paste.IsEnabled = write && SlotActions.CanPaste;
+            paste.Tip(SlotActions.CopiedName is { } copied
+                ? $"Paste {copied} here" + (ed.IsNew && !changed ? "" : " (asks before replacing)")
+                : "Copy a Pokémon first");
             remove.IsEnabled = write && !ed.IsNew;
             apply.IsEnabled = write && ed.EditsComplete && changed;
+            save.IsVisible = S.HasRealSave && apply.IsEnabled;
             var where = ed.Target is null ? "Select an empty slot" : S.Describe(ed.Target);
             var action = !write ? ed.Target is null ? "" : "Read-only  ·  " : ed.IsNew ? "Add to " : changed ? "Apply to " : "In ";
             var label = action + where;
-            apply.Content = Ui.Hz(7, Ui.Ico(ed.IsNew ? "plus" : changed ? "check" : "circle-check", 16), Ui.Txt(label).MaxW(310).Also(t => t.TextTrimming = TextTrimming.CharacterEllipsis));
+            apply.Content = Ui.Hz(7, Ui.Ico(ed.IsNew ? "plus" : changed ? "check" : "circle-check", 16), Ui.Txt(label).MaxW(save.IsVisible ? 194 : 310).Also(t => t.TextTrimming = TextTrimming.CharacterEllipsis));
             apply.Named(label);
             apply.Classes.Set("primary", write && changed);
         }
@@ -155,7 +165,7 @@ public static class EntityHeader
         ], "", "More actions").Id("entity-more");
         return new Border
         {
-            Padding = new Thickness(14, 10), BorderThickness = new Thickness(0, 1, 0, 0), Child = Ui.V(6, Ui.Row("*,*,*,Auto", 4, copy, paste, remove, more), apply),
+            Padding = new Thickness(14, 10), BorderThickness = new Thickness(0, 1, 0, 0), Child = Ui.V(6, Ui.Row("*,*,*,Auto", 4, copy, paste, remove, more), Ui.Row("*,Auto", 6, apply, save)),
         }.Res(Border.BorderBrushProperty, "Line").Res(Border.BackgroundProperty, "Surface");
     }
 

@@ -11,6 +11,8 @@ public sealed class Session
 
     public AppSettings Settings { get; } = AppSettings.Load();
     public SaveFile Sav { get; private set; } = FakeSaveFile.Default;
+    /// <summary>Hash of the open file as Hexify last read or wrote it. Null when unknown, such as for a blank save.</summary>
+    internal byte[]? FileHash { get; set; }
     public SlotEditor<object> Slots { get; private set; } = new(FakeSaveFile.Default);
     public History History { get; }
     /// <summary>True when a real save file is open, rather than a blank one.</summary>
@@ -30,9 +32,10 @@ public sealed class Session
 
     public static Session Reset() => Current = new Session();
 
-    public void Open(SaveFile sav)
+    public void Open(SaveFile sav, byte[]? fileHash = null)
     {
         Sav = sav;
+        FileHash = fileHash;
         Slots = new SlotEditor<object>(sav);
         History.Clear();
         SlotActions.ClearClipboard();

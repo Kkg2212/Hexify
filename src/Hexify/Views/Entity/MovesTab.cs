@@ -95,8 +95,10 @@ public static class MovesTab
             var type = GameInfo.Strings.types[MoveInfo.GetType(id, p.Context)];
             var max = p.GetMovePP(id, GetPpUps(p, i));
             bool custom = !Session.HaX && ed.Legality is { Parsed: true } la && !la.Info.Moves[i].Valid;
-            return $"{type}    ·    {GetPp(p, i)} / {max} PP" + (custom ? "    ·    Non-standard move" : "");
-        }, "muted small num");
+            int remaining = GetPp(p, i);
+            string usage = remaining == 0 ? "Out of PP" : remaining < max ? $"{max - remaining} PP to restore" : remaining == max ? "Full PP" : "Above usual PP";
+            return $"{type}   ·   {remaining} / {max} PP   ·   {usage}" + (custom ? "   ·   Non-standard move" : "");
+        }, "muted small num wrap");
         return Ui.V(4, Ui.Row("*,Auto,Auto,Auto", 6, move, pp, ups, mark), info.Pad(8, 0, 0, 3));
     }
 

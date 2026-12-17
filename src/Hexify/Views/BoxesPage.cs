@@ -87,15 +87,31 @@ public sealed class BoxesPage : AppPage
         var main = Ui.G("*", "Auto,*", bar.Pad(0, 0, 0, 10).At(0), _center.At(1));
         var body = Ui.Row(party is null ? "*" : "Auto,*", 12, party is null ? [main] : [party, main]);
         var search = Ui.Row("*,Auto,Auto", 6, _search, Ui.Hz(4, _matches, _previous, _next), _space);
-        var hint = Ui.Hz(6, Ui.Ico("plus", 15).Res(Icon.ForegroundProperty, "AccentText"), Ui.Txt("Select an empty slot to add or paste a Pokémon.", "muted small"));
-        return Ui.Scroll(Ui.V(12, search, body, hint, _extra).Pad(16, 4, 16, 20));
+        var add = Ui.Btn("Add Pokémon", SelectEmpty, "plus", "primary").Id("box-add")
+            .Tip("Select the first available slot in this box");
+        var hint = Ui.Row("Auto,*", 12, add, Ui.Txt("Or select any empty slot to create or paste a Pokémon.", "muted small wrap"));
+        return Ui.Scroll(Ui.V(12, search, hint, body, _extra).Pad(16, 4, 16, 20));
+    }
+
+    private void SelectEmpty()
+    {
+        var view = _showAll ? _all.First(b => b.Box == CurrentBox) : _box;
+        var empty = view.Slots.FirstOrDefault(v => v.IsEmpty && !v.ReadOnly && v.Slot?.CanWriteTo(S.Sav) == true);
+        if (empty is null)
+        {
+            Dialogs.Toast("No available slots in this box. Choose another box.", "info");
+            return;
+        }
+        empty.Focus(NavigationMethod.Tab);
+        empty.BringIntoView();
+        _ = SlotActions.View(empty.Slot!);
     }
 
     protected override Size MeasureOverride(Size availableSize)
     {
         // Let the grid use the height that is left, so a whole box is visible without scrolling.
         if (double.IsFinite(availableSize.Height))
-            _box.MaxGridHeight = availableSize.Height - 140;
+            _box.MaxGridHeight = availableSize.Height - 164;
         return base.MeasureOverride(availableSize);
     }
 

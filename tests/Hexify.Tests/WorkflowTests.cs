@@ -65,6 +65,22 @@ public class WorkflowTests
             var reopened = new SAV6XY(File.ReadAllBytes(path));
             Assert.True(reopened.ChecksumsValid);
             Assert.Equal(133, slot.Read(reopened).Species);
+
+            // The combined action must still ask before replacing the occupant.
+            Find<Picker>(shell.Editor, "species").Choose(25);
+            var combined = Find<Button>(shell.Editor, "entity-apply-save");
+            Assert.True(combined.IsVisible);
+            Dialogs.AutoAnswer = (_, _) => 1;
+            combined.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Ux.Settle();
+            Assert.Equal(133, slot.Read(sav).Species);
+            Assert.Equal(133, slot.Read(new SAV6XY(File.ReadAllBytes(path))).Species);
+            Dialogs.AutoAnswer = (_, _) => 0;
+            combined.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            for (int i = 0; i < 50 && (sav.State.Edited || shell.Editor.HasUnappliedChanges); i++)
+                await Ux.Settle(1);
+            Assert.False(sav.State.Edited);
+            Assert.Equal(25, slot.Read(new SAV6XY(File.ReadAllBytes(path))).Species);
         }
         finally { Dialogs.AutoAnswer = null; shell.Close(); }
     });
@@ -175,6 +191,8 @@ public class WorkflowTests
             shell.Navigate("boxes");
             await Ux.Settle();
             var empty = shell.GetVisualDescendants().OfType<SlotView>().First(v => v.Slot is SlotInfoBox && v.IsEmpty);
+            Find<Button>(shell, "box-add").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.True(empty.IsSelected);
             await SlotHost.Click(empty, KeyModifiers.None);
             Assert.True(empty.IsSelected);
             Assert.Equal(0, editor.Pk.Species);

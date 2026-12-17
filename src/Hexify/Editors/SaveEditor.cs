@@ -23,7 +23,7 @@ public abstract class SaveEditor
     protected static string T(string key, string fallback) => Loc.T(key, fallback);
 
     /// <summary>Common page layout: cards in columns that don't stretch too wide to read.</summary>
-    protected static Control Page(params IEnumerable<Control?> cards) => Ui.Scroll(Ui.V(16, cards).Pad(20, 6, 20, 24).Also(c => c.MaxWidth = 1500));
+    protected static Control Page(params IEnumerable<Control?> cards) => Ui.Scroll(Ui.V(16, cards).Pad(20, 6, 20, 24).Also(c => c.MaxWidth = 1640));
 }
 
 public abstract class SaveEditor<T> : SaveEditor where T : class

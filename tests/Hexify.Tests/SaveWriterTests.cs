@@ -12,7 +12,7 @@ public class SaveWriterTests : IDisposable
     public void Dispose() => _directory.Delete(true);
 
     [Fact]
-    public async Task SaveReopensAndPreservesExactBackup()
+    public async Task SaveReopensWithoutCreatingBackups()
     {
         var root = AppPaths.Root;
         try
@@ -31,8 +31,9 @@ public class SaveWriterTests : IDisposable
             session.Edit("Money", () => sav.Money ^= 1);
             Assert.True(await Files.Write(file));
             Assert.False(sav.State.Edited);
-            var backup = Assert.Single(Directory.GetFiles(session.Settings.LocalResources.GetBackupPath()));
-            Assert.True(File.ReadAllBytes(backup).AsSpan().SequenceEqual(original));
+            var folder = session.Settings.LocalResources.GetBackupPath();
+            Assert.False(Directory.Exists(folder) && Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Any());
+            Assert.Empty(_directory.GetFiles("*.tmp"));
             var saved = File.ReadAllBytes(file);
             var reopened = string.IsNullOrEmpty(fixture) ? new SAV6XY(saved) : Assert.IsType<SAV6XY>(SaveUtil.GetSaveFile(saved));
             Assert.Equal(sav.Money, reopened.Money);
@@ -45,9 +46,10 @@ public class SaveWriterTests : IDisposable
     public void RefusesToOverwriteNewerContents()
     {
         var file = At("main");
+        File.WriteAllText(file, "original");
+        var expected = SaveWriter.Fingerprint(file);
         File.WriteAllText(file, "changed externally");
-        File.WriteAllText(At("previous"), "original");
-        Assert.Throws<IOException>(() => SaveWriter.Write(file, [1, 2], file, At("previous")));
+        Assert.Throws<IOException>(() => SaveWriter.Write(file, [1, 2], file, expected));
         Assert.Equal("changed externally", File.ReadAllText(file));
         Assert.Empty(_directory.GetFiles("*.tmp"));
     }
@@ -63,9 +65,9 @@ public class SaveWriterTests : IDisposable
             using var note = new StreamWriter(zip.CreateEntry("other.txt").Open());
             note.Write("keep me");
         }
-        File.Copy(file, At("backup"));
+        var expected = SaveWriter.Fingerprint(file);
         data[123] ^= 1;
-        SaveWriter.Write(file, data, file, At("backup"));
+        SaveWriter.Write(file, data, file, expected);
         using var archive = ZipFile.OpenRead(file);
         using var reader = new StreamReader(archive.GetEntry("other.txt")!.Open());
         Assert.Equal("keep me", reader.ReadToEnd());
@@ -79,8 +81,8 @@ public class SaveWriterTests : IDisposable
     {
         var file = At("main.zip");
         File.WriteAllText(file, "corrupt");
-        File.Copy(file, At("backup"));
-        Assert.Throws<InvalidDataException>(() => SaveWriter.Write(file, [1, 2], file, At("backup")));
+        var expected = SaveWriter.Fingerprint(file);
+        Assert.Throws<InvalidDataException>(() => SaveWriter.Write(file, [1, 2], file, expected));
         Assert.Equal("corrupt", File.ReadAllText(file));
         Assert.Empty(_directory.GetFiles("*.tmp"));
     }
