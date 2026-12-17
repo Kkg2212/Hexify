@@ -31,6 +31,12 @@ public class EditorTests
     private static readonly GameVersion[] Gen9 = [SL];
     private static readonly GameVersion[] Gen9ZA = [ZA];
 
+    // Every tool in other languages, whose names and lists differ in length and content.
+    private static GameVersion[] All => [.. Gen12, .. Gen3, .. Gen4, .. Gen4Johto, .. Gen5, .. Gen6, .. Gen7, .. Gen8, .. Gen9, .. Gen9ZA];
+    [Fact, Trait("Suite", "EditorsJapanese")] public Task OpenInJapanese() => Ux.Run(() => Visit(All, false, "ja"));
+    [Fact, Trait("Suite", "EditorsGerman")] public Task OpenInGerman() => Ux.Run(() => Visit(All, false, "de"));
+    [Fact, Trait("Suite", "EditorsChinese")] public Task OpenInChinese() => Ux.Run(() => Visit(All, false, "zh-Hant"));
+
     [Fact, Trait("Suite", "EditorsGen1to4")] public Task OpenOld() => Ux.Run(() => Visit([.. Gen12, .. Gen3, .. Gen4, .. Gen4Johto], false));
     [Fact, Trait("Suite", "EditorsGen5to7")] public Task OpenMid() => Ux.Run(() => Visit([.. Gen5, .. Gen6, .. Gen7], false));
     [Fact, Trait("Suite", "EditorsGen8to9")] public Task OpenNew() => Ux.Run(() => Visit([.. Gen8, .. Gen9, .. Gen9ZA], false));
@@ -56,7 +62,7 @@ public class EditorTests
         return (parts[0].Length == 0 || parts[0] == v.ToString()) && (parts.Length < 2 || parts[1].Length == 0 || t.Id == parts[1]);
     }
 
-    private static async Task Visit(GameVersion[] games, bool edit)
+    private static async Task Visit(GameVersion[] games, bool edit, string language = "en")
     {
         var problems = new List<string>();
         int pages = 0, touched = 0;
@@ -67,13 +73,15 @@ public class EditorTests
                 var sav = Make(game);
                 if (!tool.Available(sav))
                     continue;
-                var where = $"{game} · {tool.Id}";
+                var where = language == "en" ? $"{game} · {tool.Id}" : $"{game} · {tool.Id} ({language})";
                 try
                 {
                     Session.Reset();
                     App.Startup([]);
                     Dialogs.AutoAnswer = (_, _) => 0;
                     Session.Current.Open(sav);
+                    if (language != "en")
+                        Session.Current.SetLanguage(language);
                     sav.State.Edited = false;
                     var before = SaveSnapshot.Take(sav);
                     var page = new ToolPage(tool);
@@ -94,6 +102,11 @@ public class EditorTests
                 catch (Exception ex)
                 {
                     problems.Add($"{where}: {Short(ex)}");
+                }
+                finally
+                {
+                    if (language != "en")
+                        Session.Current.SetLanguage("en");
                 }
             }
         }
@@ -231,6 +244,9 @@ public class EditorTests
                 {
                     if (!again.ChecksumsValid)
                         problems.Add($"{where}: bad checksums {when}: {again.ChecksumInfo.ReplaceLineEndings(" ")}");
+                    // Saving the file, opening it and saving it again must give the same bytes; otherwise an edit is lost or changed on the way.
+                    else if (!again.Write().Span.SequenceEqual(data.Span))
+                        problems.Add($"{where}: the saved file changes when it is opened and saved again {when}");
                 }
             }
             catch (Exception ex) { problems.Add($"{where}: can't write the save {when} → {Short(ex)}"); }
