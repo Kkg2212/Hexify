@@ -20,7 +20,16 @@ public static partial class EditorRegistry
     static EditorRegistry()
     {
         RegisterCommon();
+        RegisterClassic();
+        RegisterModern();
+        RegisterAdvanced();
     }
 
     static partial void RegisterCommon();
+    /// <summary>Tools for Generations 1 to 5.</summary>
+    static partial void RegisterClassic();
+    /// <summary>Tools for Generations 7 to 9.</summary>
+    static partial void RegisterModern();
+    /// <summary>Raw blocks and other tools for every game.</summary>
+    static partial void RegisterAdvanced();
 }

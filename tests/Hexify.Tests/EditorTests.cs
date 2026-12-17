@@ -1,6 +1,7 @@
 using System.Reflection;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Hexify.Controls;
@@ -18,16 +19,25 @@ namespace Hexify.Tests;
 public class EditorTests
 {
     // Japanese Stadium 1 and Colosseum are missing: the engine cannot create blank ones to test with.
-    private static readonly GameVersion[] Old = [RD, YW, GD, C, Stadium, Stadium2, R, E, FR, XD, RSBOX, D, Pt, HG, BATREV];
-    private static readonly GameVersion[] Mid = [B, B2, X, AS, SN, US, GP];
-    private static readonly GameVersion[] New = [SW, PLA, BD, SL, ZA];
+    // Split so the suites can run side by side.
+    private static readonly GameVersion[] Gen12 = [RD, YW, GD, C, Stadium, Stadium2];
+    private static readonly GameVersion[] Gen3 = [R, E, FR, XD, RSBOX];
+    private static readonly GameVersion[] Gen4 = [D, Pt, HG, BATREV];
+    private static readonly GameVersion[] Gen5 = [B, B2];
+    private static readonly GameVersion[] Gen67 = [X, AS, SN, US, GP];
+    private static readonly GameVersion[] Gen8 = [SW, PLA, BD];
+    private static readonly GameVersion[] Gen9 = [SL, ZA];
 
-    [Fact, Trait("Suite", "EditorsGen1to4")] public Task OpenOld() => Ux.Run(() => Visit(Old, false));
-    [Fact, Trait("Suite", "EditorsGen5to7")] public Task OpenMid() => Ux.Run(() => Visit(Mid, false));
-    [Fact, Trait("Suite", "EditorsGen8to9")] public Task OpenNew() => Ux.Run(() => Visit(New, false));
-    [Fact, Trait("Suite", "EditingGen1to4")] public Task EditOld() => Ux.Run(() => Visit(Old, true));
-    [Fact, Trait("Suite", "EditingGen5to7")] public Task EditMid() => Ux.Run(() => Visit(Mid, true));
-    [Fact, Trait("Suite", "EditingGen8to9")] public Task EditNew() => Ux.Run(() => Visit(New, true));
+    [Fact, Trait("Suite", "EditorsGen1to4")] public Task OpenOld() => Ux.Run(() => Visit([.. Gen12, .. Gen3, .. Gen4], false));
+    [Fact, Trait("Suite", "EditorsGen5to7")] public Task OpenMid() => Ux.Run(() => Visit([.. Gen5, .. Gen67], false));
+    [Fact, Trait("Suite", "EditorsGen8to9")] public Task OpenNew() => Ux.Run(() => Visit([.. Gen8, .. Gen9], false));
+    [Fact, Trait("Suite", "EditingGen1to2")] public Task EditGen12() => Ux.Run(() => Visit(Gen12, true));
+    [Fact, Trait("Suite", "EditingGen3")] public Task EditGen3() => Ux.Run(() => Visit(Gen3, true));
+    [Fact, Trait("Suite", "EditingGen4")] public Task EditGen4() => Ux.Run(() => Visit(Gen4, true));
+    [Fact, Trait("Suite", "EditingGen5")] public Task EditGen5() => Ux.Run(() => Visit(Gen5, true));
+    [Fact, Trait("Suite", "EditingGen6to7")] public Task EditGen67() => Ux.Run(() => Visit(Gen67, true));
+    [Fact, Trait("Suite", "EditingGen8")] public Task EditGen8() => Ux.Run(() => Visit(Gen8, true));
+    [Fact, Trait("Suite", "EditingGen9")] public Task EditGen9() => Ux.Run(() => Visit(Gen9, true));
 
     private static SaveFile Make(GameVersion v) => v == X ? ScreenTests.LoadXY() : SampleSaves.Make(v);
 
@@ -108,10 +118,57 @@ public class EditorTests
         Ui.MenuOpened += OnMenu;
         try
         {
-            // Values first. Detail views can rebuild while this runs, so skip anything no longer on screen.
+            // Every tab and a few entries of every list, so hidden parts of a page get used too.
+            await Visit();
+            foreach (var strip in page.GetVisualDescendants().OfType<TabStrip>().Where(t => t.IsEffectivelyVisible).ToList())
+            {
+                for (int i = 0; i < strip.ItemCount && TopLevel.GetTopLevel(strip) is not null; i++)
+                {
+                    strip.SelectedIndex = i;
+                    await Ux.Settle(1);
+                    await Visit();
+                }
+            }
+            foreach (var list in page.GetVisualDescendants().OfType<ListBox>().Where(l => l.IsEffectivelyVisible && l.ItemCount > 1).Take(3).ToList())
+            {
+                foreach (var i in new[] { list.ItemCount - 1, list.ItemCount / 2 }.Distinct())
+                {
+                    if (TopLevel.GetTopLevel(list) is null)
+                        break;
+                    list.SelectedIndex = i;
+                    await Ux.Settle(1);
+                    await Visit();
+                }
+            }
+            foreach (var m in menus.ToList())
+            {
+                foreach (var i in Flatten(m.Items).Where(i => i.IsEnabled && i.Items.Count == 0))
+                    Try(i, $"menu item {i.Header}", () => i.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)));
+                m.Hide();
+            }
+            await Ux.Settle(2);
+            Dialogs.CloseAll();
+            Verify("after using menus");
+
+            Session.Current.FlushPage?.Invoke();
+            int steps = 0;
+            while (Session.Current.History.CanUndo && steps++ < 50)
+                Session.Current.History.Undo();
+            if (before.Differs(Session.Current.Sav))
+                problems.Add($"{where}: undo didn't bring the save back");
+        }
+        finally
+        {
+            Ui.MenuOpened -= OnMenu;
+        }
+        return count;
+
+        // Values first, then buttons. Detail views can rebuild while this runs, so skip anything no longer on screen.
+        async Task Visit()
+        {
             foreach (var c in page.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && c.IsEffectivelyEnabled).ToList())
             {
-                if (TopLevel.GetTopLevel(c) is null)
+                if (TopLevel.GetTopLevel(c) is null || !c.IsEffectivelyVisible)
                     continue;
                 switch (c)
                 {
@@ -132,8 +189,8 @@ public class EditorTests
                     case CheckBox k:
                         Try(k, "tick", () => k.IsChecked = k.IsChecked != true);
                         break;
-                    case Switch s:
-                        Try(s, "switch", () => s.IsChecked = s.IsChecked != true);
+                    case Switch sw:
+                        Try(sw, "switch", () => sw.IsChecked = sw.IsChecked != true);
                         break;
                     case CalendarDatePicker d:
                         Try(d, "date", () => d.SelectedDate = new DateTime(2020, 2, 29));
@@ -145,32 +202,14 @@ public class EditorTests
 
             foreach (var b in page.GetVisualDescendants().OfType<Button>().Where(b => b is not Picker && b.TemplatedParent is null && b.IsEffectivelyVisible && b.IsEffectivelyEnabled).ToList())
             {
-                if (TopLevel.GetTopLevel(b) is null)
+                if (TopLevel.GetTopLevel(b) is null || !b.IsEffectivelyVisible)
                     continue;
                 Try(b, "click", () => b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)));
-            }
-            foreach (var m in menus.ToList())
-            {
-                foreach (var i in Flatten(m.Items).Where(i => i.IsEnabled && i.Items.Count == 0))
-                    Try(i, $"menu item {i.Header}", () => i.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)));
-                m.Hide();
             }
             await Ux.Settle(2);
             Dialogs.CloseAll();
             Verify("after using buttons");
-
-            Session.Current.FlushPage?.Invoke();
-            int steps = 0;
-            while (Session.Current.History.CanUndo && steps++ < 50)
-                Session.Current.History.Undo();
-            if (before.Differs(Session.Current.Sav))
-                problems.Add($"{where}: undo didn't bring the save back");
         }
-        finally
-        {
-            Ui.MenuOpened -= OnMenu;
-        }
-        return count;
 
         static void Type(NumberBox n, decimal v) => n.Text = n.HexDigits > 0 ? ((ulong)v).ToString("X") : v.ToString(System.Globalization.CultureInfo.InvariantCulture);
         static IEnumerable<MenuItem> Flatten(IEnumerable<object?> items) => items.OfType<MenuItem>().SelectMany(i => Flatten(i.Items).Prepend(i));

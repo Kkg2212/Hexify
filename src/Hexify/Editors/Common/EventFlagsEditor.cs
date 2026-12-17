@@ -6,11 +6,12 @@ using PKHeX.Core;
 
 namespace Hexify.Editors.Common;
 
-/// <summary>Story flags and values for the games that store them as a plain list (Generations 2 to 7).</summary>
-public sealed class EventFlagsEditor<TSave, TWork>(TSave source, GameVersion version, Action? afterEdit = null) : SaveEditor
+/// <summary>Story flags and values for the games that store them as a plain list (Generations 1 to 7).</summary>
+/// <param name="extra">Pages shown before the flags, such as a friendlier view of the same data.</param>
+public sealed class EventFlagsEditor<TSave, TWork>(TSave source, GameVersion version, Action? afterEdit = null, params (string Title, Func<Form, Control> Build)[] extra) : SaveEditor
     where TSave : class, IEventFlagArray, IEventWorkArray<TWork> where TWork : unmanaged, IEquatable<TWork>
 {
-    private static int _tab;
+    private static readonly Dictionary<string, int> Tabs = [];
 
     private static int ToInt(TWork v) => Convert.ToInt32(v);
     private static TWork FromInt(int v) => (TWork)Convert.ChangeType(v, typeof(TWork));
@@ -19,18 +20,27 @@ public sealed class EventFlagsEditor<TSave, TWork>(TSave source, GameVersion ver
     private void Flag(int i, bool v) { source.SetEventFlag(i, v); afterEdit?.Invoke(); }
     private void Work(int i, int v) { source.SetWork(i, FromInt(v)); afterEdit?.Invoke(); }
 
+    /// <summary>Names for the flags and values. Games nobody has documented get none, and are listed by number.</summary>
+    private static EventLabelCollection LabelsFor(TSave source, GameVersion version)
+    {
+        try { return new EventWorkspace<TSave, TWork>(source, version).Labels; }
+        catch (ArgumentOutOfRangeException) { return new EventLabelCollection("none", 0, 0); }
+    }
+
     public override Control Build()
     {
-        var labels = new EventWorkspace<TSave, TWork>(source, version).Labels;
-        var pages = new Control[] { Flags(labels), Values(labels), Compare() };
+        var labels = LabelsFor(source, version);
+        var pages = new List<Control>(extra.Select(e => e.Build(F))) { Flags(labels), Values(labels), Compare() };
+        var titles = extra.Select(e => e.Title).Concat(["Flags", "Values", "Compare two saves"]).ToList();
         var tabs = new TabStrip { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
-        foreach (var t in new[] { "Flags", "Values", "Compare two saves" })
+        foreach (var t in titles)
             tabs.Items.Add(new TabStripItem { Content = t, MinWidth = 110 });
         var host = new Panel();
         foreach (var p in pages)
             host.Children.Add(p);
-        void Show() { _tab = Math.Max(0, tabs.SelectedIndex); for (int i = 0; i < pages.Length; i++) pages[i].IsVisible = i == _tab; }
-        tabs.SelectedIndex = _tab;
+        var key = string.Join('|', titles); // the last tab is remembered per kind of page
+        void Show() { var tab = Tabs[key] = Math.Max(0, tabs.SelectedIndex); for (int i = 0; i < pages.Count; i++) pages[i].IsVisible = i == tab; }
+        tabs.SelectedIndex = Math.Min(Tabs.GetValueOrDefault(key), pages.Count - 1);
         tabs.SelectionChanged += (_, _) => Show();
         Show();
         return Ui.G("*", "Auto,*", tabs.Pad(20, 4, 20, 14).At(0), host.Pad(20, 0, 20, 20).At(1));
