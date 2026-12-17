@@ -1,0 +1,356 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Threading;
+using Hexify.Controls;
+using Hexify.Services;
+using PKHeX.Core;
+
+namespace Hexify.Views;
+
+/// <summary>Boxes, party and every other place the save keeps Pokémon, all on one screen.</summary>
+public sealed class BoxesPage : AppPage
+{
+    private static Session S => Session.Current;
+    public override string Title => S.Sav.HasBox ? Loc.T("Main.Tab_Box", "Boxes") : Loc.T("Main.Tab_PartyBattle", "Party");
+
+    private readonly BoxView _box = new();
+    private readonly BoxView _party = new();
+    private readonly Picker _names = new() { Width = 210, DropWidth = 230 };
+    private readonly TextBox _search = new() { PlaceholderText = "Find Pokémon: name, move, item, shiny, lv50…", MinWidth = 250, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _matches = Ui.Txt("", "muted small num");
+    private readonly Button _next, _previous;
+    private readonly ContentControl _center = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
+    private readonly List<BoxView> _all = [];
+    private readonly List<BoxView> _others = [];
+    private readonly StackPanel _extra = Ui.V(10);
+    private readonly DispatcherTimer _searchTimer;
+    private bool _showAll;
+    private List<(int Box, int Slot)> _hits = [];
+
+    public int CurrentBox { get; private set; }
+
+    public BoxesPage()
+    {
+        _searchTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(220), DispatcherPriority.Background, (_, _) => { _searchTimer!.Stop(); ApplySearch(); }) { IsEnabled = false };
+        _search.TextChanged += (_, _) => { _searchTimer.Stop(); _searchTimer.Start(); };
+        _search.KeyDown += (_, e) => { if (e.Key == Key.Enter) { ApplySearch(); Seek(e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1); e.Handled = true; } else if (e.Key == Key.Escape) { _search.Text = ""; e.Handled = true; } };
+        _search.Id("box-search");
+        _previous = Ui.IconBtn("chevron-up", "Previous match", () => Seek(-1), "ghost small");
+        _next = Ui.IconBtn("chevron-down", "Next match", () => Seek(1), "ghost small");
+        _names.Edited += ShowBox;
+        _names.Id("box-name");
+        CurrentBox = S.Sav.HasBox ? Math.Clamp(S.Sav.CurrentBox, 0, Math.Max(0, S.Sav.BoxCount - 1)) : 0;
+
+        Content = Build();
+        Reload();
+        AttachedToVisualTree += (_, _) => Subscribe(true);
+        DetachedFromVisualTree += (_, _) => Subscribe(false);
+        PointerWheelChanged += OnWheel;
+    }
+
+    private void Subscribe(bool on)
+    {
+        S.SlotsChanged -= OnSlots;
+        S.Reloaded -= Reload;
+        if (SlotActions.Editor is Entity.EntityEditor old)
+            old.TargetChanged -= UpdateSelection;
+        if (!on)
+            return;
+        S.SlotsChanged += OnSlots;
+        S.Reloaded += Reload;
+        if (SlotActions.Editor is Entity.EntityEditor ed)
+            ed.TargetChanged += UpdateSelection;
+    }
+
+    public override IEnumerable<Control> Actions =>
+        S.Sav.HasBox ? [Ui.Hz(4, _search, _matches, _previous, _next)] : [];
+
+    private Control Build()
+    {
+        var sav = S.Sav;
+        Control? party = null;
+        if (sav.HasParty)
+        {
+            party = new Border { Child = Ui.V(10, Ui.Row("*,Auto", 4, Ui.Txt(Loc.T("Main.Tab_PartyBattle", "Party"), "h3"), PartyMenu()), _party) }.Cls("card").Also(b => b.Padding = new Thickness(12));
+            party.VerticalAlignment = VerticalAlignment.Top;
+        }
+        if (!sav.HasBox)
+            return Ui.Scroll(Ui.V(16, party, _extra).Pad(20, 6, 20, 20));
+
+        var left = Ui.IconBtn("chevron-left", "Previous box", () => Step(-1)).Id("box-prev");
+        var right = Ui.IconBtn("chevron-right", "Next box", () => Step(1)).Id("box-next");
+        var view = Ui.IconBtn("layout-grid", "Show all boxes", ToggleAll).Id("box-all");
+        var tools = Ui.MenuBtn("Organize", "wand-sparkles", OrganizeMenu, "small").Id("box-organize");
+        var data = Ui.MenuBtn(null, "ellipsis", DataMenu, "ghost", "Import and export");
+        var bar = Ui.Row("*,Auto,*", 8, Ui.Hz(6, view, tools), Ui.Hz(4, left, _names, right), data.Right());
+        var main = Ui.G("*", "Auto,*", bar.Pad(0, 0, 0, 12).At(0), _center.At(1));
+        var body = Ui.Row(party is null ? "*" : "Auto,*", 18, party is null ? [main] : [party, main]);
+        return Ui.Scroll(Ui.V(18, body, _extra).Pad(20, 6, 20, 20));
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        // Let the grid use the height that is left, so a whole box is visible without scrolling.
+        if (double.IsFinite(availableSize.Height))
+            _box.MaxGridHeight = availableSize.Height - 78;
+        return base.MeasureOverride(availableSize);
+    }
+
+    // Loading
+    private void Reload()
+    {
+        var sav = S.Sav;
+        if (sav.HasBox)
+        {
+            CurrentBox = Math.Clamp(CurrentBox, 0, sav.BoxCount - 1);
+            UpdateNames();
+            if (_showAll) ShowAll();
+            else { _box.ShowBox(CurrentBox); _center.Content = _box; }
+        }
+        if (sav.HasParty)
+            _party.ShowSlots([.. Enumerable.Range(0, 6).Select(i => ((ISlotInfo)new SlotInfoParty(i), (string?)null))], 1, 92);
+        LoadExtra();
+        CountMatches();
+    }
+
+    private void UpdateNames() // the count helps to find free space
+    {
+        var sav = S.Sav;
+        var names = new List<ComboItem>(sav.BoxCount);
+        for (int i = 0; i < sav.BoxCount; i++)
+            names.Add(new ComboItem(S.BoxName(i), i));
+        _names.Items = names;
+        _names.Value = CurrentBox;
+        _names.UpdateText();
+    }
+
+    private void LoadExtra()
+    {
+        _extra.Children.Clear();
+        _others.Clear();
+        var sav = S.Sav;
+        var cards = Ui.Wrap(14);
+
+        if (sav.State.Exportable)
+        {
+            if (sav is IDaycareMulti multi)
+            {
+                for (int i = 0; i < multi.DaycareCount; i++)
+                    cards.Children.Add(DaycareCard(multi[i], multi.DaycareCount > 1 ? $"Daycare {i + 1}" : "Daycare"));
+            }
+            else if (sav is IDaycareStorage one)
+            {
+                cards.Children.Add(DaycareCard(one, Loc.T("Main.GB_Daycare", "Daycare")));
+            }
+
+            // Everything else the save stores outside the boxes, grouped by kind.
+            foreach (var group in sav.GetExtraSlots(Session.HaX).GroupBy(s => Loc.Enum(SafeType(s.Type))))
+            {
+                var view = new BoxView();
+                var slots = group.ToList();
+                view.ShowSlots([.. slots.Select(s => ((ISlotInfo)s, (string?)null))], Math.Min(6, slots.Count), 84);
+                _others.Add(view);
+                cards.Children.Add(new Border { Child = Ui.V(10, Ui.Hz(8, Ui.Txt(group.Key, "h3"), slots.All(s => s.Mutable) || Session.HaX ? null : Ui.Ico("lock", 13).Res(Icon.ForegroundProperty, "Faint").Tip("Read-only: the game manages these")), view) }.Cls("card").Also(b => b.Padding = new Thickness(12)));
+            }
+        }
+        if (cards.Children.Count != 0)
+            _extra.Children.Add(cards);
+    }
+
+    private static StorageSlotType SafeType(StorageSlotType t) => t switch
+    {
+        StorageSlotType.FusedKyurem or StorageSlotType.FusedCalyrex or StorageSlotType.FusedNecrozmaS or StorageSlotType.FusedNecrozmaM => StorageSlotType.Fused,
+        _ => t,
+    };
+
+    private Control DaycareCard(IDaycareStorage d, string title)
+    {
+        var f = new Form();
+        f.Edited += S.Touch;
+        var count = d.DaycareSlotCount;
+        var view = new BoxView();
+        view.ShowSlots([.. Enumerable.Range(0, count).Select(i => ((ISlotInfo)new SlotInfoMisc(d.GetDaycareSlot(i), i) { Type = StorageSlotType.Daycare }, (string?)null))], Math.Min(2, count), 84);
+        _others.Add(view);
+        var rows = Ui.V(6);
+        for (int i = 0; i < count; i++)
+        {
+            var n = i;
+            rows.Children.Add(Ui.Hz(8, f.Toggle(count > 1 ? $"Occupied {i + 1}" : "Occupied", () => d.IsDaycareOccupied(n), v => d.SetDaycareOccupied(n, v)),
+                d is IDaycareExperience x ? f.Num(() => (decimal)x.GetDaycareEXP(n), v => x.SetDaycareEXP(n, (uint)v), 0, uint.MaxValue, 86).Cls("compact").Tip("Experience gained").Named("Experience gained") : null));
+        }
+        if (d is IDaycareEggState egg)
+            rows.Children.Add(f.Toggle(Loc.T("Main.DayCare_HasEgg", "Egg waiting"), () => egg.IsEggAvailable, v => egg.IsEggAvailable = v));
+        if (Seed(d, f) is { } seed)
+            rows.Children.Add(Ui.Hz(8, Ui.Txt(Loc.T("Main.L_DaycareSeed", "Egg seed"), "muted small"), seed));
+        return new Border { Child = Ui.V(10, Ui.Txt(title, "h3"), Ui.Hz(12, view, rows)) }.Cls("card").Also(b => b.Padding = new Thickness(12));
+    }
+
+    private static Control? Seed(IDaycareStorage d, Form f) => d switch
+    {
+        IDaycareRandomState<ushort> s => f.Hex(() => s.Seed, v => s.Seed = (ushort)v, 4, 64).Cls("compact"),
+        IDaycareRandomState<uint> s => f.Hex(() => s.Seed, v => s.Seed = (uint)v, 8, 96).Cls("compact"),
+        IDaycareRandomState<ulong> s => f.Hex(() => s.Seed, v => s.Seed = v, 16, 156).Cls("compact"),
+        IDaycareRandomState<UInt128> s => f.Text(() => s.Seed.ToString("X32"), v => { if (UInt128.TryParse(v, System.Globalization.NumberStyles.HexNumber, null, out var n)) s.Seed = n; }, 32, 268).Cls("mono compact"),
+        _ => null,
+    };
+
+    private void OnSlots(IReadOnlyList<ISlotInfo> slots, SlotTouchType type)
+    {
+        foreach (var v in Views())
+            v.ReloadSlots(slots);
+        CountMatches();
+    }
+
+    private IEnumerable<BoxView> Views() => [_party, .. _showAll ? _all : [_box], .. _others];
+    private void UpdateSelection() { foreach (var v in Views()) v.UpdateSelection(); }
+
+    // Moving between boxes
+    public void ShowBox(int box)
+    {
+        var count = S.Sav.BoxCount;
+        CurrentBox = (box % count + count) % count;
+        if (S.Sav.CurrentBox != CurrentBox)
+            S.Sav.CurrentBox = CurrentBox; // the game opens the PC on this box
+        _names.Value = CurrentBox;
+        if (_showAll) _all.FirstOrDefault(b => b.Box == CurrentBox)?.BringIntoView();
+        else _box.ShowBox(CurrentBox);
+    }
+
+    private void Step(int by) => ShowBox(CurrentBox + by);
+
+    private void OnWheel(object? sender, PointerWheelEventArgs e)
+    {
+        if (_showAll || !S.Sav.HasBox || !_box.IsPointerOver || Math.Abs(e.Delta.X) <= Math.Abs(e.Delta.Y) || Math.Abs(e.Delta.X) < 0.6)
+            return;
+        Step(e.Delta.X > 0 ? -1 : 1); // sideways swipe turns the page
+        e.Handled = true;
+    }
+
+    private void ToggleAll()
+    {
+        _showAll = !_showAll;
+        Reload();
+    }
+
+    private void ShowAll()
+    {
+        _all.Clear();
+        var panel = Ui.Wrap(14);
+        for (int i = 0; i < S.Sav.BoxCount; i++)
+        {
+            var box = i;
+            var view = new BoxView(true) { Width = 296 };
+            view.ShowBox(i);
+            _all.Add(view);
+            var name = Ui.Btn(S.BoxName(i), () => { _showAll = false; CurrentBox = box; Reload(); ShowBox(box); }, null, "link");
+            panel.Children.Add(Ui.V(4, name.Left(), view));
+        }
+        _center.Content = panel;
+    }
+
+    // Search
+    private void ApplySearch()
+    {
+        S.SetFilter(PkmSearch.Parse(_search.Text));
+        CountMatches();
+    }
+
+    private void CountMatches()
+    {
+        _hits = [];
+        if (S.Filter is { } filter && S.Sav.HasBox)
+        {
+            var all = S.Sav.BoxData;
+            var per = S.Sav.BoxSlotCount;
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (all[i].Species != 0 && filter(all[i]))
+                    _hits.Add((i / per, i % per));
+            }
+        }
+        bool on = S.Filter is not null;
+        _matches.Text = !on ? "" : _hits.Count == 1 ? "1 match" : $"{_hits.Count:N0} matches";
+        _matches.IsVisible = _next.IsVisible = _previous.IsVisible = on;
+        _next.IsEnabled = _previous.IsEnabled = _hits.Count != 0;
+    }
+
+    private int _hit = -1;
+
+    private void Seek(int by)
+    {
+        if (_hits.Count == 0)
+            return;
+        _hit = _hit < 0 ? (by > 0 ? Math.Max(0, _hits.FindIndex(h => h.Box >= CurrentBox)) : _hits.Count - 1) : (_hit + by + _hits.Count) % _hits.Count;
+        var (box, slot) = _hits[Math.Min(_hit, _hits.Count - 1)];
+        if (box != CurrentBox || _showAll)
+            ShowBox(box);
+        var view = _showAll ? _all.First(b => b.Box == box) : _box;
+        view.Slots[slot].Focus(NavigationMethod.Tab);
+        view.Slots[slot].BringIntoView();
+    }
+
+    public override void Leaving()
+    {
+        if (S.Filter is not null)
+            S.SetFilter(null);
+    }
+
+    // Menus
+    private static Control PartyMenu() => Ui.MenuBtn(null, "ellipsis", () =>
+    [
+        Ui.Item("Copy team as Showdown sets", () => _ = Files.CopyShowdown([.. S.Sav.PartyData]), "clipboard-copy"),
+    ], "ghost small", "Party options");
+
+    private IEnumerable<Control> DataMenu() =>
+    [
+        Ui.Item("Copy box as Showdown sets", () => _ = Files.CopyShowdown(S.Sav.GetBoxData(CurrentBox)), "clipboard-copy"),
+        Ui.Item("Copy every box as Showdown sets", () => _ = Files.CopyShowdown([.. S.Sav.BoxData]), "clipboard-copy"),
+        Ui.Sep(),
+        Ui.Item("Import a folder of Pokémon…", () => _ = Files.LoadBoxes(), "folder-open"),
+        Ui.Item("Export Pokémon as files…", () => _ = BoxExportSheet.Show(CurrentBox), "folder"),
+        Ui.Sep(),
+        Ui.Item("Save this box as data…", () => _ = Files.SaveBoxData(false), "file-down"),
+        Ui.Item("Save every box as data…", () => _ = Files.SaveBoxData(true), "hard-drive-download"),
+    ];
+
+    private IEnumerable<Control> OrganizeMenu()
+    {
+        string[] icons = ["trash-2", "arrow-down-up", "arrow-up-narrow-wide", "pencil"];
+        for (int i = 0; i < BoxManipUtil.ManipCategories.Length; i++)
+        {
+            var usable = BoxManipUtil.ManipCategories[i].Where(m => m.Usable(S.Sav)).ToList();
+            if (usable.Count == 0)
+                continue;
+            var name = BoxManipUtil.ManipCategoryNames[i];
+            yield return Ui.Sub(Loc.Raw($"Main.mnu_{name}") ?? Loc.Words(name), icons[Math.Min(i, 3)], usable.Select(m =>
+            {
+                var label = Loc.Raw($"Main.mnu_{m.Type}") ?? Loc.Words(m.Type.ToString());
+                return (Control)Ui.Sub(label, null, Ui.Item("This box", () => _ = Organize(m, label, false)), Ui.Item("Every box", () => _ = Organize(m, label, true)));
+            }));
+        }
+        if (S.Sav is IBoxDetailName)
+        {
+            yield return Ui.Sep();
+            yield return Ui.Item("Names and wallpapers…", () => Files.GoTo("tool:box-layout"), "image");
+        }
+    }
+
+    private async Task Organize(IBoxManip manip, string label, bool all)
+    {
+        var sav = S.Sav;
+        var (first, last) = all ? (0, sav.BoxCount - 1) : (CurrentBox, CurrentBox);
+        var where = all ? "every box" : S.BoxName(CurrentBox);
+        if (manip.Type.ToString().StartsWith("Delete", StringComparison.Ordinal) && !await Dialogs.Confirm($"{label}: {where}?", manip.GetPrompt(all), "Delete", danger: true))
+            return;
+        if (sav.IsAnySlotLockedInBox(first, last))
+        {
+            await Dialogs.Alert("Some slots are locked", manip.GetFail(all));
+            return;
+        }
+        int count = 0;
+        var changed = S.Edit($"{label} ({where})", () => count = manip.Execute(sav, new BoxManipParam(first, last, false)));
+        Dialogs.Toast(changed ? $"{label}: {count:N0} Pokémon in {where}" : "Nothing needed to change.", changed ? "check" : "info", changed ? "Undo" : null, S.History.Undo);
+    }
+}

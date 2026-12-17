@@ -1,0 +1,120 @@
+using Avalonia.Controls;
+using Hexify.Controls;
+using Hexify.Services;
+using Hexify.Views;
+using PKHeX.Core;
+
+namespace Hexify.Editors;
+
+/// <summary>A save tool such as Trainer Info or the Bag. Fields write straight into the open save.</summary>
+public abstract class SaveEditor
+{
+    protected static Session S => Session.Current;
+    public SaveFile Sav { get; } = Session.Current.Sav;
+    public Form F { get; } = new();
+
+    /// <summary>Builds the page. Called again after undo, so read everything from the save here.</summary>
+    public abstract Control Build();
+    public virtual IEnumerable<Control> Actions => [];
+
+    /// <summary>Runs a button's change and refreshes every field.</summary>
+    protected void Do(Action change) => F.Set(change);
+
+    protected static string T(string key, string fallback) => Loc.T(key, fallback);
+
+    /// <summary>Common page layout: cards in columns that don't stretch too wide to read.</summary>
+    protected static Control Page(params IEnumerable<Control?> cards) => Ui.Scroll(Ui.V(16, cards).Pad(20, 6, 20, 24).Also(c => c.MaxWidth = 1500));
+}
+
+public abstract class SaveEditor<T> : SaveEditor where T : class
+{
+    /// <summary>The save as the type this tool works on.</summary>
+    protected T Data => (T)(object)Sav;
+}
+
+/// <summary>One entry of the tools list.</summary>
+public sealed record ToolInfo(string Id, string Title, string Icon, string Group, string About, Func<SaveFile, bool> Available, Func<SaveEditor> Create, string? TitleKey = null)
+{
+    public string DisplayTitle => TitleKey is null ? Title : Loc.T(TitleKey, Title);
+}
+
+/// <summary>Hosts a save tool and records everything done on the page as one undo step.</summary>
+public sealed class ToolPage : AppPage
+{
+    private static Session S => Session.Current;
+    private readonly ToolInfo _info;
+    private SaveEditor _editor = null!;
+    private SaveSnapshot _before = null!;
+    private bool _edited, _flushing;
+    private readonly Button _revert;
+
+    public override string Title => _info.DisplayTitle;
+    public override bool ShowsEntity => false;
+    public SaveEditor Editor => _editor;
+
+    public ToolPage(ToolInfo info)
+    {
+        _info = info;
+        _revert = Ui.Btn("Undo changes on this page", Revert, "rotate-ccw", "small").Id("tool-revert");
+        Rebuild();
+        AttachedToVisualTree += (_, _) => { S.Reloaded += OnReloaded; S.FlushPage = Flush; };
+        DetachedFromVisualTree += (_, _) => { S.Reloaded -= OnReloaded; if (S.FlushPage == Flush) S.FlushPage = null; };
+    }
+
+    public override IEnumerable<Control> Actions => [_revert, .. _editor.Actions];
+
+    private void Rebuild()
+    {
+        _before = SaveSnapshot.Take(S.Sav);
+        _edited = false;
+        _revert.IsVisible = false;
+        _editor = _info.Create();
+        _editor.F.Edited += OnEdited;
+        Content = _editor.Build();
+        RaiseHeaderChanged();
+    }
+
+    private void OnEdited()
+    {
+        _edited = true;
+        _revert.IsVisible = true;
+        S.Touch();
+    }
+
+    /// <summary>Turns this page's edits so far into one undo step.</summary>
+    private void Flush()
+    {
+        if (!_edited || _flushing)
+            return;
+        _flushing = true;
+        _edited = false;
+        _revert.IsVisible = false;
+        if (_before.Differs(S.Sav))
+        {
+            var after = SaveSnapshot.Take(S.Sav);
+            S.History.PushSnapshot(Title, _before, after);
+            _before = after;
+        }
+        _flushing = false;
+    }
+
+    private void Revert()
+    {
+        _before.RestoreTo(S.Sav);
+        Rebuild();
+        S.ReloadAll();
+        Dialogs.Toast("Restored this page", "rotate-ccw");
+    }
+
+    private void OnReloaded()
+    {
+        if (!_flushing)
+            Rebuild();
+    }
+
+    public override void Leaving()
+    {
+        Flush();
+        base.Leaving();
+    }
+}

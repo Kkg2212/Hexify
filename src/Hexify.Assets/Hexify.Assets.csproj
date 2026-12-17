@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Image-only assembly: every sprite PKHeX ships, embedded once so the app project builds quickly. -->
+  <PropertyGroup>
+    <RootNamespace>Hexify.Assets</RootNamespace>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="img/**/*.png" LogicalName="img/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+    <EmbeddedResource Include="fonts/**/*.ttf" LogicalName="fonts/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="text/**/*.txt" LogicalName="text/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="byte/**/*" LogicalName="byte/%(Filename)" />
+  </ItemGroup>
+</Project>

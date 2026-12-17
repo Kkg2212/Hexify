@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/src/"><Project Path="src/Hexify/Hexify.csproj" /><Project Path="src/Hexify.Assets/Hexify.Assets.csproj" /></Folder>
+  <Folder Name="/vendor/"><Project Path="vendor/PKHeX/PKHeX.Core/PKHeX.Core.csproj" /></Folder>
+  <Folder Name="/tests/"><Project Path="tests/Hexify.Tests/Hexify.Tests.csproj" /></Folder>
+</Solution>

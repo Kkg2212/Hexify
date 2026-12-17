@@ -1,0 +1,542 @@
+using Avalonia.Controls;
+using Avalonia.Input.Platform;
+using Avalonia.Platform.Storage;
+using PKHeX.Core;
+using static PKHeX.Core.MessageStrings;
+
+namespace Hexify.Services;
+
+/// <summary>Opening, saving and sharing files. Every path that overwrites something makes a backup first.</summary>
+public static class Files
+{
+    private static Session S => Session.Current;
+    /// <summary>The main window; provides file pickers and the clipboard.</summary>
+    public static TopLevel? Top { get; set; }
+    /// <summary>Raised when something asks to see the boxes after data was loaded.</summary>
+    public static event Action<string>? NavigateRequested;
+    public static void GoTo(string page) => NavigateRequested?.Invoke(page);
+
+    private static readonly FilePickerFileType All = new("All files") { Patterns = ["*"], AppleUniformTypeIdentifiers = ["public.data"], MimeTypes = ["*/*"] };
+
+    // Pickers
+    public static List<string> LocalPaths(IEnumerable<IStorageItem>? items)
+        => items?.Select(i => i.TryGetLocalPath()).OfType<string>().ToList() ?? [];
+
+    public static async Task<string?> PickFile(string title, params FilePickerFileType[] types)
+    {
+        if (Top?.StorageProvider is not { } p)
+            return null;
+        var r = await p.OpenFilePickerAsync(new FilePickerOpenOptions { Title = title, FileTypeFilter = [.. types, All] });
+        return LocalPaths(r).FirstOrDefault();
+    }
+
+    public static async Task<string?> PickFolder(string title)
+    {
+        if (Top?.StorageProvider is not { } p)
+            return null;
+        return LocalPaths(await p.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title })).FirstOrDefault();
+    }
+
+    public static async Task<string?> PickSave(string title, string suggestedName, string extension = "", string? folder = null)
+    {
+        if (Top?.StorageProvider is not { } p)
+            return null;
+        var options = new FilePickerSaveOptions { Title = title, SuggestedFileName = PathUtil.CleanFileName(suggestedName), ShowOverwritePrompt = true };
+        if (extension.Length != 0)
+        {
+            options.DefaultExtension = extension;
+            options.FileTypeChoices = [new FilePickerFileType(extension.ToUpperInvariant()) { Patterns = [$"*.{extension}"] }, All];
+        }
+        if (folder is not null && Directory.Exists(folder))
+            options.SuggestedStartLocation = await p.TryGetFolderFromPathAsync(new Uri(folder));
+        return (await p.SaveFilePickerAsync(options))?.TryGetLocalPath();
+    }
+
+    public static async Task<bool> SaveBytes(string title, string name, string extension, byte[] data)
+    {
+        if (await PickSave(title, name, extension) is not { } path)
+            return false;
+        return await TryWrite(path, data);
+    }
+
+    private static async Task<bool> TryWrite(string path, byte[] data)
+    {
+        try
+        {
+            await File.WriteAllBytesAsync(path, data);
+            Dialogs.Toast($"Saved {Path.GetFileName(path)}", "file-down");
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            await Dialogs.Error("Couldn't save the file", ex.Message);
+            return false;
+        }
+    }
+
+    // Opening
+    public static async Task OpenDialog()
+    {
+        if (await PickFile("Open a save file or Pokémon") is { } path)
+            await OpenPath(path);
+    }
+
+    public static async Task<bool> OpenPath(string path)
+    {
+        if (Directory.Exists(path))
+        {
+            await LoadBoxes(path);
+            return true;
+        }
+        byte[] data;
+        try
+        {
+            var info = new FileInfo(path);
+            if (!info.Exists) { await Dialogs.Error("That file no longer exists", path); return false; }
+            if (FileUtil.IsFileTooBig(info.Length)) { await Dialogs.Error("That file is too large to be a save", $"{path}\n{info.Length:N0} bytes"); return false; }
+            if (FileUtil.IsFileTooSmall(info.Length)) { await Dialogs.Error("That file is too small to hold Pokémon data", $"{path}\n{info.Length:N0} bytes"); return false; }
+            data = await File.ReadAllBytesAsync(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            await Dialogs.Error("Couldn't read the file", ex.Message);
+            return false;
+        }
+        return await OpenData(data, path);
+    }
+
+    public static async Task<bool> OpenData(byte[] data, string path)
+    {
+        object? obj;
+        try { obj = FileUtil.GetSupportedFile(data, Path.GetExtension(path), S.Sav); }
+        catch (Exception ex) // malformed input can fail anywhere in the parsers
+        {
+            await Dialogs.Error("Couldn't open the file", path, ex.ToString());
+            return false;
+        }
+        if (obj is not null && await OpenObject(obj, path))
+            return true;
+        var hint = !data.AsSpan().ContainsAnyExcept<byte>(0) ? MsgFileLoadAllZero : !data.AsSpan().ContainsAnyExcept<byte>(0xFF) ? MsgFileLoadAllFFFF : "It isn't a save file, Pokémon or gift that Hexify recognises.";
+        if (obj is null)
+            await Dialogs.Error("Couldn't open this file", $"{hint}\n\n{Path.GetFileName(path)} · {data.Length:N0} bytes");
+        return false;
+    }
+
+    private static async Task<bool> OpenObject(object obj, string path)
+    {
+        switch (obj)
+        {
+            case SaveFile s: return await OpenSave(s, path);
+            case PKM pk: return await OpenPokemon(pk);
+            case IPokeGroup g: return await OpenGroup(g);
+            case MysteryGift g: return await OpenGift(g);
+            case ConcatenatedEntitySet set: return await OpenBoxData(set);
+            case IEncounterConvertible enc: return await OpenPokemon(enc.ConvertToPKM(S.Sav));
+            case SAV3GCMemoryCard gc:
+                if (!await ChooseMemoryCardGame(gc, path))
+                    return true;
+                if (!SaveUtil.TryGetSaveFile(gc, out var sav))
+                    return false;
+                return await OpenSave(sav, path);
+        }
+        return false;
+    }
+
+    public static async Task<bool> OpenPokemon(PKM pk)
+    {
+        var sav = S.Sav;
+        var tmp = EntityConverter.ConvertToType(pk, sav.PKMType, out var c);
+        if (tmp is null)
+        {
+            await Dialogs.Error("This Pokémon can't move to this game", c.GetDisplayString(pk, sav.PKMType));
+            return true;
+        }
+        if (ReferenceEquals(pk, tmp) && sav.State.Exportable)
+            sav.AdaptToSaveFile(tmp);
+        await SlotActions.Editor.Open(tmp, null);
+        return true;
+    }
+
+    private static async Task<bool> OpenGift(MysteryGift g)
+    {
+        if (!g.IsEntity)
+        {
+            await Dialogs.Alert("This gift isn't a Pokémon", "Open Mystery Gifts to add it to a save file.");
+            return true;
+        }
+        return await OpenPokemon(g.ConvertToPKM(S.Sav));
+    }
+
+    private static async Task<bool> OpenGroup(IPokeGroup group)
+    {
+        var box = S.Sav.CurrentBox;
+        if (!S.Sav.HasBox || !await Dialogs.Confirm("Import these Pokémon?", $"They will replace the contents of {S.BoxName(box)}.", "Import"))
+            return true;
+        int skipped = 0;
+        S.Edit($"Import into {S.BoxName(box)}", () => skipped = ImportGroup(group.Contents, S.Sav, box));
+        Dialogs.Toast(skipped > 0 ? $"Imported; {skipped} could not be placed." : $"Imported into {S.BoxName(box)}", "check", "Undo", S.History.Undo);
+        GoTo("boxes");
+        return true;
+    }
+
+    private static int ImportGroup(IEnumerable<PKM> data, SaveFile sav, int box)
+    {
+        int skipped = 0, index = 0;
+        foreach (var x in data)
+        {
+            var i = index++;
+            if (i >= sav.BoxSlotCount || sav.IsBoxSlotOverwriteProtected(box, i) || EntityConverter.ConvertToType(x, sav.PKMType, out _) is not { } pk)
+                skipped++;
+            else
+                sav.SetBoxSlotAtIndex(pk, box, i);
+        }
+        return skipped;
+    }
+
+    private static async Task<bool> OpenBoxData(ConcatenatedEntitySet set)
+    {
+        var sav = S.Sav;
+        var data = set.Data;
+        bool all = sav.GetPCBinary().Length == data.Length, one = !all && sav.GetBoxBinary(sav.CurrentBox).Length == data.Length;
+        if (!all && !one)
+        {
+            await Dialogs.Error("This box data is from a different game", string.Format(MsgSaveCurrentGeneration, sav.Generation));
+            return true;
+        }
+        var target = all ? "every box" : S.BoxName(sav.CurrentBox);
+        if (!await Dialogs.Confirm("Replace box contents?", $"This file replaces everything in {target}.", "Replace", danger: true))
+            return true;
+        if (all ? sav.IsAnySlotLockedInBox(0, sav.BoxCount - 1) : sav.IsAnySlotLockedInBox(sav.CurrentBox, sav.CurrentBox))
+        {
+            await Dialogs.Error("Some slots are locked", all ? MsgSaveBoxImportPCFailBattle : MsgSaveBoxImportBoxFailBattle);
+            return true;
+        }
+        S.Edit($"Replace {target}", () => { if (all) sav.SetPCBinary(data.Span); else sav.SetBoxBinary(data.Span, sav.CurrentBox); });
+        Dialogs.Toast($"Replaced {target}", "check", "Undo", S.History.Undo);
+        return true;
+    }
+
+    private static async Task<bool> ChooseMemoryCardGame(SAV3GCMemoryCard card, string path)
+    {
+        switch (card.GetMemoryCardState())
+        {
+            case MemoryCardSaveStatus.NoPkmSaveGame: await Dialogs.Error("No Pokémon save on this memory card", path); return false;
+            case MemoryCardSaveStatus.DuplicateCOLO or MemoryCardSaveStatus.DuplicateXD or MemoryCardSaveStatus.DuplicateRSBOX:
+                await Dialogs.Error("This memory card has duplicate saves", MsgFileGameCubeDuplicate); return false;
+            case MemoryCardSaveStatus.SaveGameCOLO: card.SelectSaveGame(SaveFileType.Colosseum); return true;
+            case MemoryCardSaveStatus.SaveGameXD: card.SelectSaveGame(SaveFileType.XD); return true;
+            case MemoryCardSaveStatus.SaveGameRSBOX: card.SelectSaveGame(SaveFileType.RSBox); return true;
+            case MemoryCardSaveStatus.MultipleSaveGame:
+                var pick = await Dialogs.Pick("Which game?", "This memory card holds several Pokémon saves.", [MsgGameColosseum, MsgGameXD, MsgGameRSBOX]);
+                if (pick < 0)
+                    return false;
+                card.SelectSaveGame(pick switch { 0 => SaveFileType.Colosseum, 1 => SaveFileType.XD, _ => SaveFileType.RSBox });
+                return true;
+            default: await Dialogs.Error("This memory card can't be read", path); return false;
+        }
+    }
+
+    /// <summary>Asks to keep or drop unsaved work before replacing the open save.</summary>
+    public static async Task<bool> ConfirmLeave()
+    {
+        if (!S.Settings.SlotWrite.ModifyUnset || !S.Sav.State.Edited)
+            return true;
+        if (!S.HasRealSave)
+            return await Dialogs.Confirm("Discard your changes?", "You changed Pokémon in a blank save. They will be lost unless you export them first.", "Discard", danger: true);
+        return await Dialogs.Ask("Save your changes first?", $"{S.Sav.Metadata.FileName} has changes that aren't saved yet.", ["Save", "Don't save", "Cancel"]) switch
+        {
+            0 => await Save(),
+            1 => true,
+            _ => false,
+        };
+    }
+
+    public static async Task<bool> OpenSave(SaveFile sav, string path, bool force = false)
+    {
+        if (!sav.IsVersionValid() && !force)
+        {
+            await Dialogs.Error("This save can't be read", MsgFileLoadSaveLoadFail + "\n" + path);
+            return true;
+        }
+        if (path.Length != 0)
+            sav.Metadata.SetExtraInfo(path);
+        if (await ResolveGen3Version(sav) is not { } resolved)
+            return true;
+        sav = resolved;
+        if (!await ConfirmLeave())
+            return true;
+
+        S.Open(sav);
+        if (path.Length != 0)
+        {
+            BackupOnOpen(sav);
+            S.Settings.Startup.Remember(path);
+            S.Settings.Save();
+            if (FileUtil.IsFileLocked(path))
+                await Dialogs.Alert("This file is write-protected", MsgFileWriteProtectedAdvice);
+            if (!sav.ChecksumsValid)
+                await Dialogs.Alert("This save has checksum errors", "It may be damaged or edited by another tool. Saving from Hexify recalculates every checksum.", sav.ChecksumInfo);
+        }
+        GoTo("home");
+        return true;
+    }
+
+    /// <summary>Generation 3 saves sometimes don't say which game they are from; ask when the engine can't tell.</summary>
+    private static async Task<SaveFile?> ResolveGen3Version(SaveFile sav)
+    {
+        if (sav.Generation <= 3)
+            SaveLanguage.TryRevise(sav);
+        if (!sav.State.Exportable || sav is not SAV3 s3)
+            return sav;
+        if (s3.IsCorruptPokedexFF())
+        {
+            GameVersion[] choices = [GameVersion.R, GameVersion.S, GameVersion.E, GameVersion.FR, GameVersion.LG];
+            var i = await Dialogs.Pick("Which game is this?", "The save doesn't say which Generation 3 game it belongs to.", [.. choices.Select(GameInfo.GetVersionName)], Math.Max(0, Array.IndexOf(choices, s3.Version)));
+            if (i < 0)
+                return null;
+            var s = s3.ForceLoad(choices[i]);
+            if (s is SAV3FRLG fr && !fr.ResetPersonal(choices[i]))
+                return null;
+            if (sav.Metadata.FilePath is { } origin)
+                s.Metadata.SetExtraInfo(origin);
+            return s;
+        }
+        if (s3 is SAV3FRLG frlg && !frlg.Version.IsValidSavedVersion())
+        {
+            GameVersion[] choices = [GameVersion.FR, GameVersion.LG];
+            var i = await Dialogs.Pick("FireRed or LeafGreen?", "Both games use the same save format.", [.. choices.Select(GameInfo.GetVersionName)]);
+            return i >= 0 && frlg.ResetPersonal(choices[i]) ? frlg : null;
+        }
+        return sav;
+    }
+
+    public static async Task NewBlank(GameVersion version)
+    {
+        if (!await ConfirmLeave())
+            return;
+        S.Open(BlankSaveFile.Get(version, S.Sav is FakeSaveFile ? null : S.Sav));
+        GoTo("home");
+    }
+
+    // Saving
+    private static void BackupOnOpen(SaveFile sav)
+    {
+        if (!S.Settings.Backup.BAKEnabled || !sav.State.Exportable || sav.Metadata.FilePath is not { } src || !File.Exists(src))
+            return;
+        try
+        {
+            var dir = AppPaths.Ensure(S.Settings.LocalResources.GetBackupPath());
+            var name = sav.Metadata.GetBackupFileName(dir);
+            if (!File.Exists(name))
+                File.Copy(src, name);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Dialogs.Toast($"No backup was made: {ex.Message}", "triangle-alert", bad: true);
+        }
+    }
+
+    /// <summary>Copies the file about to be overwritten into the backup folder. Returns the copy's path.</summary>
+    private static string BackupBeforeWrite(string path)
+    {
+        var dir = AppPaths.Ensure(S.Settings.LocalResources.GetBackupPath());
+        var stamp = File.GetLastWriteTime(path).ToString("yyyy-MM-dd HH.mm.ss");
+        var name = Path.Combine(dir, PathUtil.CleanFileName($"{Path.GetFileName(path)} [{S.Sav.OT} ({S.Sav.Version})] before {stamp}.bak"));
+        for (int i = 2; File.Exists(name) && !SameContent(name, path); i++)
+            name = Path.ChangeExtension(name, null).Split(" #")[0] + $" #{i}.bak";
+        if (!File.Exists(name))
+            File.Copy(path, name);
+        return name;
+    }
+
+    private static bool SameContent(string a, string b) => new FileInfo(a).Length == new FileInfo(b).Length && File.ReadAllBytes(a).AsSpan().SequenceEqual(File.ReadAllBytes(b));
+
+    /// <summary>Writes the save back to where it came from, after backing up the old file.</summary>
+    public static async Task<bool> Save()
+    {
+        var sav = S.Sav;
+        if (!sav.State.Exportable)
+            return await SaveAs();
+        if (S.Settings.Advanced.SaveExportForceSaveAs || sav.Metadata.IsBackup || !File.Exists(sav.Metadata.FilePath))
+            return await SaveAs();
+        if (!await ReadyToWrite())
+            return false;
+        return await Write(sav.Metadata.FilePath!);
+    }
+
+    public static async Task<bool> SaveAs()
+    {
+        var sav = S.Sav;
+        if (!sav.State.Exportable)
+        {
+            await Dialogs.Alert("This is a blank save", "Games can't load it, so there is nothing to export. Save Pokémon as files instead, or open a real save.");
+            return false;
+        }
+        if (!await ReadyToWrite())
+            return false;
+        if (await PickSave("Save a copy as", sav.Metadata.FileName ?? "main", "", sav.Metadata.FileFolder) is not { } path)
+            return false;
+        return await Write(path);
+    }
+
+    private static async Task<bool> ReadyToWrite()
+    {
+        if (S.Settings.Advanced.SaveExportCheckUnsavedEntity && SlotActions.Editor.HasUnappliedChanges)
+        {
+            switch (await Dialogs.Ask("Include the Pokémon you're editing?", "Changes in the Pokémon editor haven't been applied to a slot yet.", ["Apply and save", "Save without them", "Cancel"]))
+            {
+                case 0: if (!await SlotActions.Editor.Apply()) return false; break;
+                case 1: break;
+                default: return false;
+            }
+        }
+        if (S.Sav is IStorageCleanup b && b.FixStoragePreWrite())
+            S.ReloadAll();
+        return true;
+    }
+
+    internal static async Task<bool> Write(string path)
+    {
+        var session = S;
+        var sav = session.Sav;
+        string? backup = null;
+        try
+        {
+            if (File.Exists(path))
+                backup = BackupBeforeWrite(path);
+            var flags = sav.Metadata.GetSuggestedFlags(Path.GetExtension(path.AsSpan()));
+            var data = sav.Write(flags).ToArray();
+            var source = sav.Metadata.FilePath;
+            bool changed = false;
+            void OnTouched() => changed = true;
+            session.Touched += OnTouched;
+            try { await Task.Run(() => SaveWriter.Write(path, data, source, backup)); }
+            finally { session.Touched -= OnTouched; }
+            if (changed || session != S || sav != S.Sav)
+            {
+                Dialogs.Toast("Exported the earlier version. Newer changes are still unsaved.", "info");
+                return false;
+            }
+            sav.Metadata.SetExtraInfo(path);
+            S.MarkSaved();
+            S.Settings.Startup.Remember(path);
+            S.Settings.Save();
+            Dialogs.Toast(backup is null ? $"Saved {Path.GetFileName(path)}" : $"Saved {Path.GetFileName(path)}. The previous version is in your backups.", "save");
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            await Dialogs.Error("Couldn't write the save", $"{ex.Message}\n\n{(backup is null ? "Nothing was changed." : $"Your previous file is safe at:\n{backup}")}");
+            return false;
+        }
+    }
+
+    public static async Task ExportBackup()
+    {
+        var m = S.Sav.Metadata;
+        if (m.FilePath is not { } file || !File.Exists(file))
+        {
+            await Dialogs.Error("The original file can't be found", m.FilePath ?? "");
+            return;
+        }
+        if (await PickSave("Copy the original file to", m.BAKName) is { } path)
+            await TryWrite(path, await File.ReadAllBytesAsync(file));
+    }
+
+    // Pokémon files
+    public static async Task SavePokemon(PKM pk)
+    {
+        var ext = pk.Extension;
+        bool encrypted = pk.Format >= 3 && ext.StartsWith('p');
+        if (await PickSave("Save Pokémon", pk.FileName, ext) is not { } path)
+            return;
+        pk = pk.Clone();
+        var data = new byte[pk.SIZE_PARTY];
+        if (encrypted && Path.GetExtension(path).StartsWith(".ek", StringComparison.OrdinalIgnoreCase))
+            pk.WriteEncryptedDataParty(data);
+        else
+            pk.WriteDecryptedDataParty(data);
+        await TryWrite(path, data);
+    }
+
+    // Clipboard
+    public static async Task Copy(string text, string message)
+    {
+        if (Top?.Clipboard is { } c)
+            await c.SetTextAsync(text);
+        LastCopied = text;
+        Dialogs.Toast(message, "clipboard-copy");
+    }
+
+    public static string? LastCopied { get; private set; }
+    public static async Task<string> Paste() => Top?.Clipboard is { } c ? await c.TryGetTextAsync() ?? "" : "";
+
+    private static BattleTemplateExportSettings ShowdownSettings(EntityContext context)
+        => S.Settings.BattleTemplate.Export.GetSettings(Language.GetLanguageValue(Loc.Language), context);
+
+    public static string GetShowdown(IEnumerable<PKM> pks)
+        => ShowdownParsing.GetShowdownSets(pks.Where(p => p.Species != 0), Environment.NewLine + Environment.NewLine, ShowdownSettings(S.Sav.Context));
+
+    public static async Task CopyShowdown(IReadOnlyList<PKM> pks)
+    {
+        var text = GetShowdown(pks);
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            Dialogs.Toast("There are no Pokémon to copy.", "info", bad: true);
+            return;
+        }
+        await Copy(text, pks.Count(p => p.Species != 0) == 1 ? "Copied as a Showdown set" : "Copied as a Showdown team");
+    }
+
+    /// <summary>Applies a Showdown set from the clipboard to the Pokémon in the editor.</summary>
+    public static async Task ImportShowdown(string? text = null)
+    {
+        text ??= await Paste();
+        var set = BattleTemplateTeams.TryGetSets(text).FirstOrDefault();
+        if (set is null || set.Species == 0)
+        {
+            text = await Dialogs.Input("Paste a Showdown set", "The clipboard doesn't contain one. Paste or type it here.", "", true);
+            set = text is null ? null : BattleTemplateTeams.TryGetSets(text).FirstOrDefault();
+            if (set is null || set.Species == 0)
+                return;
+        }
+        var preview = set.GetText(ShowdownSettings(set.Context));
+        string? bad = null;
+        if (set.InvalidLines.Count != 0)
+        {
+            var loc = BattleTemplateParseErrorLocalization.Get(Loc.Language);
+            bad = "These lines will be ignored:\n" + string.Join('\n', set.InvalidLines.Select(l => l.Humanize(loc)));
+        }
+        if (await Dialogs.Ask("Use this set?", preview, ["Use set", "Cancel"], details: bad) != 0)
+            return;
+        var pk = SlotActions.Editor.PreparePKM();
+        pk.ApplySetDetails(set);
+        SlotActions.Editor.PopulateFields(pk);
+        Dialogs.Toast($"Loaded {GameInfo.Strings.Species[set.Species]}", "clipboard-paste");
+    }
+
+    // Boxes in bulk
+    public static async Task LoadBoxes(string? path = null)
+    {
+        var sav = S.Sav;
+        if (!sav.HasBox)
+            return;
+        path ??= await PickFolder("Choose a folder of Pokémon files");
+        if (path is null || !Directory.Exists(path))
+            return;
+        var mode = await Dialogs.Ask("Import every Pokémon in this folder?", $"{path}\n\nThey are placed from {S.BoxName(sav.CurrentBox)} onwards, skipping occupied slots.", ["Add to boxes", "Clear boxes first", "Cancel"]);
+        if (mode is not (0 or 1))
+            return;
+        string result = "";
+        S.Edit("Import folder", () => sav.LoadBoxes(path, out result, sav.CurrentBox, mode == 1));
+        Dialogs.Toast(result.ReplaceLineEndings(" "), "folder-open", "Undo", S.History.Undo);
+        GoTo("boxes");
+    }
+
+    public static async Task SaveBoxData(bool all)
+    {
+        var sav = S.Sav;
+        var box = sav.CurrentBox;
+        await SaveBytes("Save box data", all ? "pcdata.bin" : $"boxdata {S.BoxName(box)}.bin", "bin", all ? sav.GetPCBinary() : sav.GetBoxBinary(box));
+    }
+}

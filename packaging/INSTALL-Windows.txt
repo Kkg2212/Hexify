@@ -1,0 +1,9 @@
+HEXIFY FOR WINDOWS (Windows 10 or 11, 64-bit)
+
+1. Right-click the zip and choose "Extract All".
+2. Open the Hexify folder and run Hexify.exe.
+3. If Windows shows "Windows protected your PC", press "More info", then "Run anyway".
+   It appears because the app has no paid certificate.
+
+Nothing else has to be installed. New versions install themselves when you close the app.
+Keep a copy of your save file before editing. Close the emulator first.

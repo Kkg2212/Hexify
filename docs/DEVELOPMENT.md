@@ -1,0 +1,42 @@
+# Working on Hexify
+
+Hexify is a Pokémon save editor: PKHeX's engine with a new cross-platform interface.
+
+## Notes
+
+Build in a separate output folder when another build is running: `HEXIFY_ARTIFACTS=/some/temp/dir scripts/test.sh`.
+
+The existing entity sheets `TextBytesSheet.cs` and `RecordSheets.cs` cover name bytes, technical records, move shop and Plus moves. The legality tab uses `LegalityView`. QR import uses ZXing.Net locally and export uses QRCoder.
+
+The safety tests use generated saves by default. To repeat the X/Y checks, set `HEXIFY_XY_FIXTURE` to a **copy** of a save with a party member and run `scripts/test.sh SessionSafety SaveWriter EntityIntegration`. The fixture is read into memory. File export tests use a separate temporary directory.
+
+## Layout
+
+| Path | What it is |
+| --- | --- |
+| `vendor/PKHeX` | PKHeX.Core, unmodified (see `UPSTREAM.txt`). All save formats, encryption, checksums and legality live here. |
+| `vendor/xbrz-sharp` | Pixel-art upscaler used for sharp sprites. |
+| `src/Hexify.Assets` | Every PKHeX image, its translations and fonts, embedded in one resource assembly. |
+| `src/Hexify/Sprites` | Finds and composes images. Port of PKHeX.Drawing to SkiaSharp. |
+| `src/Hexify/Services` | Settings, the open save (`Session`), undo, files, dialogs, translations. |
+| `src/Hexify/Controls` | Reusable controls. `Form` binds a field to a getter and a setter. |
+| `src/Hexify/Views` | Screens. `Views/Entity` is the Pokémon editor. |
+| `src/Hexify/Editors` | Save tools for each game, listed in `EditorRegistry`. |
+| `tests/Hexify.Tests` | Engine and interface tests. `Ux.Shot` saves Retina screenshots to `artifacts/shots`. |
+
+## Releases and updates
+
+`scripts/release.sh "what changed"` commits and pushes. Any push to `main` that changes the app runs `.github/workflows/release.yml`: it picks the version, runs the tests, builds the installers, makes a real copy update itself on Windows and macOS (`scripts/test-update.py`), and only then publishes the release. If a step fails, nothing is published and nobody's app changes.
+
+The version is the one in `Directory.Build.props`, or the last release plus 0.0.1 if that is already out. Add `[skip ci]` to a commit message to push without releasing.
+
+`Services/Updater.cs` reads the latest GitHub release when the app starts, checks the download against the SHA-256 GitHub reports, and unpacks it to the `updates` folder. When the app closes, the new version replaces the old one. Keep the file names made by `scripts/package.sh` and the `--apply-update` arguments stable: installed copies depend on them.
+
+The `Pages` suite needs `HEXIFY_XY_FIXTURE`, and the two Gen 1-4 editor suites have known failures, so the workflow leaves those three out. Run `Pages` yourself before releasing.
+
+## Rules
+
+- Never test with an original save. Tests work on copies.
+- Fields write straight into the model. After every edit the whole `Form` re-reads its values, so there is no separate "load" and "save" code to keep in sync.
+- Whole-save edits go through `Session.Edit(label, change)`, slot edits through `Session.Write/Delete/Swap/...`. Both are undoable.
+- A page that is opened and closed without an edit must leave the save byte-for-byte identical. `EditorTests` checks this for every tool and every game.

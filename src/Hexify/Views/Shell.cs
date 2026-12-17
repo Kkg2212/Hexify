@@ -1,0 +1,464 @@
+using System.Diagnostics;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Hexify.Controls;
+using Hexify.Editors;
+using Hexify.Services;
+using Hexify.Views.Entity;
+using PKHeX.Core;
+
+namespace Hexify.Views;
+
+/// <summary>The main window: navigation on the left, the page in the middle, the Pokémon editor on the right.</summary>
+public sealed class Shell : Window
+{
+    private static Session S => Session.Current;
+    private static readonly KeyModifiers Cmd = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+
+    private readonly StackPanel _nav = Ui.V(2);
+    private readonly StackPanel _navBottom = Ui.V(2);
+    private readonly ContentControl _page = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
+    private readonly TextBlock _title = Ui.Txt("", "h1").Also(t => t.FontSize = 20);
+    private readonly StackPanel _actions = Ui.Hz(8);
+    private readonly Button _undo, _redo, _save, _toggleEntity;
+    private readonly ContentControl _saveCard = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+    private readonly Border _entityPanel;
+    private readonly LayoutTransformControl _zoom = new();
+    private readonly EntityEditor _editor = new();
+    private bool _entityHidden;
+    private AppPage? _current;
+    public string CurrentKey { get; private set; } = "";
+    public AppPage? CurrentPage => _current;
+    public EntityEditor Editor => _editor;
+
+    public Shell()
+    {
+        Title = "Hexify";
+        base.Icon = new WindowIcon(Avalonia.Platform.AssetLoader.Open(new Uri("avares://Hexify/Assets/icon.png")));
+        MinWidth = 1080; MinHeight = 680;
+        Width = Math.Max(MinWidth, S.Settings.Appearance.WindowWidth);
+        Height = Math.Max(MinHeight, S.Settings.Appearance.WindowHeight);
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        bool mac = OperatingSystem.IsMacOS();
+        if (mac)
+        {
+            ExtendClientAreaToDecorationsHint = true;
+            ExtendClientAreaTitleBarHeightHint = 52;
+        }
+        SlotActions.Editor = _editor;
+        Files.Top = this;
+
+        // Sidebar
+        var side = new Border
+        {
+            Width = 226, BorderThickness = new Thickness(0, 0, 1, 0), Padding = new Thickness(12, mac ? 44 : 14, 12, 12),
+            Child = Ui.G("*", "Auto,*,Auto", _saveCard.At(0), Ui.Scroll(_nav).Pad(0, 12, 0, 8).At(1), _navBottom.At(2)),
+        }.Res(Border.BackgroundProperty, "SidebarBg").Res(Border.BorderBrushProperty, "Line");
+        MakeDraggable(side);
+
+        // Top bar
+        _undo = Ui.IconBtn("undo-2", "Undo", () => S.History.Undo()).Id("undo");
+        _redo = Ui.IconBtn("redo-2", "Redo", () => S.History.Redo()).Id("redo");
+        _save = Ui.Btn("Save", () => _ = Files.Save(), "save", "primary").Id("save");
+        _toggleEntity = Ui.IconBtn("panel-right", "Show or hide the Pokémon editor", () => { _entityHidden = !_entityHidden; UpdateEntityPanel(); });
+        var find = Ui.IconBtn("search", $"Find anything ({(mac ? "⌘" : "Ctrl+")}K)", () => _ = CommandPalette.Show(this)).Id("palette");
+        var bar = new Border
+        {
+            Height = 60, Padding = new Thickness(20, 0, 16, 0),
+            Child = Ui.Row("*,Auto,Auto", 12, _title, _actions, Ui.Hz(4, find, _undo, _redo, _toggleEntity, _save.Pad(6, 0, 0, 0))),
+        };
+        MakeDraggable(bar);
+
+        _entityPanel = new Border { Width = 452, BorderThickness = new Thickness(1, 0, 0, 0), Child = _editor }.Res(Border.BackgroundProperty, "Surface").Res(Border.BorderBrushProperty, "Line");
+        var layout = Ui.G("Auto,*,Auto", "Auto,*", side.At(0, 0, 2), bar.At(0, 1), _page.At(1, 1), _entityPanel.At(0, 2, 2));
+        var dialogs = new Panel();
+        var toasts = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 24) };
+        Dialogs.Layer = dialogs;
+        Dialogs.ToastLayer = toasts;
+        _zoom.Child = new Grid { Children = { layout, toasts, dialogs } };
+        Content = _zoom;
+
+        DragDrop.SetAllowDrop(this, true);
+        DragDrop.AddDragOverHandler(this, (_, e) => { if (!e.Handled) e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None; });
+        DragDrop.AddDropHandler(this, async (_, e) => { if (!e.Handled && Files.LocalPaths(e.DataTransfer.TryGetFiles()) is { Count: > 0 } p) await Files.OpenPath(p[0]); });
+        AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
+
+        S.Touched += UpdateState;
+        S.SaveLoaded += OnSaveLoaded;
+        S.Reloaded += () => { BuildNav(); UpdateState(); };
+        Files.NavigateRequested += Navigate;
+        Updater.Changed += OnUpdateChanged;
+        ApplyAppearance();
+        if (mac)
+            NativeMenu.SetMenu(this, MacMenu());
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        Files.NavigateRequested -= Navigate;
+        Updater.Changed -= OnUpdateChanged;
+        base.OnClosed(e);
+    }
+
+    /// <summary>Opens the first save, or a blank one so the Pokémon editor is usable right away.</summary>
+    public async Task Start(string[] files)
+    {
+        S.Open(BlankSaveFile.Get(S.Settings.Startup.DefaultSaveVersion, null));
+        Navigate("home");
+        var path = files.FirstOrDefault(File.Exists);
+        path ??= S.Settings.Startup.AutoLoadSaveOnStartup switch
+        {
+            SaveFileLoadSetting.LastLoaded => S.Settings.Startup.RecentlyLoaded.FirstOrDefault(File.Exists),
+            SaveFileLoadSetting.RecentBackup => await Task.Run(() => { using var cts = new CancellationTokenSource(5000); return SaveFinder.TryDetectSaveFile(cts.Token, out var s) ? s.Metadata.FilePath : null; }),
+            _ => null,
+        };
+        if (path is not null)
+            await Files.OpenPath(path);
+    }
+
+    // Updates
+
+    /// <summary>Whether the computer is shutting down, when there is no time to install an update.</summary>
+    public bool SystemShutdown { get; private set; }
+    private UpdateStatus _updateShown;
+
+    /// <summary>Says when a new version was installed, and looks for the next one.</summary>
+    public async Task StartUpdates()
+    {
+        var s = S.Settings.Startup;
+        var now = Updater.Current.ToString(3);
+        if (s.Version != now)
+        {
+            if (Version.TryParse(s.Version, out var before) && before < Updater.Current)
+                Dialogs.Toast($"Hexify was updated to {now}.", "sparkles", "What's new", () => OpenWeb($"{Updater.ProjectPage}/releases/tag/v{now}"));
+            s.Version = now;
+            S.Settings.Save();
+        }
+        await Task.Run(Updater.CleanUp);
+        if (s.UpdateAutomatically)
+            await Updater.Run();
+    }
+
+    private void OnUpdateChanged()
+    {
+        if (Updater.State == _updateShown)
+            return; // only the progress changed
+        _updateShown = Updater.State;
+        BuildNav();
+        if (Updater.State == UpdateStatus.Ready)
+            Dialogs.Toast($"Hexify {Updater.Update!.Version.ToString(3)} is ready. It installs when you close the app.", "download", "Restart now", RestartToUpdate);
+        else if (Updater.State == UpdateStatus.Manual)
+            Dialogs.Toast($"Hexify {Updater.Update!.Version.ToString(3)} is available.", "download", "Download", () => OpenWeb(Updater.Update.Page));
+    }
+
+    public void RestartToUpdate()
+    {
+        Updater.RestartAfterInstall = true;
+        Close();
+    }
+
+    public static void OpenWeb(string url)
+    {
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose(); }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { Dialogs.Toast($"Couldn't open {url}", "triangle-alert", bad: true); }
+    }
+
+    private void OnSaveLoaded()
+    {
+        BuildNav();
+        UpdateState();
+    }
+
+    // Navigation
+    private void BuildNav()
+    {
+        var sav = S.Sav;
+        _nav.Children.Clear();
+        _navBottom.Children.Clear();
+        void Add(Panel to, string key, string text, string icon)
+        {
+            var b = new Button { Content = Ui.Row("Auto,*", 11, Ui.Ico(icon, 17), Ui.Txt(text)) }.Cls("nav").Named(text).Id($"nav-{key}");
+            b.Click += (_, _) => Navigate(key);
+            b.Classes.Set("active", key == CurrentKey);
+            b.Tag = key;
+            to.Children.Add(b);
+        }
+        void Head(string text) => _nav.Children.Add(Ui.Txt(text, "faint caption strong").Pad(10, 14, 0, 4));
+
+        Add(_nav, "home", S.HasRealSave ? "Overview" : "Home", "house");
+        if (sav.HasBox || sav.HasParty)
+            Add(_nav, "boxes", sav.HasBox ? Loc.T("Main.Tab_Box", "Boxes") : Loc.T("Main.Tab_PartyBattle", "Party"), "boxes");
+        var tools = EditorRegistry.For(sav).ToDictionary(t => t.Id);
+        foreach (var id in new[] { "trainer", "bag", "pokedex", "events", "gifts" })
+        {
+            if (tools.TryGetValue(id, out var t))
+                Add(_nav, "tool:" + id, t.DisplayTitle, t.Icon);
+        }
+        if (tools.Count != 0)
+            Add(_nav, "tools", "All tools", "layout-grid");
+
+        Head("LIBRARY");
+        Add(_nav, "db", Loc.T("Main.Menu_Database", "Pokémon database"), "database");
+        Add(_nav, "encounters", Loc.T("Main.Menu_EncDatabase", "Encounters"), "map-pin");
+        Add(_nav, "giftdb", "Gift database", "gift");
+        if (sav.HasBox)
+        {
+            Head("BULK");
+            Add(_nav, "batch", Loc.T("Main.Menu_BatchEditor", "Batch editor"), "wand-sparkles");
+            Add(_nav, "report", Loc.T("Main.Menu_Report", "Box report"), "table-2");
+        }
+        if (Updater.State is UpdateStatus.Ready or UpdateStatus.Manual)
+        {
+            bool ready = Updater.State == UpdateStatus.Ready;
+            var text = ready ? "Restart to update" : "Download update";
+            _navBottom.Children.Add(Ui.Btn(text, () => { if (ready) RestartToUpdate(); else OpenWeb(Updater.Update!.Page); }, "download", "primary").Stretch()
+                .Tip($"Hexify {Updater.Update!.Version.ToString(3)}").Id("update").Pad(0, 0, 0, 8));
+        }
+        Add(_navBottom, "settings", Loc.T("Main.Menu_Settings", "Settings"), "settings");
+        Add(_navBottom, "about", "About and licenses", "info");
+    }
+
+    private AppPage? Create(string key) => key switch
+    {
+        "home" => new HomePage(),
+        "boxes" => new BoxesPage(),
+        "tools" => new ToolsPage(),
+        "db" => new DatabasePage(),
+        "encounters" => new EncountersPage(),
+        "giftdb" => new GiftDatabasePage(),
+        "batch" => new BatchPage(),
+        "report" => new ReportPage(),
+        "settings" => new SettingsPage(this),
+        "about" => new AboutPage(),
+        _ when key.StartsWith("tool:", StringComparison.Ordinal) && EditorRegistry.Find(key[5..]) is { } t && t.Available(S.Sav) => new ToolPage(t),
+        _ => null,
+    };
+
+    public void Navigate(string key)
+    {
+        if (Create(key) is not { } page)
+            return;
+        if (_current is not null)
+        {
+            _current.HeaderChanged -= UpdateHeader;
+            _current.Leaving();
+        }
+        CurrentKey = key;
+        _current = page;
+        page.HeaderChanged += UpdateHeader;
+        _page.Content = page;
+        foreach (var b in _nav.Children.Concat(_navBottom.Children).OfType<Button>())
+            b.Classes.Set("active", (string?)b.Tag == key || b.Tag is "tools" && key.StartsWith("tool:", StringComparison.Ordinal) && !_nav.Children.Any(c => (string?)c.Tag == key));
+        UpdateHeader();
+        UpdateEntityPanel();
+        UpdateState();
+    }
+
+    private void UpdateHeader()
+    {
+        _title.Text = _current?.Title;
+        _actions.Children.Clear();
+        foreach (var a in _current?.Actions ?? [])
+        {
+            (a.Parent as Panel)?.Children.Remove(a);
+            _actions.Children.Add(a);
+        }
+    }
+
+    private void UpdateEntityPanel()
+    {
+        bool useful = _current?.ShowsEntity == true;
+        _toggleEntity.IsVisible = useful;
+        _entityPanel.IsVisible = useful && !_entityHidden;
+        _toggleEntity.Classes.Set("on", _entityPanel.IsVisible);
+    }
+
+    private void UpdateState()
+    {
+        var sav = S.Sav;
+        var h = S.History;
+        _undo.IsEnabled = h.CanUndo;
+        _redo.IsEnabled = h.CanRedo;
+        _undo.Tip(h.UndoLabel is null ? "Nothing to undo" : $"Undo: {h.UndoLabel}");
+        _redo.Tip(h.RedoLabel is null ? "Nothing to redo" : $"Redo: {h.RedoLabel}");
+        _save.IsEnabled = S.HasRealSave && sav.State.Edited;
+        _save.IsVisible = S.HasRealSave;
+        Title = !S.HasRealSave ? "Hexify" : S.Settings.Privacy.HideSAVDetails ? $"Hexify · {Loc.Game(sav.Version)}" : $"{(sav.State.Edited ? "• " : "")}{sav.Metadata.FileName} · {sav.OT} ({Loc.Game(sav.Version)}) · Hexify";
+        _saveCard.Content = SaveCard(sav);
+    }
+
+    private Control SaveCard(SaveFile sav)
+    {
+        bool real = S.HasRealSave;
+        var status = !real ? "No save open" : sav.State.Edited ? "Unsaved changes" : "Saved";
+        var dot = new Avalonia.Controls.Shapes.Ellipse { Width = 7, Height = 7, VerticalAlignment = VerticalAlignment.Center }.Res(Avalonia.Controls.Shapes.Shape.FillProperty, !real ? "Faint" : sav.State.Edited ? "Warn" : "Ok");
+        var b = new Button
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(12, 9), CornerRadius = new CornerRadius(10),
+            Content = Ui.Row("*,Auto", 6, Ui.V(3, Ui.Txt(real ? $"{sav.OT}" : "Blank save", "strong").Also(t => t.TextTrimming = TextTrimming.CharacterEllipsis),
+                Ui.Txt(Loc.Game(sav.Version), "muted small").Also(t => t.TextTrimming = TextTrimming.CharacterEllipsis), Ui.Hz(6, dot, Ui.Txt(status, "faint caption"))), Ui.Ico("chevrons-up-down", 14).Res(Controls.Icon.ForegroundProperty, "Faint")),
+        }.Named("Save file menu").Id("save-card");
+        b.Click += (_, _) => Ui.OpenMenu(b, SaveMenu());
+        return b;
+    }
+
+    private static IEnumerable<Control> SaveMenu()
+    {
+        yield return Ui.Item("Open…", () => _ = Files.OpenDialog(), "folder-open", new KeyGesture(Key.O, Cmd));
+        var recent = S.Settings.Startup.RecentlyLoaded.Where(File.Exists).Take(8).ToList();
+        if (recent.Count != 0)
+            yield return Ui.Sub("Open recent", "history", recent.Select(p => (Control)Ui.Item($"{Path.GetFileName(p)}   ({Path.GetFileName(Path.GetDirectoryName(p))})", () => _ = Files.OpenPath(p))));
+        yield return Ui.Sep();
+        yield return Ui.Item("Save", () => _ = Files.Save(), "save", new KeyGesture(Key.S, Cmd), S.HasRealSave);
+        yield return Ui.Item("Save a copy as…", () => _ = Files.SaveAs(), "save-all", new KeyGesture(Key.S, Cmd | KeyModifiers.Shift), S.HasRealSave);
+        yield return Ui.Item("Copy the original file…", () => _ = Files.ExportBackup(), "archive", enabled: S.HasRealSave);
+        yield return Ui.Sep();
+        yield return Ui.Item("Check every Pokémon", () => _ = HomePage.CheckAll(), "shield-check", enabled: S.HasRealSave);
+        yield return Ui.Item("Show in folder", () => Reveal(S.Sav.Metadata.FilePath), "folder", enabled: S.HasRealSave);
+        yield return Ui.Item("Open as another game…", () => _ = Troubleshoot.ForceLoad(), "wrench");
+        yield return Ui.Item("Open data from the clipboard (hex)", () => _ = Troubleshoot.HexImport(), "binary");
+    }
+
+    /// <summary>Opens Finder, Explorer or the file manager at a path.</summary>
+    public static void Reveal(string? path)
+    {
+        if (path is null)
+            return;
+        if (!File.Exists(path) && !Directory.Exists(path))
+        {
+            try { Directory.CreateDirectory(path); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
+        }
+        try
+        {
+            if (OperatingSystem.IsMacOS()) Process.Start(new ProcessStartInfo("/usr/bin/open") { ArgumentList = { File.Exists(path) ? "-R" : "--", path } });
+            else if (OperatingSystem.IsWindows()) Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { File.Exists(path) ? $"/select,{path}" : path } });
+            else Process.Start(new ProcessStartInfo("xdg-open") { ArgumentList = { File.Exists(path) ? Path.GetDirectoryName(path)! : path } });
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { Dialogs.Toast("Couldn't open the folder.", "triangle-alert", bad: true); }
+    }
+
+    // Appearance
+    public void ApplyAppearance()
+    {
+        var a = S.Settings.Appearance;
+        Application.Current!.RequestedThemeVariant = a.Theme switch { AppTheme.Light => ThemeVariant.Light, AppTheme.Dark => ThemeVariant.Dark, _ => ThemeVariant.Default };
+        (Application.Current as App)?.SetAccent(a.Accent);
+        _zoom.LayoutTransform = a.Scale == 100 ? null : new ScaleTransform(a.Scale / 100.0, a.Scale / 100.0);
+    }
+
+    private void MakeDraggable(Control c)
+    {
+        if (!OperatingSystem.IsMacOS())
+            return;
+        c.PointerPressed += (_, e) =>
+        {
+            if (e.Handled || !e.GetCurrentPoint(c).Properties.IsLeftButtonPressed)
+                return;
+            if (e.ClickCount == 2) WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+            else BeginMoveDrag(e);
+        };
+    }
+
+    // Keyboard
+    private void OnShortcut(object? sender, KeyEventArgs e)
+    {
+        if (Dialogs.AnyOpen)
+            return;
+        bool cmd = e.KeyModifiers.HasFlag(Cmd), shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        bool typing = FocusManager?.GetFocusedElement() is TextBox;
+        Action? run = (e.Key, cmd, shift) switch
+        {
+            (Key.O, true, false) => () => _ = Files.OpenDialog(),
+            (Key.S, true, false) => () => _ = Files.Save(),
+            (Key.S, true, true) => () => _ = Files.SaveAs(),
+            (Key.Z, true, false) when !typing => S.History.Undo,
+            (Key.Z, true, true) when !typing => S.History.Redo,
+            (Key.Y, true, false) when !typing => S.History.Redo,
+            (Key.K, true, false) => () => _ = CommandPalette.Show(this),
+            (Key.P, true, false) => () => _ = CommandPalette.Show(this),
+            (Key.Enter, true, false) => () => _ = _editor.Apply(),
+            (Key.T, true, false) => () => _ = Files.ImportShowdown(),
+            (Key.T, true, true) => () => _ = Files.CopyShowdown([_editor.PreparePKM()]),
+            (Key.OemComma, true, false) => () => Navigate("settings"),
+            (Key.D1, true, false) => () => Navigate("home"),
+            (Key.D2, true, false) => () => Navigate("boxes"),
+            (Key.D3, true, false) => () => Navigate("tools"),
+            (Key.D4, true, false) => () => Navigate("db"),
+            (Key.D5, true, false) => () => Navigate("encounters"),
+            (Key.OemPlus, true, _) => () => Zoom(10),
+            (Key.OemMinus, true, _) => () => Zoom(-10),
+            (Key.D0, true, false) => () => { S.Settings.Appearance.Scale = 100; ApplyAppearance(); },
+            _ => null,
+        };
+        if (run is null)
+            return;
+        e.Handled = true;
+        run();
+    }
+
+    private void Zoom(int by)
+    {
+        S.Settings.Appearance.Scale += by;
+        ApplyAppearance();
+        S.Settings.Save();
+    }
+
+    private NativeMenu MacMenu()
+    {
+        NativeMenuItem I(string text, Action a, Key key = Key.None, KeyModifiers mods = KeyModifiers.Meta)
+        {
+            var m = new NativeMenuItem(text);
+            if (key != Key.None)
+                m.Gesture = new KeyGesture(key, mods);
+            m.Click += (_, _) => a();
+            return m;
+        }
+        NativeMenuItem Top(string text, params NativeMenuItemBase[] items)
+        {
+            var menu = new NativeMenu();
+            foreach (var i in items) menu.Add(i);
+            return new NativeMenuItem(text) { Menu = menu };
+        }
+        return
+        [
+            Top("File", I("Open…", () => _ = Files.OpenDialog(), Key.O), new NativeMenuItemSeparator(), I("Save", () => _ = Files.Save(), Key.S), I("Save a Copy As…", () => _ = Files.SaveAs(), Key.S, KeyModifiers.Meta | KeyModifiers.Shift), I("Copy the Original File…", () => _ = Files.ExportBackup()),
+                new NativeMenuItemSeparator(), I("Save Pokémon as File…", () => _ = Files.SavePokemon(_editor.PreparePKM()))),
+            Top("Edit", I("Undo", S.History.Undo), I("Redo", S.History.Redo), new NativeMenuItemSeparator(), I("Import Showdown Set", () => _ = Files.ImportShowdown(), Key.T), I("Copy as Showdown Set", () => _ = Files.CopyShowdown([_editor.PreparePKM()]), Key.T, KeyModifiers.Meta | KeyModifiers.Shift),
+                I("Copy Party as Showdown Sets", () => _ = Files.CopyShowdown([.. S.Sav.HasParty ? S.Sav.PartyData : []])), I("Copy Box as Showdown Sets", () => _ = Files.CopyShowdown(S.Sav.HasBox ? S.Sav.GetBoxData(S.Sav.CurrentBox) : []))),
+            Top("Data", I("Import Folder of Pokémon…", () => _ = Files.LoadBoxes()), I("Export Pokémon as Files…", () => { if (S.Sav.HasBox) _ = BoxExportSheet.Show(S.Sav.CurrentBox); }), new NativeMenuItemSeparator(), I("Pokémon Database", () => Navigate("db"), Key.D4), I("Encounters", () => Navigate("encounters"), Key.D5), I("Mystery Gifts", () => Navigate("giftdb")),
+                new NativeMenuItemSeparator(), I("Batch Editor", () => Navigate("batch")), I("Box Report", () => Navigate("report"))),
+            Top("View", I("Find Anything…", () => _ = CommandPalette.Show(this), Key.K), new NativeMenuItemSeparator(), I("Overview", () => Navigate("home"), Key.D1), I("Boxes", () => Navigate("boxes"), Key.D2), I("All Tools", () => Navigate("tools"), Key.D3), new NativeMenuItemSeparator(), I("Settings", () => Navigate("settings"), Key.OemComma)),
+        ];
+    }
+
+    private bool _closing;
+    protected override async void OnClosing(WindowClosingEventArgs e)
+    {
+        base.OnClosing(e);
+        if (_closing)
+            return;
+        SystemShutdown = e.CloseReason == WindowCloseReason.OSShutdown;
+        _current?.Leaving();
+        var a = S.Settings.Appearance;
+        if (WindowState == WindowState.Normal)
+            (a.WindowWidth, a.WindowHeight) = (Width, Height);
+        S.Settings.Save();
+        if (!S.Sav.State.Edited && !_editor.HasUnappliedChanges || !S.HasRealSave && !S.Sav.State.Edited)
+            return;
+        e.Cancel = true;
+        Dialogs.CloseAll();
+        if (!await Files.ConfirmLeave())
+        {
+            Updater.RestartAfterInstall = false;
+            return;
+        }
+        _closing = true;
+        Dispatcher.UIThread.Post(Close);
+    }
+}

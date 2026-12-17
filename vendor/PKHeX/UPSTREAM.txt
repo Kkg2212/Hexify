@@ -1,0 +1,5 @@
+Upstream: https://github.com/kwsch/PKHeX
+Commit:   95a9d43196354e62679eab04b0ae37ea67dfb9be
+Date:     2026-12-13
+Version:  26.12.02
+License:  GPL-3.0-or-later (see LICENSE)
