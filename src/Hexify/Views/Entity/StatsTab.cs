@@ -187,7 +187,7 @@ public static class StatsTab
     private static Control BaseBar(EntityEditor ed, int index)
     {
         var fill = new Border { CornerRadius = new CornerRadius(3), Height = 6, HorizontalAlignment = HorizontalAlignment.Left };
-        var track = new Border { CornerRadius = new CornerRadius(3), Height = 6, Child = fill, MinWidth = 24, VerticalAlignment = VerticalAlignment.Center }.Res(Border.BackgroundProperty, "Hover");
+        var track = new Border { CornerRadius = new CornerRadius(3), Height = 6, Child = fill, MinWidth = 24, VerticalAlignment = VerticalAlignment.Center }.Res(Border.BackgroundProperty, "Line");
         var num = ed.F.Label(() => ed.Pk.PersonalInfo.GetBaseStatValue(index).ToString(), "small num").W(25);
         void Size()
         {

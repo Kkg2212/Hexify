@@ -188,6 +188,8 @@ public sealed class Form
         field.Named(label);
         if (!double.IsNaN(field.Width))
             field.HorizontalAlignment = HorizontalAlignment.Left;
+        if (field.VerticalAlignment == VerticalAlignment.Stretch)
+            field.VerticalAlignment = VerticalAlignment.Center; // a label on two lines must not stretch the field
         var text = Ui.Txt(label, "muted").Also(t => { t.Width = labelWidth; t.TextWrapping = TextWrapping.Wrap; });
         if (tip is not null)
             text.Tip(tip);

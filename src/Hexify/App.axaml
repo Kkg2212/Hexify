@@ -4,6 +4,7 @@
       <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="avares://Hexify/Theme/Tokens.axaml" />
         <ResourceInclude Source="avares://Hexify/Theme/Controls.axaml" />
+        <ResourceInclude Source="avares://Hexify/Theme/Calendar.axaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </Application.Resources>

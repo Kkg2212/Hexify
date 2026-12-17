@@ -23,8 +23,8 @@ public static class EntityHeader
         var portrait = f.Track(new SpriteView(null, 116, 94) { Zoom = 1.9 }, v => v.Art = ed.Pk.Species == 0 ? null : SpriteArt.Of(Sprite.KeyOf(ed.Pk), 5));
         var art = new Border
         {
-            CornerRadius = new CornerRadius(12), Width = 128, Height = 108, Child = new Panel { Children = { portrait, f.When(Ui.Ico("plus", 32).Center().Mid().Res(Icon.ForegroundProperty, "AccentText"), () => ed.Pk.Species == 0) } }, Cursor = new Cursor(StandardCursorType.Hand),
-        };
+            CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), Width = 128, Height = 108, Child = new Panel { Children = { portrait, f.When(Ui.Ico("plus", 32).Center().Mid().Res(Icon.ForegroundProperty, "AccentText"), () => ed.Pk.Species == 0) } }, Cursor = new Cursor(StandardCursorType.Hand),
+        }.Res(Border.BorderBrushProperty, "Outline");
         f.Track(art, b =>
         {
             // A soft tint of the Pokémon's types gives the portrait depth without another colour in the interface.
@@ -165,7 +165,7 @@ public static class EntityHeader
         ], "", "More actions").Id("entity-more");
         return new Border
         {
-            Padding = new Thickness(14, 10), BorderThickness = new Thickness(0, 1, 0, 0), Child = Ui.V(6, Ui.Row("*,*,*,Auto", 4, copy, paste, remove, more), Ui.Row("*,Auto", 6, apply, save)),
+            Padding = new Thickness(14, 10), BorderThickness = new Thickness(0, 1, 0, 0), Child = Ui.V(6, Ui.Row("*,*,*,Auto", 4, copy, paste, remove, more), Ui.Row("*,Auto", 0, apply, save.Pad(6, 0, 0, 0))),
         }.Res(Border.BorderBrushProperty, "Line").Res(Border.BackgroundProperty, "Surface");
     }
 

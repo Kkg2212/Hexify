@@ -21,7 +21,7 @@ public sealed class Picker : Button
     private const int SearchThreshold = 12;
 
     private readonly TextBlock _text = new() { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeight.Normal };
-    private readonly Image _icon = new() { Width = 22, Height = 22, Stretch = Stretch.Uniform, IsVisible = false };
+    private readonly Image _icon = new() { Width = 22, Height = 22, Stretch = Stretch.Uniform, IsVisible = false, Margin = new Thickness(0, 0, 7, 0) };
     private IReadOnlyList<ComboItem> _items = [];
     private int _value = int.MinValue;
     private Popup? _popup;
@@ -43,9 +43,9 @@ public sealed class Picker : Button
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         Padding = new Thickness(9, 0, 7, 0);
         MinWidth = 60;
-        this.Res(BackgroundProperty, "Field").Res(BorderBrushProperty, "LineStrong");
+        this.Cls("field");
         RenderOptions.SetBitmapInterpolationMode(_icon, Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality);
-        Content = Ui.Row("Auto,*,Auto", 7, _icon, _text, Ui.Ico("chevrons-up-down", 13).Res(Icon.ForegroundProperty, "Faint"));
+        Content = Ui.Row("Auto,*,Auto", 0, _icon, _text, Ui.Ico("chevrons-up-down", 13).Res(Icon.ForegroundProperty, "Faint").Pad(7, 0, 0, 0));
         Click += (_, _) => OpenList("");
     }
 
@@ -199,16 +199,18 @@ public sealed class Picker : Button
         {
             CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), MaxHeight = 360, Width = Math.Max(Bounds.Width, DropWidth), Margin = new Thickness(6, 4, 6, 10),
             Child = new DockPanel { Children = { search.Dock(Avalonia.Controls.Dock.Top), empty.Dock(Avalonia.Controls.Dock.Top), list } },
-        }.Res(Border.BackgroundProperty, "Raised").Res(Border.BorderBrushProperty, "LineStrong").Res(Border.BoxShadowProperty, "ShadowPop");
+        }.Res(Border.BackgroundProperty, "Raised").Res(Border.BorderBrushProperty, "LineStrong").Res(Border.BoxShadowProperty, "ShadowMenu");
         body.AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
 
         if (_popup is null)
         {
             _popup = new Popup { PlacementTarget = this, Placement = PlacementMode.BottomEdgeAlignedLeft, IsLightDismissEnabled = true, HorizontalOffset = -6 };
             ((ISetLogicalParent)_popup).SetParent(this);
+            _popup.Closed += (_, _) => Classes.Set("open", false);
         }
         _popup.Child = body;
         _popup.IsOpen = true;
+        Classes.Set("open", true);
         Dispatcher.UIThread.Post(() =>
         {
             if (search.IsVisible) { search.Focus(); search.CaretIndex = search.Text?.Length ?? 0; }
@@ -221,12 +223,12 @@ public sealed class Picker : Button
         var good = Recommended?.Invoke(item.Value) == true;
         Control? icon = null;
         if (IconOf?.Invoke(item.Value) is { } img)
-            icon = Ui.Img(img, 24, 24);
+            icon = Ui.Img(img, 24, 24).Pad(0, 0, 8, 0);
         var text = Ui.Txt(item.Text).Also(t => t.TextTrimming = TextTrimming.CharacterEllipsis);
         if (good)
             text.Cls("ok strong");
         Control? tail = good ? Ui.Ico("check", 13).Res(Icon.ForegroundProperty, "Ok") : ShowNumbers && item.Value > 0 ? Ui.Txt(item.Value.ToString(), "faint caption num") : null;
-        return Ui.Row("Auto,*,Auto", 8, icon ?? new Panel(), text, tail);
+        return Ui.Row("Auto,*,Auto", 0, icon, text, tail?.Pad(8, 0, 0, 0));
     }
 
     /// <summary>Ranks matches: starts-with first, then word starts, then anywhere. Ignores case and accents; a number matches the id.</summary>

@@ -25,7 +25,7 @@ public sealed class Shell : Window
     private readonly StackPanel _navBottom = Ui.V(2);
     private readonly ContentControl _page = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
     private readonly TextBlock _title = Ui.Txt("", "h1").Also(t => t.FontSize = 20);
-    private readonly StackPanel _actions = Ui.Hz(8);
+    private readonly StackPanel _actions = Ui.Hz(8).Mid();
     private readonly Button _undo, _redo, _save, _toggleEntity;
     private readonly ContentControl _saveCard = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly Border _entityPanel;
@@ -275,7 +275,7 @@ public sealed class Shell : Window
             b.Tag = key;
             to.Children.Add(b);
         }
-        void Head(string text) => _nav.Children.Add(_compact ? Ui.Line().Pad(2, 7) : Ui.Txt(text, "faint caption strong").Pad(10, 14, 0, 4));
+        void Head(string text) => _nav.Children.Add(_compact ? Ui.Line().Pad(2, 7) : Ui.Txt(text, "eyebrow").Pad(10, 14, 0, 4));
 
         Add(_nav, "home", S.HasRealSave ? "Overview" : "Home", "house");
         if (sav.HasBox || sav.HasParty)
@@ -406,7 +406,7 @@ public sealed class Shell : Window
         var dot = new Avalonia.Controls.Shapes.Ellipse { Width = 7, Height = 7, VerticalAlignment = VerticalAlignment.Center }.Res(Avalonia.Controls.Shapes.Shape.FillProperty, !real ? "Faint" : sav.State.Edited || _draftPending ? "Warn" : "Ok");
         var b = new Button
         {
-            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(12, 9), CornerRadius = new CornerRadius(10),
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(12, 9), CornerRadius = new CornerRadius(8),
             Content = Ui.Row("*,Auto", 6, Ui.V(3, Ui.Txt(real ? $"{sav.OT}" : "Blank save", "strong").Also(t => t.TextTrimming = TextTrimming.CharacterEllipsis),
                 Ui.Txt(Loc.Game(sav.Version), "muted small").Also(t => t.TextTrimming = TextTrimming.CharacterEllipsis), Ui.Hz(6, dot, Ui.Txt(status, "faint caption"))), Ui.Ico("chevrons-up-down", 14).Res(Controls.Icon.ForegroundProperty, "Faint")),
         }.Named("Save file menu").Id("save-card");

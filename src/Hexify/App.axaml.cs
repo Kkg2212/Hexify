@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
@@ -13,6 +14,13 @@ public sealed class App : Application
     {
         AvaloniaXamlLoader.Load(this);
         SetAccent("Cobalt");
+        // Covers menus, drop-downs and tooltips too: each one is a window of its own.
+        Control.LoadedEvent.AddClassHandler<TopLevel>((t, _) =>
+        {
+            TextOptions.SetBaselinePixelAlignment(t, BaselinePixelAlignment.Aligned);
+            if (OperatingSystem.IsMacOS()) // as native text there; Windows keeps ClearType
+                TextOptions.SetTextRenderingMode(t, TextRenderingMode.Antialias);
+        });
     }
 
     /// <summary>Loads settings and text before any window exists.</summary>
@@ -63,6 +71,7 @@ public sealed class App : Application
             d["AccentHover"] = new SolidColorBrush(Mix(c, variant == ThemeVariant.Light ? Colors.Black : Colors.White, 0.12));
             d["AccentPressed"] = new SolidColorBrush(Mix(c, Colors.Black, 0.18));
             d["AccentSoft"] = new SolidColorBrush(Color.FromArgb(variant == ThemeVariant.Light ? (byte)0x1C : (byte)0x2E, c.R, c.G, c.B));
+            d["FocusRing"] = new BoxShadows(new BoxShadow { Spread = 3, Color = Color.FromArgb(variant == ThemeVariant.Light ? (byte)0x2E : (byte)0x47, c.R, c.G, c.B) });
             d["OnAccent"] = new SolidColorBrush(Luminance(c) > 0.42 ? Color.FromRgb(0x10, 0x13, 0x18) : Colors.White);
             foreach (var (keys, token) in ControlColors)
             {

@@ -1,5 +1,8 @@
 using System.Buffers.Binary;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.VisualTree;
+using Hexify.Controls;
 using Hexify.Services;
 using Hexify.Views;
 using PKHeX.Core;
@@ -65,6 +68,31 @@ public class ScreenTests
                 await Ux.Shot(shell, $"entity-{tab}-{tag}");
         }
         Assert.False(Session.Current.Sav.State.Edited);
+        shell.Close();
+    });
+
+    /// <summary>Typed values, drop-downs and dates in one form share a text size and height, and no number is cut off.</summary>
+    [Fact]
+    public Task FieldsLineUp() => Ux.Run(async () =>
+    {
+        var shell = await Launch(LoadXY());
+        void Check(string page)
+        {
+            var fields = shell.GetVisualDescendants().OfType<TemplatedControl>().Where(c => c.IsEffectivelyVisible && c is Picker or CalendarDatePicker or TextBox { AcceptsReturn: false }
+                && !c.Classes.Contains("compact") && !c.Classes.Contains("mono")).ToList();
+            foreach (var c in fields.Where(c => c.GetVisualAncestors().OfType<UserControl>().Any(u => u.Classes.Contains("editor") || u.Classes.Contains("tool"))))
+            {
+                var where = $"{page}: {c.GetType().Name} {Avalonia.Automation.AutomationProperties.GetName(c)}";
+                Assert.True(c.FontSize == 15, $"{where} has text size {c.FontSize}");
+                if (c.TemplatedParent is null) // the box inside a date field is smaller than the field
+                    Assert.True(c.Bounds.Height is 32, $"{where} is {c.Bounds.Height} high");
+                if (c is NumberBox && c.GetVisualDescendants().OfType<ScrollViewer>().First() is var s)
+                    Assert.True(s.Extent.Width <= s.Viewport.Width + 0.5, $"{where} cuts off its number");
+            }
+        }
+        shell.Navigate("boxes");
+        foreach (var tab in new[] { "main", "met", "stats" }) { shell.Editor.SelectTab(tab); await Ux.Settle(3); Check(tab); }
+        foreach (var tool in new[] { "trainer", "hall-of-fame" }) { shell.Navigate("tool:" + tool); await Ux.Settle(4); Check(tool); }
         shell.Close();
     });
 }

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -114,12 +115,14 @@ public sealed class SlotView : Control
     {
         var settings = Session.Current.Settings;
         var r = new Rect(Bounds.Size).Deflate(1);
-        double radius = Compact ? 5 : 10;
+        double radius = Compact ? 4 : 8;
+        // Fill and outline share the control's own edge, which layout rounding keeps on whole pixels.
+        var edge = new Rect(Bounds.Size);
         bool drop = _drop;
         var fill = _selected || drop ? Brush("AccentSoft") : _hover && !Compact ? Brush(OnWallpaper ? "SlotBg" : "Hover") : OnWallpaper ? Brush("SlotBg") : Brush("Field");
         if (OnWallpaper && (_selected || drop))
-            g.DrawRectangle(Brush("SlotBg"), null, r, radius, radius);
-        g.DrawRectangle(IsBroken ? Brush("BadSoft") : fill, null, r, radius, radius);
+            g.DrawRectangle(Brush("SlotBg"), null, edge, radius, radius);
+        g.DrawRectangle(IsBroken ? Brush("BadSoft") : fill, null, edge, radius, radius);
 
         double captionHeight = Caption is null ? 0 : 20;
         var area = r.Deflate(Compact ? 1 : 3);
@@ -129,7 +132,7 @@ public sealed class SlotView : Control
         {
             using (_dim ? g.PushOpacity(settings.Sprite.FilterMismatchOpacity / 100.0) : default(DrawingContext.PushedState?))
             {
-                using var clip = g.PushClip(new RoundedRect(r, radius));
+                using var clip = g.PushClip(new RoundedRect(edge, radius));
                 if (pk is ITeraType t && TeraTypeUtil.IsOverrideValid((byte)t.TeraType))
                     Stripe(g, r, settings.Sprite.ShowTeraType, GameColors.Tera((byte)t.TeraType));
                 if (_encounterTint is { } tint)
@@ -155,12 +158,13 @@ public sealed class SlotView : Control
 
         if (Caption is { } caption)
         {
-            var ft = new FormattedText(caption, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(FontFamily.Default), 12, Brush("Muted")) { MaxTextWidth = r.Width - 8, MaxLineCount = 1, Trimming = TextTrimming.CharacterEllipsis };
+            var ft = new FormattedText(caption, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(TextElement.GetFontFamily(this)), 12, Brush("Muted")) { MaxTextWidth = r.Width - 8, MaxLineCount = 1, Trimming = TextTrimming.CharacterEllipsis };
             g.DrawText(ft, new Point(r.Center.X - ft.Width / 2, r.Bottom - 20));
         }
 
-        var line = _selected || drop || IsFocused || _hover ? new Pen(Brush("Accent"), _selected || drop ? 2 : 1.5) : new Pen(OnWallpaper ? Brush("SlotLine") : Brush("Line"), _hover ? 1.5 : 1);
-        g.DrawRectangle(null, line, r, radius, radius);
+        double width = _selected || drop ? 2 : 1;
+        var line = new Pen(Brush(_selected || drop || IsFocused || _hover ? "Accent" : OnWallpaper ? "SlotLine" : "Line"), width);
+        g.DrawRectangle(null, line, edge.Deflate(width / 2), radius - width / 2, radius - width / 2);
     }
 
     private static void Stripe(DrawingContext g, Rect r, StripeMode mode, Color c)

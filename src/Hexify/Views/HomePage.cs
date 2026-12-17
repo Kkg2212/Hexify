@@ -97,7 +97,7 @@ public sealed class HomePage : AppPage
         };
         return new Border
         {
-            Background = gradient, ClipToBounds = true, CornerRadius = new CornerRadius(18),
+            Background = gradient, ClipToBounds = true, CornerRadius = new CornerRadius(14),
             Child = new Panel { Children = { new BannerArt { IsHitTestVisible = false }, body.Pad(24, 22) } },
         };
     }
@@ -256,15 +256,15 @@ public sealed class HomePage : AppPage
         }
         var tools = EditorRegistry.For(sav).Take(12).Select(t => (Control)Tile(t)).ToList();
         var quick = tools.Count == 0 ? null : Ui.V(10, Ui.Row("*,Auto", 8, Ui.Txt("Tools for this game", "h3"),
-            Ui.Btn("All tools", () => Files.GoTo("tools"), "arrow-right", "link")), AdaptiveGrid.Create(240, 4, tools));
-        return Ui.V(16, TrainerBanner(sav), team, AdaptiveGrid.Create(290, 3, cards, 14), quick).MaxW(1480);
+            Ui.Btn("All tools", () => Files.GoTo("tools"), "arrow-right", "link")), AdaptiveGrid.Create(240, 4, tools, even: true));
+        return Ui.V(16, TrainerBanner(sav), team, AdaptiveGrid.Create(290, 3, cards, 14, even: true), quick).MaxW(1480);
     }
 
     private static Control TrainerBanner(SaveFile sav)
     {
         var avatar = new Border
         {
-            Width = 82, Height = 82, CornerRadius = new CornerRadius(18), Background = new SolidColorBrush(Colors.White, 0.18),
+            Width = 82, Height = 82, CornerRadius = new CornerRadius(14), Background = new SolidColorBrush(Colors.White, 0.18),
             Child = Sprite.Trainer(sav) is { } img ? Ui.Img(img, 76, 76) : Ui.Ico("user", 38).Center().Also(i => i.Foreground = Brushes.White),
         };
         var revision = sav is ISaveFileRevision { SaveRevisionString: { Length: > 0 } r } ? $"  ·  {r.Trim('-', ' ')}" : "";
@@ -291,11 +291,11 @@ public sealed class HomePage : AppPage
 
     private static Control Heading(string label, string icon, string color, string? page = null)
         => Ui.Row("Auto,*,Auto", 9, Ui.Ico(icon, 20).Res(Icon.ForegroundProperty, color), Ui.Txt(label, "h3"),
-            page is null ? null : Ui.IconBtn("arrow-right", $"Open {label}", () => Files.GoTo(page), "ghost small"));
+            page is null ? null : Ui.IconBtn("arrow-right", $"Open {label}", () => Files.GoTo(page), "ghost small")).Also(r => r.MinHeight = 26); // cards without the button keep the same title line
 
     public static Button Tile(ToolInfo t)
     {
-        var b = new Button { Content = Ui.Row("Auto,*", 12, new Border { Child = Ui.Ico(t.Icon, 19).Center().Res(Icon.ForegroundProperty, "AccentText"), Width = 36, Height = 36, CornerRadius = new CornerRadius(10) }.Res(Border.BackgroundProperty, "AccentSoft"), Ui.V(2, Ui.Txt(t.DisplayTitle, "strong"), Ui.Txt(t.About, "muted small wrap"))) }.Cls("tile").Named(t.DisplayTitle).Id($"tool-{t.Id}");
+        var b = new Button { Content = Ui.Row("Auto,*", 12, new Border { Child = Ui.Ico(t.Icon, 19).Center().Res(Icon.ForegroundProperty, "AccentText"), Width = 36, Height = 36, CornerRadius = new CornerRadius(8) }.Res(Border.BackgroundProperty, "AccentSoft"), Ui.V(2, Ui.Txt(t.DisplayTitle, "strong"), Ui.Txt(t.About, "muted small wrap"))) }.Cls("tile").Named(t.DisplayTitle).Id($"tool-{t.Id}");
         b.Click += (_, _) => Files.GoTo("tool:" + t.Id);
         return b;
     }
@@ -309,7 +309,7 @@ public sealed class HomePage : AppPage
     }
 
     private static Control Bar(string label, int value, int max, string color)
-        => Ui.V(5, Ui.Row("*,Auto", 8, Ui.Txt(label, "muted"), Ui.Txt($"{value:N0} / {max:N0}   ·   {Percent(value, max)}", "strong num")), new ProgressBar { Minimum = 0, Maximum = Math.Max(1, max), Value = value, Height = 7, MinHeight = 7, CornerRadius = new CornerRadius(4) }.Res(ProgressBar.ForegroundProperty, color));
+        => Ui.V(5, Ui.Row("*,Auto", 8, Ui.Txt(label, "muted"), Ui.Txt($"{value:N0} / {max:N0}   ·   {Percent(value, max)}", "strong num")), new ProgressBar { Minimum = 0, Maximum = Math.Max(1, max), Value = value, Height = 7, MinHeight = 7, CornerRadius = new CornerRadius(3.5) }.Cls(value > 0 ? "started" : "").Res(ProgressBar.ForegroundProperty, color));
 
     /// <summary>PKHeX's "Verify All Pokémon": legality of each one plus duplicates and trainer mismatches.</summary>
     public static async Task CheckAll()

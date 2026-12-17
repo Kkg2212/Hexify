@@ -81,6 +81,7 @@ public static class Lists
             var row = Ui.Row("Auto,Auto,*,Auto", 8, check, i.Icon is null ? new Panel() : Ui.Img(i.Icon, 22, 22), text, MarkOf(i) ?? (i.Number is null ? null : Ui.Txt(i.Number, "faint caption num")));
             row.Background = Brushes.Transparent;
             row.MinHeight = 29;
+            row.Margin = new Thickness(0, 0, 10, 0); // keeps the numbers clear of the scroll bar
             row.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
             row.PointerReleased += (_, e) => { if (e.Source is not CheckBox && !check.IsPointerOver) check.IsChecked = check.IsChecked != true; };
             return row;

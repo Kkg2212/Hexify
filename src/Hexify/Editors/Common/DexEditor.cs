@@ -64,7 +64,7 @@ public abstract class DexEditor : SaveEditor
 
         var total = _rows.Count(Counts);
         var bar = new ProgressBar { Maximum = Math.Max(1, total), Height = 6, MinWidth = 120, CornerRadius = new CornerRadius(3) };
-        F.Track(bar, b => b.Value = _rows.Count(r => Counts(r) && Caught(r)));
+        F.Track(bar, b => { b.Value = _rows.Count(r => Counts(r) && Caught(r)); b.Classes.Set("started", b.Value > 0); });
         var counts = F.Label(() => { int c = _rows.Count(r => Counts(r) && Caught(r)), s = _rows.Count(r => Counts(r) && Seen(r)); return $"{c:N0} caught · {s:N0} seen · {total:N0} in all"; }, "num strong");
         var complete = Ui.Btn("Complete Pokédex", CompletePokedex, "sparkles", "primary").Id("dex-complete-all")
             .Tip("Mark every entry seen and caught, including supported forms, languages and completion flags. Undo restores your previous progress.");
