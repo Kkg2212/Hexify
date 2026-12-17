@@ -28,5 +28,6 @@ public static partial class EditorRegistry
 
     static partial void RegisterAdvanced()
     {
+        Add("blocks", "Raw blocks", "binary", Advanced, "Every block of the save, with import and export, for experts", _ => true, () => new Common.BlocksEditor(), "B_Blocks");
     }
 }
