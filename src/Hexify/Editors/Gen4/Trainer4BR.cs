@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Hexify.Controls;
+using Hexify.Services;
 using Hexify.Views.Entity;
 using PKHeX.Core;
 
@@ -28,7 +29,7 @@ public sealed class Trainer4BR : SaveEditor<SAV4BR>
             ("Sunset", () => A.RecordSunsetColosseumClears, v => A.RecordSunsetColosseumClears = v, () => A.UnlockedSunsetColosseum, v => A.UnlockedSunsetColosseum = v),
             ("Stargazer", () => A.RecordStargazerColosseumClears, v => A.RecordStargazerColosseumClears = v, () => A.UnlockedStargazerColosseum, v => A.UnlockedStargazerColosseum = v),
         ];
-        return Page(Parts.TrainerCards(
+        return Page(Slots(), Parts.TrainerCards(
         [
             Ui.Section("Trainer", F.Row("Name", F.Text(() => A.CurrentOT, v => A.CurrentOT = v, A.MaxStringLengthTrainer, 190)), F.Row("ID", OtTab.IdRow(F, () => A, 4)), F.Row("Player ID", F.Hex(() => A.PlayerID, v => A.PlayerID = v, 16, 170)),
                 F.Row("Birthday", Ui.Hz(6, F.Text(() => A.BirthMonth, v => A.BirthMonth = v, 2, 50).Named("Month"), Ui.Txt("/", "faint"), F.Text(() => A.BirthDay, v => A.BirthDay = v, 2, 50).Named("Day")), tip: "Month, then day"),
@@ -40,6 +41,28 @@ public sealed class Trainer4BR : SaveEditor<SAV4BR>
             Ui.Section("Colosseums", Ui.Btn("Unlock all", () => Do(() => { foreach (var a in arenas) a.SetOpen(true); A.UnlockedPostGame = true; }), "lock-open", "small"),
                 Ui.V(8, arenas.Select(a => F.Row(a.Name, Ui.Hz(14, F.Check("Open", a.Open, a.SetOpen), Ui.Txt("Clears", "muted"), F.Num(() => a.Clears(), v => a.SetClears((byte)v), 0, 255, 70).Named($"{a.Name} clears"))))), F.Row("After the story", F.Toggle(null, () => A.UnlockedPostGame, v => A.UnlockedPostGame = v))),
         ]));
+    }
+
+    /// <summary>
+    /// A Battle Revolution file keeps several players. Choosing one shows and edits that player's data everywhere.
+    /// Undo can't reach across players, so the history starts again.
+    /// </summary>
+    private Control Slots()
+    {
+        var items = A.SaveNames.Select((n, i) => new ComboItem(n.Length == 0 ? $"Player {i + 1} (empty)" : $"Player {i + 1}: {n}", i)).ToList();
+        var pick = new Picker { Items = items, Value = A.CurrentSlot, Width = 280 }.Cls("view"); // chooses what is shown; not saved
+        pick.Edited += v =>
+        {
+            pick.Value = v;
+            if (v == A.CurrentSlot)
+                return;
+            S.FlushPage?.Invoke();
+            A.CurrentSlot = v;
+            S.History.Clear();
+            S.ReloadAll();
+            Dialogs.Toast($"Showing {items[v].Text}. Undo starts again from here.", "users");
+        };
+        return Ui.Section("Player", Ui.Txt("This file keeps up to four players. Choose whose trainer card, boxes and passes to edit.", "muted wrap"), F.Row("Editing", pick));
     }
 
     /// <summary>Two lines joined by the game's own line break character.</summary>

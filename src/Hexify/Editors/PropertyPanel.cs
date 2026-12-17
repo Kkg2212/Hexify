@@ -14,12 +14,15 @@ public static class PropertyPanel
 
     /// <param name="changed">Called after an edit, e.g. to write a copied object back.</param>
     /// <param name="readOnly">Properties to show but never change.</param>
-    public static Control Build(Form f, Func<object> get, Action<object>? changed = null, int depth = 0, string filter = "", double labelWidth = 190, IReadOnlyCollection<string>? readOnly = null)
+    /// <param name="skipDeclaredBy">Leave out properties a subclass doesn't implement itself, such as <see cref="PKHeX.Core.SaveFile"/>'s defaults.</param>
+    public static Control Build(Form f, Func<object> get, Action<object>? changed = null, int depth = 0, string filter = "", double labelWidth = 190, IReadOnlyCollection<string>? readOnly = null, Type? skipDeclaredBy = null)
     {
         var panel = Ui.V(8);
         var type = get().GetType();
         foreach (var p in Properties(type))
         {
+            if (skipDeclaredBy is not null && p.DeclaringType == skipDeclaredBy)
+                continue;
             if (filter.Length != 0 && !Loc.Words(p.Name).Contains(filter, StringComparison.OrdinalIgnoreCase) && !p.Name.Contains(filter, StringComparison.OrdinalIgnoreCase))
                 continue;
             if (Field(f, get, p, changed, depth, labelWidth, readOnly?.Contains(p.Name) == true) is { } row)

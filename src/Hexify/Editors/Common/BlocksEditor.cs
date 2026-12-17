@@ -128,13 +128,18 @@ public sealed class BlocksEditor : SaveEditor
             Lists.MasterDetail(F, () => names, (_, n) => Ui.Txt(Loc.Words(n)), Detail, 260, 640, null, _open, n => _open = names.IndexOf(n))));
     }
 
-    // Everything else: the save's own properties, as PKHeX's simple editor shows them. The game and language decide where
+    // Everything else: the save's own properties, as PKHeX's simple editor shows them. Only what this kind of save implements
+    // itself is listed; the general defaults would accept a value and then lose it. The game and language decide where
     // everything else is stored in these older saves, so they are only shown here, never changed.
+    // The game and language decide where everything else is kept; Stadium's trainer name and the Battle Revolution player
+    // being edited aren't stored in the file at all.
+    private static readonly string[] Locked = ["Version", "Language", "Japanese", "Korean", "Generation", "Context", "OT", "CurrentSlot", "ChecksumInfo", "ChecksumsValid"];
+
     private Control Simple()
     {
         var search = new TextBox { PlaceholderText = "Filter fields" };
         var host = new ContentControl { HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
-        void Fill() { var own = new Form(); own.Edited += () => Do(() => { }); host.Content = PropertyPanel.Build(own, () => Sav, null, 0, search.Text ?? "", 220, ["Version", "Language", "Japanese", "Korean", "Generation", "Context"]); }
+        void Fill() { var own = new Form(); own.Edited += () => Do(() => { }); host.Content = PropertyPanel.Build(own, () => Sav, null, 0, search.Text ?? "", 220, Locked, typeof(SaveFile)); }
         search.TextChanged += (_, _) => Fill();
         Fill();
         return Page(Ui.Section("Save details", Warning(), search, host),

@@ -91,7 +91,7 @@ public class EditorTests
                     foreach (var icon in window.GetVisualDescendants().OfType<Icon>().Where(i => !Icon.Exists(i.NameKey)))
                         problems.Add($"{where}: no icon called '{icon.NameKey}'");
                     if (edit)
-                        touched += await Poke(window, page, sav, before, where, problems);
+                        touched += await Poke(window, page, sav, before, where, problems, tool);
                     page.Leaving();
                     if (!edit && before.Differs(sav))
                         problems.Add($"{where}: opening the page changed the save");
@@ -115,6 +115,72 @@ public class EditorTests
         Assert.True(pages > 0);
     }
 
+    /// <summary>
+    /// Builds the page twice, once from the edited save and once from that save written to a file and opened again.
+    /// Every field must show the same thing, or an edit didn't make it into the file.
+    /// </summary>
+    private static async Task CheckSavedFileShowsTheSame(SaveFile sav, ToolInfo tool, string where, List<string> problems)
+    {
+        if (sav is SAV3RSBox)
+            return; // the engine's blank Pokémon Box save has no storage blocks, so nothing in it can be saved (the app never saves blank saves)
+        var data = sav.Clone().Write().ToArray();
+        if (!SaveUtil.TryGetSaveFile(data, out var again) || again.GetType() != sav.GetType())
+            return;
+        var session = Session.Current;
+        try
+        {
+            var mine = await Fields(tool);
+            if (sav is SAV4BR br && again is SAV4BR other)
+                other.CurrentSlot = br.CurrentSlot; // a reopened file starts on the first player
+            Session.Reset();
+            Session.Current.Open(again);
+            var saved = await Fields(tool);
+            int n = Math.Min(mine.Count, saved.Count);
+            for (int i = 0; i < n; i++)
+            {
+                if (mine[i] == saved[i])
+                    continue;
+                problems.Add($"{where}: after saving, '{mine[i]}' reads back as '{saved[i]}'");
+                break;
+            }
+            if (mine.Count != saved.Count)
+                problems.Add($"{where}: after saving, the page shows {saved.Count} fields instead of {mine.Count}");
+        }
+        finally
+        {
+            typeof(Session).GetProperty(nameof(Session.Current))!.GetSetMethod(true)!.Invoke(null, [session]);
+        }
+    }
+
+    /// <summary>What a freshly built page shows in its fields, in order.</summary>
+    private static async Task<List<string>> Fields(ToolInfo tool)
+    {
+        var page = new ToolPage(tool);
+        var window = Ux.Show(new ContentControl { Content = page, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Stretch }, 1300, 850);
+        await Ux.Settle(1);
+        var result = new List<string>();
+        // Controls marked "view" only choose what is shown, so they aren't part of the save.
+        foreach (var c in page.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && c.IsEffectivelyEnabled && !c.Classes.Contains("view")))
+        {
+            var name = AutomationProperties.GetName(c) ?? c.GetType().Name;
+            string? value = c switch
+            {
+                NumberBox n => n.Text,
+                TextBox { PlaceholderText: null } t => t.Text,
+                Picker p => p.Value.ToString(),
+                CheckBox k => k.IsChecked?.ToString(),
+                Switch sw => sw.IsChecked?.ToString(),
+                CalendarDatePicker d => d.SelectedDate?.ToString("yyyy-MM-dd"),
+                _ => null,
+            };
+            if (value is not null || c is TextBox { PlaceholderText: null })
+                result.Add($"{name} = {value}");
+        }
+        page.Leaving();
+        window.Close();
+        return result;
+    }
+
     private static string Short(Exception ex)
     {
         while (ex is TargetInvocationException && ex.InnerException is { } inner) ex = inner;
@@ -122,7 +188,7 @@ public class EditorTests
         return $"{ex.GetType().Name}: {ex.Message.ReplaceLineEndings(" ")} {string.Join(" < ", at ?? [])}";
     }
 
-    private static async Task<int> Poke(Window window, ToolPage page, SaveFile sav, SaveSnapshot before, string where, List<string> problems)
+    private static async Task<int> Poke(Window window, ToolPage page, SaveFile sav, SaveSnapshot before, string where, List<string> problems, ToolInfo tool)
     {
         int count = 0;
         void Try(Control c, string action, Action a)
@@ -170,6 +236,7 @@ public class EditorTests
             Verify("after using menus");
 
             Session.Current.FlushPage?.Invoke();
+            await CheckSavedFileShowsTheSame(sav, tool, where, problems);
             int steps = 0;
             while (Session.Current.History.CanUndo && steps++ < 50)
                 Session.Current.History.Undo();
