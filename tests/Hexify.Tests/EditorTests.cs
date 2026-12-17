@@ -28,11 +28,12 @@ public class EditorTests
     private static readonly GameVersion[] Gen6 = [X, AS];
     private static readonly GameVersion[] Gen7 = [SN, US, GP];
     private static readonly GameVersion[] Gen8 = [SW, PLA, BD];
-    private static readonly GameVersion[] Gen9 = [SL, ZA];
+    private static readonly GameVersion[] Gen9 = [SL];
+    private static readonly GameVersion[] Gen9ZA = [ZA];
 
     [Fact, Trait("Suite", "EditorsGen1to4")] public Task OpenOld() => Ux.Run(() => Visit([.. Gen12, .. Gen3, .. Gen4, .. Gen4Johto], false));
     [Fact, Trait("Suite", "EditorsGen5to7")] public Task OpenMid() => Ux.Run(() => Visit([.. Gen5, .. Gen6, .. Gen7], false));
-    [Fact, Trait("Suite", "EditorsGen8to9")] public Task OpenNew() => Ux.Run(() => Visit([.. Gen8, .. Gen9], false));
+    [Fact, Trait("Suite", "EditorsGen8to9")] public Task OpenNew() => Ux.Run(() => Visit([.. Gen8, .. Gen9, .. Gen9ZA], false));
     [Fact, Trait("Suite", "EditingGen1to2")] public Task EditGen12() => Ux.Run(() => Visit(Gen12, true));
     [Fact, Trait("Suite", "EditingGen3")] public Task EditGen3() => Ux.Run(() => Visit(Gen3, true));
     [Fact, Trait("Suite", "EditingGen4")] public Task EditGen4() => Ux.Run(() => Visit(Gen4, true));
@@ -42,6 +43,7 @@ public class EditorTests
     [Fact, Trait("Suite", "EditingGen7")] public Task EditGen7() => Ux.Run(() => Visit(Gen7, true));
     [Fact, Trait("Suite", "EditingGen8")] public Task EditGen8() => Ux.Run(() => Visit(Gen8, true));
     [Fact, Trait("Suite", "EditingGen9")] public Task EditGen9() => Ux.Run(() => Visit(Gen9, true));
+    [Fact, Trait("Suite", "EditingGen9ZA")] public Task EditGen9ZA() => Ux.Run(() => Visit(Gen9ZA, true));
 
     private static SaveFile Make(GameVersion v) => v == X ? ScreenTests.LoadXY() : SampleSaves.Make(v);
 

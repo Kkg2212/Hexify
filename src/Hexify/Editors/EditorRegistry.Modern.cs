@@ -1,5 +1,6 @@
 using Hexify.Editors.Gen7;
 using Hexify.Editors.Gen8;
+using Hexify.Editors.Gen9;
 using PKHeX.Core;
 
 namespace Hexify.Editors;
@@ -18,6 +19,10 @@ public static partial class EditorRegistry
         Add("underground8b", "Grand Underground", "pickaxe", World, "Goods, statues, spheres and treasures", s => s is SAV8BS, () => new Underground8b(), "B_OpenUGSEditor");
         Add("stickers8b", "Ball stickers", "sticker", Extras, "Stickers for Ball Capsules", s => s is SAV8BS, () => new Stickers8b(), "B_OpenSealStickers");
         Add("poffins8b", "Poffins", "cookie", Extras, "Poffins in the Poffin Case", s => s is SAV8BS, () => new Poffins8b(), "B_Poffins");
+        // Generation 9
+        Add("raids9", "Tera Raids", "swords", Online, "Raids in Paldea, Kitakami and Blueberry Academy, and seven-star raids", s => s is SAV9SV, () => new Raids9(), "B_Raids");
+        Add("fashion9", "Clothing", "shirt", Player, "Clothes you own, and hairstyles and make-up in Z-A", s => s is SAV9SV or SAV9ZA, () => new Fashion9(), "B_OpenFashion");
+        Add("donuts9a", "Donuts", "donut", Extras, "Donuts made at Hotel Z", s => s is SAV9ZA { SaveRevision: >= 1 }, () => new Donuts9a(), "B_Donuts");
         Add("captures7b", "Capture records", "target", Player, "How many of each Pokémon you caught and sent", s => s is SAV7b, () => new Captures7b());
     }
 
