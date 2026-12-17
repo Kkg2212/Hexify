@@ -95,13 +95,7 @@ public sealed class App : Application
             Startup(desktop.Args ?? []);
             var shell = new Views.Shell();
             desktop.MainWindow = shell;
-            shell.Opened += async (_, _) =>
-            {
-                var updating = shell.StartUpdates();
-                await shell.Start(desktop.Args ?? []);
-                await updating;
-            };
-            desktop.Exit += (_, _) => { if (!shell.SystemShutdown) Services.Updater.InstallOnExit(); };
+            shell.Opened += async (_, _) => await shell.Start(desktop.Args ?? []);
         }
         base.OnFrameworkInitializationCompleted();
     }

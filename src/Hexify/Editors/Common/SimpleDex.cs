@@ -18,6 +18,18 @@ public sealed class SimpleDex : DexEditor
         Sav.SetCaught(species, caught && !(Sav is SAV3FRLG { IsVirtualConsole: true } && species > 150 && Legal.IsForeignFRLG(species)));
     }
 
+    internal override void CompleteAll()
+    {
+        Each(_ => (true, true));
+        if (Sav is SAV3 gen3)
+        {
+            gen3.NationalDex = true;
+            // Received Pokédex / menu unlock, from the engine's event flag tables.
+            gen3.SetEventFlag(gen3 switch { SAV3RS => 0x801, SAV3E => 2145, _ => 2089 }, true);
+            if (gen3 is SAV3E) gen3.SetEventFlag(2276, true); // Received Pokédex, separate from the menu
+        }
+    }
+
     private void Finish() => (Sav as SAV3)?.MirrorSeenFlags();
 
     private void Each(Func<ushort, (bool Seen, bool Caught)> value)

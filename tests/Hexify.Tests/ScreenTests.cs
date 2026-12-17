@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Avalonia.Controls;
 using Hexify.Services;
 using Hexify.Views;
@@ -18,9 +19,18 @@ public class ScreenTests
             sav.Metadata.SetExtraInfo(path);
             return sav;
         }
-        var made = new SAV6XY { Version = GameVersion.X, Language = 2, OT = "Hexify" };
+        var made = new SAV6XY { Version = GameVersion.X, Language = 2, OT = "Hexify", Country = 49, Region = 7, ConsoleRegion = 1, TID16 = 12345, SID16 = 2301 };
         made.SetPartySlotAtIndex(new PK6 { Species = 25, Version = GameVersion.X, Language = 2, EXP = 1000, OriginalTrainerName = "Hexify" }, 0);
-        return made;
+        // Include the block directory for the same file detection and export path as an opened save.
+        var footer = made.Data[SaveBlockAccessor6XY.BlockMetadataOffset..];
+        BinaryPrimitives.WriteUInt32LittleEndian(footer[0x10..], 0x42454546);
+        foreach (var block in made.AllBlocks)
+        {
+            var entry = footer[(0x14 + 8 * (int)block.ID)..];
+            BinaryPrimitives.WriteInt32LittleEndian(entry, block.Length);
+            BinaryPrimitives.WriteUInt16LittleEndian(entry[4..], (ushort)block.ID);
+        }
+        return new SAV6XY(made.Write().ToArray());
     }
 
     public static async Task<Shell> Launch(SaveFile sav, bool dark = true, double width = 1440, double height = 900)

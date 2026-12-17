@@ -1,8 +1,8 @@
 <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="using:Hexify.Controls">
-  <Style Selector="Window"><Setter Property="FontFamily" Value="{StaticResource AppFont}" /><Setter Property="FontSize" Value="13" /><Setter Property="Background" Value="{DynamicResource Bg}" /><Setter Property="Foreground" Value="{DynamicResource Text}" /></Style>
+  <Style Selector="Window"><Setter Property="FontFamily" Value="{StaticResource AppFont}" /><Setter Property="FontSize" Value="14" /><Setter Property="Background" Value="{DynamicResource Bg}" /><Setter Property="Foreground" Value="{DynamicResource Text}" /></Style>
   <Style Selector="TextBlock.h1"><Setter Property="FontSize" Value="24" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="LetterSpacing" Value="-0.4" /></Style>
   <Style Selector="TextBlock.h2"><Setter Property="FontSize" Value="17" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="LetterSpacing" Value="-0.2" /></Style>
-  <Style Selector="TextBlock.h3"><Setter Property="FontSize" Value="14" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+  <Style Selector="TextBlock.h3"><Setter Property="FontSize" Value="16" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
   <Style Selector="TextBlock.strong"><Setter Property="FontWeight" Value="SemiBold" /></Style>
   <Style Selector="TextBlock.muted"><Setter Property="Foreground" Value="{DynamicResource Muted}" /></Style>
   <Style Selector="TextBlock.faint"><Setter Property="Foreground" Value="{DynamicResource Faint}" /></Style>
@@ -34,6 +34,10 @@
   <Style Selector="TextBox.invalid /template/ Border#PART_BorderElement"><Setter Property="BorderBrush" Value="{DynamicResource Bad}" /></Style>
   <Style Selector="TextBox.good /template/ Border#PART_BorderElement"><Setter Property="BorderBrush" Value="{DynamicResource Ok}" /><Setter Property="Background" Value="{DynamicResource OkSoft}" /></Style>
 
+  <Style Selector="UserControl.editor TextBox, UserControl.tool TextBox"><Setter Property="FontSize" Value="14" /></Style>
+  <Style Selector="UserControl.editor Button.small, UserControl.tool Button.small"><Setter Property="FontSize" Value="13" /><Setter Property="MinHeight" Value="29" /></Style>
+  <Style Selector="UserControl.editor TextBlock.small, UserControl.tool TextBlock.small"><Setter Property="FontSize" Value="13" /></Style>
+  <Style Selector="UserControl.editor TextBlock.caption"><Setter Property="FontSize" Value="13" /></Style>
   <Style Selector="ListBox"><Setter Property="Background" Value="Transparent" /><Setter Property="Padding" Value="4" /><Setter Property="BorderThickness" Value="0" /></Style>
   <Style Selector="ToolTip"><Setter Property="Background" Value="{DynamicResource Raised}" /><Setter Property="Foreground" Value="{DynamicResource Text}" /><Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" /><Setter Property="CornerRadius" Value="8" /><Setter Property="Padding" Value="10,7" /><Setter Property="FontSize" Value="12" /><Setter Property="MaxWidth" Value="380" /></Style>
   <Style Selector=":is(Control)"><Setter Property="ToolTip.ShowDelay" Value="450" /></Style>

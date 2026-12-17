@@ -16,7 +16,7 @@ public sealed class Trainer9 : SaveEditor<SAV9SV>
             && (f.Name[10..].StartsWith("FLY_", StringComparison.Ordinal) || f.Name[10..].StartsWith("POKECEN_", StringComparison.Ordinal) || f.Name[10..] is "MAGATAMA" or "MOKKAN" or "TSURUGI" or "UTSUWA" or "SU1MAP_CHANGE" or "S2_MAPCHANGE_ENABLE")).Select(f => (uint)f.GetRawConstantValue()!),
     ];
 
-    public override Control Build() => Page(Parts.Two(
+    public override Control Build() => Page(Parts.TrainerCards(
         [
             Parts.Identity(F, A, null, Parts.GameRow(F, A, GameVersion.SL, GameVersion.VL), Parts.LanguageRow(F, A), F.Row("Money", Parts.Money(F, A)), F.Row("League Points", Parts.MaxNum(F, () => A.LeaguePoints, v => A.LeaguePoints = (uint)v, A.MaxMoney)), F.Row("Play time", Parts.PlayTime(F, A))),
             Ui.Section("Dates", F.Row("Enrolled on", Parts.When(F, () => A.EnrollmentDate.Timestamp, v => A.EnrollmentDate.Timestamp = v)), F.Row("Last saved", Parts.When(F, () => A.LastSaved.Timestamp, v => A.LastSaved.Timestamp = v))),
@@ -83,7 +83,7 @@ public sealed class Trainer9a : SaveEditor<SAV9ZA>
         Control? One(string title, uint d, uint w, uint h, string file) => SavePicture.From(A.Blocks, title, d, w, h, file);
         Control?[] pictures = [One("Picture", SaveBlockAccessor9ZA.KPictureCurrentData, SaveBlockAccessor9ZA.KPictureCurrentWidth, SaveBlockAccessor9ZA.KPictureCurrentHeight, "current"),
             One("Profile picture", SaveBlockAccessor9ZA.KPictureSBCData, SaveBlockAccessor9ZA.KPictureSBCWidth, SaveBlockAccessor9ZA.KPictureSBCHeight, "profile"), One("First picture", SaveBlockAccessor9ZA.KPictureInitialData, SaveBlockAccessor9ZA.KPictureInitialWidth, SaveBlockAccessor9ZA.KPictureInitialHeight, "initial")];
-        return Page(Parts.Two(
+        return Page(Parts.TrainerCards(
         [
             Parts.Identity(F, A, v => { if (A.Gender != v) { A.Gender = v; A.PlayerFashion.Reset(); } }, Parts.LanguageRow(F, A), F.Row("Money", Parts.Money(F, A)), F.Row("Play time", Parts.PlayTime(F, A)), F.Row("Last saved", Parts.When(F, () => A.LastSaved.Timestamp, v => A.LastSaved.Timestamp = v))),
             A.SaveRevision == 0 ? null : Ui.Section("Mega Dimension", F.Row("Survey points", Parts.MaxNum(F, () => A.GetValue<uint>(SaveBlockAccessor9ZA.KHyperspaceSurveyPoints), v => A.SetValue(SaveBlockAccessor9ZA.KHyperspaceSurveyPoints, (uint)v), 100_000)),

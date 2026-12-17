@@ -73,7 +73,7 @@ public static class StatsTab
                 {
                     var (now, max) = (((IGanbaru)ed.Pk).GetGV(index), ((IGanbaru)ed.Pk).GetMax(ed.Pk, index));
                     b.Classes.Set("good", now == max);
-                    b.Classes.Set("invalid", now > max);
+                    b.Tip(now > max ? $"Usual maximum for this stat is {max}." : null);
                 });
                 grid.Children.Add(gv.At(row, col++));
             }
@@ -90,8 +90,8 @@ public static class StatsTab
             f.Track(total, t =>
             {
                 var grade = EffortValues.GetGrade(ed.Pk.EVTotal);
-                t.Res(TextBlock.ForegroundProperty, grade switch { EffortValueGrade.Illegal => "Bad", EffortValueGrade.MaxLegal => "Ok", EffortValueGrade.MaxEffective => "Warn", _ => "Faint" });
-                ToolTip.SetTip(t, ed.Pk.EVTotal > 510 ? $"{ed.Pk.EVTotal - 510} over the limit of 510" : $"{510 - ed.Pk.EVTotal} left of 510");
+                t.Res(TextBlock.ForegroundProperty, grade switch { EffortValueGrade.Illegal => "AccentText", EffortValueGrade.MaxLegal => "Ok", EffortValueGrade.MaxEffective => "Warn", _ => "Faint" });
+                ToolTip.SetTip(t, ed.Pk.EVTotal > 510 ? $"{ed.Pk.EVTotal - 510} above the standard total of 510" : $"{510 - ed.Pk.EVTotal} left of 510");
             });
             grid.Children.Add(total.At(last, c));
         }
@@ -113,11 +113,17 @@ public static class StatsTab
             h.InvalidateVisual();
         });
         var legend = Ui.V(4, Ui.Hz(6, new Border { Width = 14, Height = 3, CornerRadius = new CornerRadius(2) }.Res(Border.BackgroundProperty, "Accent"), Ui.Txt("Base stats", "muted small")),
-            Ui.Hz(6, new Border { Width = 14, Height = 3, CornerRadius = new CornerRadius(2) }.Res(Border.BackgroundProperty, "Ok"), Ui.Txt("Training (IVs and EVs)", "muted small")),
+            Ui.Hz(6, new Border { Width = 14, Height = 3, CornerRadius = new CornerRadius(2) }.Res(Border.BackgroundProperty, "Ok"), Ui.Txt(awakened ? "Training (IVs and AVs)" : ganbaru ? "Training (IVs and GVs)" : "Training (IVs and EVs)", "muted small")),
             f.Label(() => "Potential  " + ed.Pk.GetPotentialString(S.Settings.Display.Unicode), "muted small").Pad(0, 6, 0, 0),
             format >= 3 ? f.Label(() => ed.Pk.Characteristic is > -1 and var i && i < GameInfo.Strings.characteristics.Length ? GameInfo.Strings.characteristics[i] : "", "muted small wrap") : null).Mid();
 
-        return Ui.V(10, grid,
+        var note = f.Label(() => ed.Pk.EVTotal > 510
+            ? $"{ed.Pk.EVTotal - 510} above the usual 510 EVs. This spread can still be saved."
+            : $"{510 - ed.Pk.EVTotal} EVs remaining of 510", "muted small wrap");
+        var summary = Ui.V(6, Ui.Row("*,Auto", 8, Ui.Txt("Battle stats", "h3"), f.Label(() => $"Level {ed.Pk.CurrentLevel}", "accent strong num")),
+            Ui.Txt($"IVs range from 0 to {pk.MaxIV}. Select a column heading for presets.", "muted small wrap"));
+        return Ui.V(12, summary, grid,
+            evs && format >= 3 ? Ui.Hz(6, Ui.Ico("info", 15).Res(Icon.ForegroundProperty, "AccentText"), note) : null,
             Session.HaX ? f.Toggle("Set battle stats by hand", () => ed.ManualStats, v => ed.ManualStats = v) : null,
             Ui.Row("Auto,*", 12, chart, legend),
             Extras(ed));
@@ -158,7 +164,7 @@ public static class StatsTab
             }
             arrow.IsVisible = change != 0;
             arrow.NameKey = change > 0 ? "arrow-up" : "arrow-down";
-            var color = change > 0 ? "Bad" : change < 0 ? "Male" : "Text"; // the games colour raised stats red and lowered stats blue
+            var color = change > 0 ? "Ok" : change < 0 ? "Male" : "Text"; // the games colour raised stats red and lowered stats blue
             text.Res(TextBlock.ForegroundProperty, color);
             arrow.Res(Icon.ForegroundProperty, color);
         });

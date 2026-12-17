@@ -10,7 +10,7 @@ public sealed class Trainer7b : SaveEditor<SAV7b>
 {
     private SAV7b A => Data;
 
-    public override Control Build() => Page(Parts.Two(
+    public override Control Build() => Page(Parts.TrainerCards(
         [
             Parts.Identity(F, A, null, F.Row("Rival", F.Text(() => A.Blocks.Misc.RivalName, v => A.Blocks.Misc.RivalName = v, A.MaxStringLengthTrainer, 190)),
                 Parts.GameRow(F, A, GameVersion.GP, GameVersion.GE), Parts.LanguageRow(F, A), F.Row("Money", Parts.Money(F, A)), F.Row("Play time", Parts.PlayTime(F, A))),

@@ -16,7 +16,7 @@ namespace Hexify.Controls;
 public sealed class Form
 {
     private readonly List<Action> _refresh = [];
-    private int _lock;
+    private int _lock, _generation;
     private bool _again;
 
     public event Action? Edited;
@@ -51,7 +51,12 @@ public sealed class Form
     }
 
     public void OnRefresh(Action action) => _refresh.Add(action);
-    public void Clear() => _refresh.Clear();
+    // Text and date controls can post change notifications after the form has been rebuilt.
+    public void Clear()
+    {
+        _generation++;
+        _refresh.Clear();
+    }
 
     // Fields
     public NumberBox Num(Func<decimal> get, Action<decimal> set, decimal min = 0, decimal max = int.MaxValue, double width = double.NaN, int pad = 0)
@@ -83,7 +88,8 @@ public sealed class Form
     public TextBox Text(Func<string> get, Action<string> set, int maxLength = 0, double width = double.NaN)
     {
         var b = new TextBox { MaxLength = maxLength, Width = width };
-        b.TextChanged += (_, _) => { if (!IsRefreshing && b.Text != get()) Set(() => set(b.Text ?? "")); };
+        int generation = _generation;
+        b.TextChanged += (_, _) => { if (generation == _generation && !IsRefreshing && b.Text != get()) Set(() => set(b.Text ?? "")); };
         b.LostFocus += (_, _) => { _lock++; b.Text = get(); _lock--; };
         return Track(b, x =>
         {
@@ -160,7 +166,12 @@ public sealed class Form
     public CalendarDatePicker Date(Func<DateTime?> get, Action<DateTime?> set, DateTime? min = null, DateTime? max = null)
     {
         var b = new CalendarDatePicker { DisplayDateStart = min ?? new DateTime(2000, 1, 1), DisplayDateEnd = max ?? new DateTime(2099, 12, 31), HorizontalAlignment = HorizontalAlignment.Stretch, SelectedDateFormat = CalendarDatePickerFormat.Custom, CustomDateFormatString = "yyyy-MM-dd", MinHeight = 32 };
-        b.SelectedDateChanged += (_, _) => { if (!IsRefreshing && b.SelectedDate?.Date != get()?.Date) Set(() => set(b.SelectedDate)); };
+        int generation = _generation;
+        b.SelectedDateChanged += (_, _) =>
+        {
+            if (generation == _generation && !IsRefreshing && b.SelectedDate?.Date != get()?.Date)
+                Set(() => set(b.SelectedDate));
+        };
         return Track(b, x => x.SelectedDate = get());
     }
 

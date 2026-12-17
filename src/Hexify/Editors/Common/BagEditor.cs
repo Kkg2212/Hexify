@@ -12,6 +12,7 @@ public sealed class BagEditor : SaveEditor
 {
     private PlayerBag _bag = null!;
     private string[] _names = [];
+    private Form _pocketForm = new();
     private static int _pocket; // stay on the same pocket after undo
     private readonly TextBox _search = new() { PlaceholderText = "Filter items", Width = 200, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
     private bool HasNew => _bag.Pouches[0].Items.FirstOrDefault() is IItemNewFlag;
@@ -34,21 +35,23 @@ public sealed class BagEditor : SaveEditor
         _pocket = Math.Clamp(_pocket, 0, _bag.Pouches.Count - 1);
 
         var host = new ContentControl { HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Stretch };
-        var tabs = Ui.V(4);
+        F.OnRefresh(() => _pocketForm.Refresh());
+        var tabs = Ui.V(5, Ui.Txt("Pockets", "h3").Pad(10, 4, 0, 8));
         for (int i = 0; i < _bag.Pouches.Count; i++)
         {
             var index = i;
             var pouch = _bag.Pouches[i];
-            var count = F.Label(() => pouch.Items.Count(Used).ToString(), "faint small num");
+            var count = F.Label(() => pouch.Items.Count(Used).ToString(), "muted strong num");
             var b = new Button { Content = Ui.Row("Auto,*,Auto", 10, Ui.Img(Sprite.Program(Picture(pouch.Type), 2), 24, 24), Ui.Txt(Name(pouch.Type)), count) }.Cls("nav").Named(Name(pouch.Type)).Id($"pocket-{pouch.Type}");
-            b.MinHeight = 38;
+            b.MinHeight = 44;
             b.Click += (_, _) => { _pocket = index; host.Content = Pocket(); F.Refresh(); };
             F.Track(b, x => x.Classes.Set("active", _pocket == index));
             tabs.Children.Add(b);
         }
         _search.TextChanged += (_, _) => F.Refresh();
         host.Content = Pocket();
-        return Ui.G("Auto,*", "*", new Border { Child = Ui.Scroll(tabs), Width = 210, Padding = new Thickness(20, 4, 0, 20) }.At(0, 0), host.Pad(18, 4, 20, 20).At(0, 1));
+        var pockets = new Border { Child = Ui.Scroll(tabs), Width = 202, Padding = new Thickness(8) }.Cls("card").Top();
+        return Ui.G("Auto,*", "*", pockets.At(0, 0), host.Pad(14, 0, 0, 0).At(0, 1)).Pad(18, 4, 18, 18);
     }
 
     private static bool Used(InventoryItem i) => i.Index != 0 && i.Count != 0;
@@ -86,6 +89,8 @@ public sealed class BagEditor : SaveEditor
     private Control Pocket()
     {
         var pouch = Pouch;
+        var form = _pocketForm = new Form();
+        form.Edited += () => Do(() => { });
         IReadOnlyList<int> Rows()
         {
             var q = Picker.Fold(_search.Text ?? "");
@@ -100,10 +105,10 @@ public sealed class BagEditor : SaveEditor
         var cols = new List<Col<int>>
         {
             new("Item", "*", (f, i) => Fixed
-                ? Ui.Hz(9, Ui.Img(Icon(pouch.Items[i].Index), 26, 26), Ui.Txt(NameOf(pouch.Items[i].Index)))
-                : Ui.Hz(8, f.Pick(choices, () => pouch.Items[i].Index, v => { Change(pouch, i, v, Math.Max(1, pouch.Items[i].Count)); Store(); }, Icon, false, 270),
-                    f.When(Ui.Chip("Doesn't belong in this pocket", "warn"), () => pouch.Items[i].Index != 0 && !pouch.CanContain((ushort)pouch.Items[i].Index)))),
-            new("Count", "96", (f, i) => f.Num(() => pouch.Items[i].Count, v => { if (v == 0 && !Fixed) pouch.Items[i] = pouch.GetEmpty(); else pouch.Items[i].Count = Math.Min(v, Limit(pouch, pouch.Items[i].Index)); Store(); }, 0, Session.HaX ? ushort.MaxValue : Math.Max(pouch.MaxCount, 1), 88).Cls("compact").Named($"{NameOf(pouch.Items[i].Index)} count")),
+                ? Ui.Row("Auto,*", 9, Ui.Img(Icon(pouch.Items[i].Index), 30, 30), Ui.Txt(NameOf(pouch.Items[i].Index)).Also(t => t.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis))
+                : Ui.Row("*,Auto", 6, f.Pick(choices, () => pouch.Items[i].Index, v => { Change(pouch, i, v, Math.Max(1, pouch.Items[i].Count)); Store(); }, Icon),
+                    f.When(Ui.Ico("info", 16).Tip("Usually stored in another pocket."), () => pouch.Items[i].Index != 0 && !pouch.CanContain((ushort)pouch.Items[i].Index)))),
+            new("Count", "82", (f, i) => f.Num(() => pouch.Items[i].Count, v => { if (v == 0 && !Fixed) pouch.Items[i] = pouch.GetEmpty(); else pouch.Items[i].Count = Math.Min(v, Limit(pouch, pouch.Items[i].Index)); Store(); }, 0, Session.HaX ? ushort.MaxValue : Math.Max(pouch.MaxCount, 1), 80).Cls("compact").Mid().Named($"{NameOf(pouch.Items[i].Index)} count")),
         };
         void Flag(string name, Func<InventoryItem, bool> get, Action<InventoryItem, bool> set)
             => cols.Add(new(name, "70", (f, i) => f.Check(null, () => get(pouch.Items[i]), v => { set(pouch.Items[i], v); Store(); }).Named(name)));
@@ -127,10 +132,52 @@ public sealed class BagEditor : SaveEditor
             Do(() => { Change(pouch, i, v, (int)addCount.Value); Store(); });
             Dialogs.Toast($"Added {NameOf(v)}", "plus");
         };
-        var bar = Ui.Row("Auto,Auto,*,Auto,Auto", 8, Fixed ? null : add, Fixed ? null : addCount, F.Label(() => $"{pouch.Items.Count(Used):N0} of {pouch.Items.Length:N0} slots used", "muted small num"),
-            Ui.MenuBtn("Give all", "sparkles", () => GiveMenu(pouch), "small").Id("bag-give"), Ui.MenuBtn("Sort", "arrow-down-up", () => SortMenu(pouch), "small"));
-        var table = Lists.Table(F, Rows, double.NaN, [.. cols]);
-        return Ui.G("*", "Auto,*", bar.Pad(0, 0, 0, 12).At(0), table.At(1));
+        var used = form.Label(() => $"{pouch.Items.Count(Used):N0} / {pouch.Items.Length:N0} slots   ·   {pouch.Items.Where(Used).Sum(i => (long)i.Count):N0} items", "muted num");
+        var heading = Ui.Row("Auto,*,Auto", 12, Ui.Img(Sprite.Program(Picture(pouch.Type), 2), 38, 38),
+            Ui.V(3, Ui.Txt(Name(pouch.Type), "h2"), used),
+            Ui.Hz(6, Ui.MenuBtn("Give all", "sparkles", () => GiveMenu(pouch)).Id("bag-give"),
+                Ui.MenuBtn("Sort", "arrow-down-up", () => SortMenu(pouch))));
+        var actions = Fixed ? null : Ui.Row("*,Auto,Auto", 10, add.Also(p => p.Width = double.NaN), Ui.Txt("Quantity", "muted"), addCount);
+        var table = InventoryTable(form, Rows, cols);
+        return Ui.G("*", "Auto,*", Ui.Card(heading, actions).Pad(0, 0, 0, 12).At(0), table.At(1));
+    }
+
+    // Keep the item and its quantity together on wide screens. Only visible pairs
+    // are materialized, even in games that reserve a row for every possible item.
+    private Control InventoryTable(Form form, Func<IReadOnlyList<int>> rows, List<Col<int>> cols)
+    {
+        var widths = string.Join(',', cols.Select(c => c.Width));
+        var header = Ui.Row("*,*", 24, Head(), Head());
+        Grid Head() => Ui.Row(widths, 8, cols.Select(c => Ui.Txt(c.Header, "muted small strong")));
+        var empty = Ui.Txt("", "muted wrap").Center().Top().Pad(12, 32);
+        bool wide = false;
+        IReadOnlyList<(int Left, int Right)> Pairs()
+        {
+            var items = rows();
+            empty.IsVisible = items.Count == 0;
+            empty.Text = string.IsNullOrWhiteSpace(_search.Text) ? "This pocket is empty. Choose an item above to add it." : "No items match your filter.";
+            var pairs = new List<(int, int)>();
+            for (int i = 0; i < items.Count; i += wide ? 2 : 1)
+                pairs.Add((items[i], wide && i + 1 < items.Count ? items[i + 1] : -1));
+            return pairs;
+        }
+        Control Cell(Form f, int i) => Ui.Row(widths, 8, cols.Select(c => c.Cell(f, i))).Also(g => g.MinHeight = 42);
+        var list = Lists.Virtual(form, Pairs, (f, pair) =>
+            Ui.Row(wide ? "*,*" : "*", 24, Cell(f, pair.Left), pair.Right < 0 ? null : Cell(f, pair.Right)));
+        var table = new Border { Child = Ui.G("*", "Auto,Auto,*", header.Pad(2, 0, 14, 10).At(0), Ui.Line().At(1),
+            new Panel { Children = { list, empty } }.Pad(2, 6, 0, 0).At(2)) }.Cls("card");
+        double minColumn = 240 + cols.Skip(1).Sum(c => int.Parse(c.Width) + 8);
+        void Layout()
+        {
+            wide = table.Bounds.Width >= minColumn * 2 + 70;
+            header.ColumnDefinitions = new ColumnDefinitions(wide ? "*,*" : "*,0");
+            header.Children[1].IsVisible = wide;
+            header.ColumnSpacing = wide ? 24 : 0;
+            form.Refresh();
+        }
+        Layout();
+        table.SizeChanged += (_, _) => Layout();
+        return table;
     }
 
     private string NameOf(int item) => item < _names.Length ? _names[item] : $"(Item #{item})";

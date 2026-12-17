@@ -1,5 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
+using Avalonia.Media.Transformation;
+using Avalonia.Threading;
+using Hexify.Editors.Common;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Hexify.Controls;
@@ -17,26 +22,109 @@ public sealed class HomePage : AppPage
     public override string Title => S.HasRealSave ? "Overview" : "Welcome to Hexify";
     public override bool ShowsEntity => S.HasRealSave;
 
+    private bool _pending;
+    private BoxView? _team;
+
     public HomePage()
     {
         Build();
-        AttachedToVisualTree += (_, _) => { S.Reloaded += Build; S.SlotsChanged += OnSlots; };
-        DetachedFromVisualTree += (_, _) => { S.Reloaded -= Build; S.SlotsChanged -= OnSlots; };
+        AttachedToVisualTree += (_, _) =>
+        {
+            S.Reloaded += Build;
+            S.SlotsChanged += OnSlots;
+            S.Touched += RefreshStatus;
+            if (SlotActions.Editor is Entity.EntityEditor ed) ed.TargetChanged += UpdateSelection;
+        };
+        DetachedFromVisualTree += (_, _) =>
+        {
+            S.Reloaded -= Build;
+            S.SlotsChanged -= OnSlots;
+            S.Touched -= RefreshStatus;
+            if (SlotActions.Editor is Entity.EntityEditor ed) ed.TargetChanged -= UpdateSelection;
+        };
+    }
+
+    private void UpdateSelection() => _team?.UpdateSelection();
+
+    private void RefreshStatus()
+    {
+        if (S.HasRealSave && _pending != S.Sav.State.Edited) Build();
     }
 
     private void OnSlots(IReadOnlyList<ISlotInfo> a, SlotTouchType b) => Build();
-    private void Build() => Content = Ui.Scroll((S.HasRealSave ? Overview() : Start()).Pad(20, 6, 20, 24));
+    private void Build()
+    {
+        _pending = S.HasRealSave && S.Sav.State.Edited;
+        _team = null;
+        var first = Content is null;
+        var offset = (Content as ScrollViewer)?.Offset ?? default;
+        var content = (S.HasRealSave ? Overview() : Start()).Pad(20, 6, 20, 24);
+        var scroll = Ui.Scroll(content);
+        Content = scroll;
+        if (!first) Dispatcher.UIThread.Post(() => scroll.Offset = offset, DispatcherPriority.Loaded);
+        else Reveal(content);
+    }
+
+    private static void Reveal(Control content)
+    {
+        if (S.Settings.Appearance.ReduceMotion) return;
+        content.Opacity = 0.6;
+        content.RenderTransform = TransformOperations.Parse("translateY(9px)");
+        content.Transitions = new Transitions
+        {
+            new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(220), Easing = new CubicEaseOut() },
+            new TransformOperationsTransition { Property = RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(280), Easing = new CubicEaseOut() },
+        };
+        content.Loaded += (_, _) =>
+        {
+            content.Opacity = 1;
+            content.RenderTransform = TransformOperations.Parse("translateY(0px)");
+        };
+    }
+
+    private static TextBlock Light(string text, double size, bool bold = false) => new()
+    {
+        Text = text, Foreground = Brushes.White, FontSize = size, FontWeight = bold ? FontWeight.SemiBold : FontWeight.Normal,
+        TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    private static Control Banner(Control body)
+    {
+        var gradient = new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
+            GradientStops = { new GradientStop(Color.Parse("#37318A"), 0), new GradientStop(Color.Parse("#304FC1"), .48), new GradientStop(Color.Parse("#08798A"), 1) },
+        };
+        return new Border
+        {
+            Background = gradient, ClipToBounds = true, CornerRadius = new CornerRadius(18),
+            Child = new Panel { Children = { new BannerArt { IsHitTestVisible = false }, body.Pad(24, 22) } },
+        };
+    }
+
+    private sealed class BannerArt : Control
+    {
+        public override void Render(DrawingContext g)
+        {
+            var center = new Point(Bounds.Width - 105, Bounds.Height * .5);
+            using var layer = g.PushOpacity(.09);
+            var pen = new Pen(Brushes.White, 16);
+            g.DrawEllipse(null, pen, center, 126, 126);
+            g.DrawEllipse(null, pen, center, 38, 38);
+            g.DrawEllipse(Brushes.White, null, center, 20, 20);
+            foreach (var sign in new[] { -1, 1 })
+                g.DrawLine(pen, center + new Point(34 * sign, -17 * sign), center + new Point(113 * sign, -56 * sign));
+        }
+    }
 
     // Start screen
     private static Control Start()
     {
-        var drop = new Border
-        {
-            CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1.5), Padding = new Thickness(28, 34),
-            Child = Ui.V(12, Ui.Ico("folder-open", 36).Center().Res(Icon.ForegroundProperty, "AccentText"), Ui.Txt("Drop a save file here", "h2").Center(),
-                new TextBlock { Text = "Any Pokémon game from Red and Blue to Legends: Z-A. Pokémon files, box data and gifts work too.", TextAlignment = TextAlignment.Center, MaxWidth = 440 }.Cls("muted wrap").Center(),
-                Ui.Hz(8, Ui.Btn("Open file", () => _ = Files.OpenDialog(), "folder-open", "primary").Id("start-open"), Ui.Btn("Find saves on this computer", () => _ = FindSaves(), "search")).Center().Pad(0, 6, 0, 0)),
-        }.Res(Border.BackgroundProperty, "Surface").Res(Border.BorderBrushProperty, "LineStrong");
+        var drop = Banner(Ui.V(12, Ui.Hz(10, Ui.Ico("folder-open", 26).Also(i => i.Foreground = Brushes.White), Light("Open a save file", 26, true)),
+            Light("Drop a save, Pokémon, box or gift file anywhere in the window.", 15),
+            Light("Supports Pokémon Red and Blue through Legends: Z-A.", 14),
+            Ui.Wrap(8, Ui.Btn("Open file", () => _ = Files.OpenDialog(), "folder-open").Id("start-open"),
+                Ui.Btn("Find saves on this computer", () => _ = FindSaves(), "search")).Pad(0, 8, 0, 0)));
 
         var recent = S.Settings.Startup.RecentlyLoaded.Where(File.Exists).Take(8).ToList();
         var recents = Ui.Section("Recent files", recent.Count == 0 ? [Ui.Txt("Files you open will be listed here.", "muted")] : recent.Select(p =>
@@ -52,7 +140,7 @@ public sealed class HomePage : AppPage
         var pick = new Picker { Items = games, Value = (int)S.Settings.Startup.DefaultSaveVersion, Width = 220 };
         var blank = Ui.Section("Make Pokémon without a save", Ui.Txt("Start from an empty save of any game, then export Pokémon as files or Showdown sets.", "muted wrap"),
             Ui.Hz(8, pick, Ui.Btn("Start", () => _ = Files.NewBlank((GameVersion)pick.Value), "sparkles").Id("start-blank")));
-        return Ui.V(16, drop, recents, blank).Also(p => p.MaxWidth = 860);
+        return Ui.V(16, drop, AdaptiveGrid.Create(424, 2, [recents, blank], 16)).MaxW(1160);
     }
 
     private static async Task FindSaves()
@@ -93,69 +181,124 @@ public sealed class HomePage : AppPage
     }
 
     // Overview
-    private static Control Overview()
+    private Control Overview()
     {
         var sav = S.Sav;
-        var facts = new List<(string, string)>();
-        facts.Add(("Trainer ID", S.Settings.Privacy.HideSecretDetails ? "Hidden" : sav.Generation >= 3 ? $"{sav.DisplayTID.ToString(sav.TrainerIDDisplayFormat is TrainerIDFormat.SixDigit ? "D6" : "D5")}   secret {sav.DisplaySID.ToString(sav.TrainerIDDisplayFormat is TrainerIDFormat.SixDigit ? "D4" : "D5")}" : $"{sav.TID16:D5}"));
-        if (sav.Language > 0)
-            facts.Add(("Language", GameInfo.LanguageDataSource(sav.Generation, sav.Context).FirstOrDefault(l => l.Value == sav.Language)?.Text ?? "—"));
-        facts.Add(("Play time", sav.PlayTimeString.Replace('ː', ':')));
-        if (sav.HasParty || sav is SAV7b)
-            facts.Add(("Money", $"{sav.Money:N0}"));
-        if (sav is SAV6 s6)
-            facts.Add(("Last saved", s6.Played.LastSavedTime.Replace('ː', ':')));
+        var party = sav.HasParty ? sav.PartyData.ToArray() : [];
+        int shiny = party.Count(p => p.Species != 0 && p.IsShiny), stored = 0;
+        if (sav.HasBox)
+        {
+            foreach (var p in sav.BoxData)
+            {
+                if (p.Species == 0) continue;
+                stored++;
+                if (p.IsShiny) shiny++;
+            }
+        }
 
-        var avatar = new Border { Width = 92, Height = 92, CornerRadius = new CornerRadius(14), ClipToBounds = true, Child = (Control?)(Sprite.Trainer(sav) is { } img ? Ui.Img(img, 84, 84) : Ui.Ico("user", 40).Center()) }.Res(Border.BackgroundProperty, "Field");
-        var title = Ui.V(4, Ui.Txt(sav.OT, "h1"), Ui.Hz(8, Ui.Chip(Loc.Game(sav.Version), "accent"), Ui.Txt($"Generation {sav.Generation}", "muted"), sav is ISaveFileRevision { SaveRevisionString: { Length: > 0 } r } ? Ui.Txt(r.Trim('-', ' '), "muted") : null));
-        var details = Ui.Cols(3, 14, facts.Select(f => (Control)Ui.V(2, Ui.Txt(f.Item1, "faint small"), Ui.Txt(f.Item2, "strong num"))));
-        var trainer = Ui.Card(Ui.Row("Auto,*", 16, avatar, Ui.V(14, title, details)));
-
-        // Health of the file
-        var ok = sav.ChecksumsValid;
-        var health = Ui.Section("Save file",
-            Ui.Hz(8, Ui.Ico(ok ? "shield-check" : "shield-alert", 18).Res(Icon.ForegroundProperty, ok ? "Ok" : "Bad"), Ui.Txt(ok ? "Every checksum is correct" : "Some checksums are wrong", "strong")),
-            Ui.Txt(S.Settings.Privacy.HideSAVDetails ? "" : sav.Metadata.FilePath, "muted small wrap"),
-            Ui.Wrap(8, Ui.Btn("Check every Pokémon", () => _ = CheckAll(), "shield-check", "small").Id("check-all"), Ui.Btn("Show in folder", () => Shell.Reveal(sav.Metadata.FilePath), "folder", "small"), Ui.Btn("Backups", () => Shell.Reveal(S.Settings.LocalResources.GetBackupPath()), "archive", "small")));
-
-        // Pokédex and boxes
-        var bars = new List<Control?>();
+        var cards = new List<Control>();
         if (sav.HasPokeDex)
         {
-            bars.Add(Bar("Pokédex caught", sav.CaughtCount, sav.MaxSpeciesID));
-            bars.Add(Bar("Pokédex seen", sav.SeenCount, sav.MaxSpeciesID));
+            var ids = Enumerable.Range(1, sav.MaxSpeciesID).Select(i => (ushort)i).Where(i => DexEditor.Includes(sav, i)).ToArray();
+            var caught = ids.Count(sav.GetCaught);
+            var seen = ids.Count(sav.GetSeen);
+            cards.Add(Ui.Card(Heading("Pokédex", "book-open", "AccentText", "tool:pokedex"),
+                Bar("Caught", caught, ids.Length, "Accent"), Bar("Seen", seen, ids.Length, "Ok"),
+                Ui.Txt(caught == ids.Length ? "All entries caught" : $"{ids.Length - caught:N0} left to catch", "strong small accent")));
         }
         if (sav.HasBox)
         {
-            var all = sav.BoxData;
-            bars.Add(Bar("Box space used", all.Count(p => p.Species != 0), sav.SlotCount));
-            var shiny = all.Count(p => p.Species != 0 && p.IsShiny) + (sav.HasParty ? sav.PartyData.Count(p => p.IsShiny) : 0);
-            bars.Add(Ui.Hz(6, Ui.Ico("sparkles", 14).Also(i => i.Foreground = Brushes.Goldenrod), Ui.Txt(shiny == 1 ? "1 shiny Pokémon" : $"{shiny:N0} shiny Pokémon", "muted")));
+            cards.Add(Ui.Card(Heading("Storage", "boxes", "Ok", "boxes"), Bar("Box slots", stored, sav.SlotCount, "Ok"),
+                Ui.Txt($"{sav.SlotCount - stored:N0} free slots across {sav.BoxCount} boxes", "muted wrap"),
+                Ui.Hz(7, Ui.Ico("sparkles", 17).Res(Icon.ForegroundProperty, "Warn"), Ui.Txt($"{shiny:N0} shiny Pokémon", "strong num"))));
         }
-        var progress = Ui.Section("Collection", bars);
 
-        Control? party = null;
-        if (sav is { HasParty: true, PartyCount: > 0 })
+        var pending = sav.State.Edited;
+        bool ok = sav.ChecksumsValid;
+        var path = sav.Metadata.FilePath;
+        var file = S.Settings.Privacy.HideSAVDetails || string.IsNullOrEmpty(path) ? null :
+            Ui.Txt(path, "small muted").Also(t => t.TextTrimming = TextTrimming.PrefixCharacterEllipsis).Tip(path);
+        var status = pending ? "Checksums refresh on save" : ok ? "Checksums verified" : "Checksum mismatch";
+        cards.Add(Ui.Card(Heading("Save file", "save", "AccentText"),
+            Ui.Hz(7, Ui.Ico(pending ? "clock" : ok ? "shield-check" : "shield-alert", 16).Res(Icon.ForegroundProperty, pending ? "Muted" : ok ? "Ok" : "Bad"), Ui.Txt(status, "strong")),
+            file, sav is SAV6 s6 && s6.Played.LastSavedDate is not null ? Ui.Txt($"Last saved  {s6.Played.LastSavedTime.Replace('ː', ':')}", "muted small") : null,
+            Ui.Wrap(6, Ui.Btn("Review team", () => _ = CheckAll(), "info", "small").Id("check-all").Tip("Review every Pokémon in this save"),
+                string.IsNullOrEmpty(path) ? null : Ui.IconBtn("folder", "Show in folder", () => Shell.Reveal(path), "small"),
+                Ui.Btn("Backups", () => Shell.Reveal(S.Settings.LocalResources.GetBackupPath()), "archive", "small"))));
+
+        Control? team = null;
+        if (sav.HasParty)
         {
-            var view = new BoxView();
-            view.ShowSlots([.. Enumerable.Range(0, 6).Select(i => ((ISlotInfo)new SlotInfoParty(i), (string?)null))], 6, 118);
-            party = Ui.Section(Loc.T("Main.Tab_PartyBattle", "Party"), view);
+            var view = _team = new BoxView();
+            var slots = Enumerable.Range(0, 6).Select(i =>
+            {
+                string? caption = null;
+                if (i < party.Length && party[i] is { Species: > 0 } pk && pk.Species < GameInfo.Strings.Species.Count)
+                    caption = pk.IsEgg ? "Egg" : $"{GameInfo.Strings.Species[pk.Species]} · Lv {pk.CurrentLevel}";
+                return ((ISlotInfo)new SlotInfoParty(i), caption);
+            }).ToList();
+            view.ShowSlots(slots, 6, 154);
+            var levels = party.Where(p => p.Species != 0 && !p.IsEgg).Select(p => (int)p.CurrentLevel).ToArray();
+            var summary = levels.Length == 0 ? "Select a slot to add a Pokémon" : $"Average level {levels.Average():0.#}";
+            team = Ui.Card(Ui.Row("Auto,*,Auto", 10, Ui.Txt("Party", "h3"), Ui.Txt($"{sav.PartyCount} / 6    ·    {summary}", "muted num small"),
+                Ui.Btn(sav.HasBox ? "Open boxes" : "Edit party", () => Files.GoTo("boxes"), "arrow-right", "link")), view.Center());
         }
-
         var tools = EditorRegistry.For(sav).Take(12).Select(t => (Control)Tile(t)).ToList();
-        var quick = tools.Count == 0 ? null : Ui.V(10, Ui.Row("*,Auto", 8, Ui.Txt("Tools for this game", "h3"), Ui.Btn("All tools", () => Files.GoTo("tools"), null, "link")), Ui.Cols(3, 10, tools));
-        return Ui.V(16, trainer, party, Ui.Cols(2, 16, health, progress), quick).Also(p => p.MaxWidth = 1000);
+        var quick = tools.Count == 0 ? null : Ui.V(10, Ui.Row("*,Auto", 8, Ui.Txt("Tools for this game", "h3"),
+            Ui.Btn("All tools", () => Files.GoTo("tools"), "arrow-right", "link")), AdaptiveGrid.Create(240, 4, tools));
+        return Ui.V(16, TrainerBanner(sav), team, AdaptiveGrid.Create(290, 3, cards, 14), quick).MaxW(1320);
     }
+
+    private static Control TrainerBanner(SaveFile sav)
+    {
+        var avatar = new Border
+        {
+            Width = 82, Height = 82, CornerRadius = new CornerRadius(18), Background = new SolidColorBrush(Colors.White, 0.18),
+            Child = Sprite.Trainer(sav) is { } img ? Ui.Img(img, 76, 76) : Ui.Ico("user", 38).Center().Also(i => i.Foreground = Brushes.White),
+        };
+        var revision = sav is ISaveFileRevision { SaveRevisionString: { Length: > 0 } r } ? $"  ·  {r.Trim('-', ' ')}" : "";
+        var game = $"{Loc.Game(sav.Version)}  ·  Gen {sav.Generation}{revision}";
+        var edit = EditorRegistry.Find("trainer")?.Available(sav) == true ? Ui.Btn("Edit trainer", () => Files.GoTo("tool:trainer"), "pencil") : null;
+        var name = Ui.V(4, Light(string.IsNullOrEmpty(sav.OT) ? "Trainer" : sav.OT, 30, true), Light(game, 15)).Mid();
+        var facts = new List<Control>();
+        void Fact(string label, string value, string icon) => facts.Add(Ui.Hz(10, Ui.Ico(icon, 18).Also(i => i.Foreground = Brushes.White),
+            Ui.V(3, Light(label, 13).Also(t => t.Opacity = .86), Light(value, 17, true))));
+        Fact("Play time", sav.PlayTimeString.Replace('ː', ':'), "clock");
+        if (sav.HasParty || sav is SAV7b) Fact("Money", $"{sav.Money:N0}", "coins");
+        if (!S.Settings.Privacy.HideSecretDetails)
+        {
+            var six = sav.TrainerIDDisplayFormat == TrainerIDFormat.SixDigit;
+            var id = sav.DisplayTID.ToString(six ? "D6" : "D5");
+            if (sav.Generation >= 3) id += "  /  " + sav.DisplaySID.ToString(six ? "D4" : "D5");
+            Fact(sav.Generation >= 3 ? "Trainer / Secret ID" : "Trainer ID", id, "user");
+        }
+        if (sav.Language > 0)
+            Fact("Language", GameInfo.LanguageDataSource(sav.Generation, sav.Context).FirstOrDefault(l => l.Value == sav.Language)?.Text ?? "—", "globe");
+        return Banner(Ui.V(16, Ui.Row("Auto,*,Auto", 16, avatar, name, edit),
+            new Border { Height = 1, Background = new SolidColorBrush(Colors.White, .24) }, AdaptiveGrid.Create(180, 4, facts, 14)));
+    }
+
+    private static Control Heading(string label, string icon, string color, string? page = null)
+        => Ui.Row("Auto,*,Auto", 9, Ui.Ico(icon, 20).Res(Icon.ForegroundProperty, color), Ui.Txt(label, "h3"),
+            page is null ? null : Ui.IconBtn("arrow-right", $"Open {label}", () => Files.GoTo(page), "ghost small"));
 
     public static Button Tile(ToolInfo t)
     {
-        var b = new Button { Content = Ui.Row("Auto,*", 12, Ui.Ico(t.Icon, 20).Res(Icon.ForegroundProperty, "AccentText"), Ui.V(2, Ui.Txt(t.DisplayTitle, "strong"), Ui.Txt(t.About, "faint small wrap"))) }.Cls("tile").Named(t.DisplayTitle).Id($"tool-{t.Id}");
+        var b = new Button { Content = Ui.Row("Auto,*", 12, new Border { Child = Ui.Ico(t.Icon, 19).Center().Res(Icon.ForegroundProperty, "AccentText"), Width = 36, Height = 36, CornerRadius = new CornerRadius(10) }.Res(Border.BackgroundProperty, "AccentSoft"), Ui.V(2, Ui.Txt(t.DisplayTitle, "strong"), Ui.Txt(t.About, "muted small wrap"))) }.Cls("tile").Named(t.DisplayTitle).Id($"tool-{t.Id}");
         b.Click += (_, _) => Files.GoTo("tool:" + t.Id);
         return b;
     }
 
-    private static Control Bar(string label, int value, int max)
-        => Ui.V(5, Ui.Row("*,Auto", 8, Ui.Txt(label, "muted"), Ui.Txt($"{value:N0} of {max:N0}", "strong num small")), new ProgressBar { Minimum = 0, Maximum = Math.Max(1, max), Value = value, Height = 6, MinHeight = 6 });
+    private static string Percent(int value, int max)
+    {
+        if (value <= 0 || max <= 0) return "0%";
+        if (value == max) return "100%";
+        var percent = 100d * value / max;
+        return percent switch { < 0.1 => "<0.1%", > 99.9 => ">99.9%", _ => $"{percent:0.#}%" };
+    }
+
+    private static Control Bar(string label, int value, int max, string color)
+        => Ui.V(5, Ui.Row("*,Auto", 8, Ui.Txt(label, "muted"), Ui.Txt($"{value:N0} / {max:N0}   ·   {Percent(value, max)}", "strong num")), new ProgressBar { Minimum = 0, Maximum = Math.Max(1, max), Value = value, Height = 7, MinHeight = 7, CornerRadius = new CornerRadius(4) }.Res(ProgressBar.ForegroundProperty, color));
 
     /// <summary>PKHeX's "Verify All Pokémon": legality of each one plus duplicates and trainer mismatches.</summary>
     public static async Task CheckAll()
@@ -169,7 +312,7 @@ public sealed class HomePage : AppPage
         });
         if (report.Length == 0 && bad == 0)
         {
-            await Dialogs.Alert("Everything looks legal", $"{total:N0} Pokémon were checked, including for duplicates.");
+            await Dialogs.Alert("No differences found", $"{total:N0} Pokémon were checked, including for duplicates.");
             return;
         }
         var lines = new List<string>();
@@ -179,10 +322,12 @@ public sealed class HomePage : AppPage
         {
             var la = new LegalityAnalysis(c.Entity, sav.Personal, c.Source.Type);
             if (!la.Valid)
-                lines.Add($"{S.Describe(c.Source)}: {GameInfo.Strings.Species[c.Entity.Species]}\n{la.Report(Loc.Language)}\n");
+                lines.Add($"{S.Describe(c.Source)}: {GameInfo.Strings.Species[c.Entity.Species]}\n{LegalityView.Notes(la)}\n");
         }
-        var text = string.Join('\n', lines) + (report.Length == 0 ? "" : "\n" + report);
-        if (await Dialogs.Ask(bad == 1 ? "1 Pokémon isn't legal" : $"{bad:N0} of {total:N0} Pokémon aren't legal", "", ["Copy report", "Close"], 1, details: text) == 0)
-            await Files.Copy(text, "Report copied");
+        var text = string.Join('\n', lines);
+        var heading = bad == 0 ? "Collection notes" : $"Notes for {bad:N0} of {total:N0} Pokémon";
+        var message = LegalityView.Explanation + (report.Length == 0 ? "" : " The full report includes collection checks.");
+        if (await Dialogs.Ask(heading, message, ["Copy full report", "Close"], 1, details: text.Length == 0 ? null : text) == 0)
+            await Files.Copy(text + "\n" + report, "Report copied");
     }
 }

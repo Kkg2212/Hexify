@@ -90,10 +90,10 @@ public static class Lists
 
     private static Control? MarkOf(FlagItem i) => i.Mark switch
     {
-        Mark.Good => Ui.Chip("Legal", "ok"),
+        Mark.Good => Ui.Chip("Standard", "ok"),
         Mark.Current => Ui.Chip("Known", "accent"),
         Mark.Hint => Ui.Chip("By evolution", "warn"),
-        Mark.Bad => Ui.Chip("Not possible", "bad"),
+        Mark.Bad => Ui.Chip("Non-standard", "accent"),
         _ => null,
     };
 

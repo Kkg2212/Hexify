@@ -14,6 +14,8 @@ public interface IEntityEditor : IPKMView
     void SetTarget(ISlotInfo? slot);
     Task<bool> Apply();
     void NotifyWritten();
+    bool MatchesOriginal(ISlotInfo slot);
+    void ReloadTarget();
 }
 
 /// <summary>What happens when slots are clicked, dropped on or changed from a menu. Mirrors PKHeX's rules and messages.</summary>
@@ -22,15 +24,41 @@ public static class SlotActions
     private static Session S => Session.Current;
     public static IEntityEditor Editor { get; set; } = null!;
 
+    private static PKM? _copy;
+    public static bool CanPaste => _copy is not null;
+    public static event Action? ClipboardChanged;
+    internal static void ClearClipboard() { _copy = null; ClipboardChanged?.Invoke(); }
+
+    // Keep the full entity, including data a text set cannot represent.
+    public static void Copy(PKM pk)
+    {
+        if (pk.Species == 0) return;
+        _copy = pk.Clone();
+        ClipboardChanged?.Invoke();
+        Dialogs.Toast($"Copied {Name(pk)}. Select a slot and paste.", "copy");
+    }
+
+    private static string Name(PKM pk) => pk.Species < GameInfo.Strings.Species.Count ? GameInfo.Strings.Species[pk.Species] : "Pokémon";
+    private static bool Selected(ISlotInfo slot) => Editor.Target is { } t && Session.SameSlot(t, slot);
+
     public static async Task View(ISlotInfo slot)
     {
-        var pk = slot.Read(S.Sav);
-        if (pk.Species == 0)
+        if (slot.Read(S.Sav).Species == 0 && !slot.CanWriteTo(S.Sav))
         {
-            Editor.SetTarget(slot);
+            Dialogs.Toast("This slot is read-only.", "lock");
             return;
         }
-        await Editor.Open(pk, slot);
+        // The engine adjusts party indices when it compacts the party. Keep the view's slot stable.
+        await Editor.Open(slot.Read(S.Sav), slot is SlotInfoParty p ? new SlotInfoParty(p.Slot) : slot);
+    }
+
+    public static async Task<bool> Paste(ISlotInfo slot)
+    {
+        if (_copy is null) return false;
+        var pk = _copy.Clone();
+        if (!await Store(slot, pk)) return false;
+        Dialogs.Toast($"Pasted {Name(pk)} into {S.Describe(slot)}", "clipboard-paste", "Undo", S.History.UndoCurrent());
+        return true;
     }
 
     /// <summary>Writes the editor's Pokémon into a slot.</summary>
@@ -38,11 +66,13 @@ public static class SlotActions
     {
         if (!Editor.EditsComplete)
         {
-            Dialogs.Toast("Choose a species and fix the highlighted fields first.", "triangle-alert", bad: true);
+            Dialogs.Toast("Choose a species first.", "triangle-alert", bad: true);
             return false;
         }
+        if (!verbatim && !Editor.HasUnappliedChanges && Editor.MatchesOriginal(slot) && slot.Read(S.Sav).Species != 0)
+            return true;
         var pk = Editor.PreparePKM();
-        if (!await Store(slot, pk, verbatim))
+        if (!await Store(slot, pk, verbatim, fromEditor: true))
             return false;
         Editor.SetTarget(slot);
         Editor.NotifyWritten();
@@ -50,7 +80,7 @@ public static class SlotActions
     }
 
     /// <summary>Writes any Pokémon into a slot after converting it and asking about incompatibilities.</summary>
-    public static async Task<bool> Store(ISlotInfo slot, PKM pk, bool verbatim = false)
+    internal static async Task<bool> Store(ISlotInfo slot, PKM pk, bool verbatim = false, bool fromEditor = false)
     {
         var sav = S.Sav;
         if (pk.GetType() != sav.PKMType)
@@ -73,12 +103,33 @@ public static class SlotActions
         var errata = sav.EvaluateCompatibility(pk);
         if (errata.Count != 0 && !await Dialogs.Confirm("Some data doesn't fit this game", string.Join('\n', errata), "Store anyway"))
             return false;
+        // Only an edit to the same, unchanged source may replace an occupant silently.
+        bool editing = fromEditor && Editor.MatchesOriginal(slot) && slot.Read(sav).Species == pk.Species;
+        if (!editing && !await ConfirmReplacement(slot, pk, fromEditor))
+            return false;
         var settings = verbatim ? EntityImportSettings.Verbatim : default;
-        return S.Write(slot, pk, settings);
+        if (!ReferenceEquals(sav, S.Sav) || !S.Write(slot, pk, settings)) return false;
+        if (!fromEditor && Selected(slot)) Editor.ReloadTarget();
+        return true;
+    }
+
+    private static async Task<bool> ConfirmReplacement(ISlotInfo slot, PKM incoming, bool fromEditor = false)
+    {
+        var current = slot.Read(S.Sav);
+        bool draft = !fromEditor && Selected(slot) && Editor.HasUnappliedChanges;
+        if (current.Species == 0 && !draft) return true;
+        var name = current.Species == 0 ? "this draft" : Name(current);
+        var message = $"Put {Name(incoming)} in {S.Describe(slot)}?" + (draft ? " Unapplied edits here will be discarded." : "");
+        return await Dialogs.Ask($"Replace {name}?", message, ["Replace", "Cancel"], primary: 1) == 0;
     }
 
     private static async Task<bool> CheckWritable(ISlotInfo slot, PKM pk)
     {
+        if (!slot.CanWriteTo(S.Sav))
+        {
+            Dialogs.Toast("This slot is read-only.", "lock");
+            return false;
+        }
         switch (slot.CanWriteTo(S.Sav, pk))
         {
             case WriteBlockedMessage.None: return true;
@@ -90,16 +141,26 @@ public static class SlotActions
 
     public static async Task Delete(ISlotInfo slot)
     {
-        if (slot.Read(S.Sav).Species == 0 || !await CheckWritable(slot, S.Sav.BlankPKM))
+        var pk = slot.Read(S.Sav);
+        if (pk.Species == 0 || !await CheckWritable(slot, S.Sav.BlankPKM)) return;
+        if (slot is SlotInfoParty party && S.Sav.IsPartyAllEggs(party.Slot))
+        {
+            await Dialogs.Alert("Keep one party member", "The party needs at least one Pokémon that isn't an egg.");
             return;
-        if (S.Delete(slot))
-            Dialogs.Toast($"Deleted from {S.Describe(slot)}", "trash-2", "Undo", S.History.Undo);
+        }
+        var where = S.Describe(slot);
+        if (await Dialogs.Ask($"Remove {Name(pk)}?", $"Remove this Pokémon from {where}?" +
+            (Selected(slot) && Editor.HasUnappliedChanges ? " Its unapplied edits will be discarded." : ""), ["Remove", "Cancel"], primary: 1) != 0) return;
+        bool selected = Selected(slot);
+        if (!S.Delete(slot is SlotInfoParty p ? new SlotInfoParty(p.Slot) : slot)) return;
+        if (selected) Editor.ReloadTarget();
+        Dialogs.Toast($"Removed {Name(pk)} from {where}", "trash-2", "Undo", S.History.UndoCurrent());
     }
 
     /// <summary>Drag and drop between two slots: swap by default, Shift copies, Alt replaces, Ctrl/Cmd skips automatic fixes.</summary>
     public static async Task Drop(ISlotInfo from, ISlotInfo to, KeyModifiers keys)
     {
-        if (from.Equals(to))
+        if (Session.SameSlot(from, to))
             return;
         if (!from.CanWriteTo(S.Sav) || !to.CanWriteTo(S.Sav))
         {
@@ -107,6 +168,12 @@ public static class SlotActions
             return;
         }
         bool verbatim = (keys & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
+        bool copy = keys.HasFlag(KeyModifiers.Shift), replace = keys.HasFlag(KeyModifiers.Alt);
+        bool sourceSelected = Selected(from), targetSelected = Selected(to);
+        if ((copy || replace) && !await ConfirmReplacement(to, from.Read(S.Sav))) return;
+        var keepDraft = Editor.HasUnappliedChanges;
+        if (from is SlotInfoParty a) from = new SlotInfoParty(a.Slot);
+        if (to is SlotInfoParty b) to = new SlotInfoParty(b.Slot);
         var ok = keys.HasFlag(KeyModifiers.Shift) ? S.Clone(from, to, verbatim)
             : keys.HasFlag(KeyModifiers.Alt) ? S.Overwrite(from, to, verbatim)
             : S.Swap(from, to, verbatim);
@@ -115,8 +182,14 @@ public static class SlotActions
             await Dialogs.Alert("That move isn't allowed", MsgSaveSlotEmpty);
             return;
         }
-        if (Editor.Target is { } t && !keys.HasFlag(KeyModifiers.Shift) && t.Equals(from))
-            Editor.SetTarget(to); // keep following the Pokémon that was moved
+        if (!copy && (sourceSelected || (targetSelected && !replace)))
+        {
+            // Slot notifications can refresh the old selection before the drag finishes.
+            Editor.SetTarget(sourceSelected ? to : from);
+            if (!keepDraft) Editor.ReloadTarget();
+        }
+        else if (targetSelected)
+            Editor.ReloadTarget();
     }
 
     /// <summary>Files dropped from outside the app onto a slot.</summary>
@@ -131,7 +204,7 @@ public static class SlotActions
             return;
         }
         if (await Store(to!, pk, (keys & (KeyModifiers.Control | KeyModifiers.Meta)) != 0))
-            Dialogs.Toast($"Added {GameInfo.Strings.Species[pk.Species]} to {S.Describe(to!)}", "check", "Undo", S.History.Undo);
+            Dialogs.Toast($"Added {GameInfo.Strings.Species[pk.Species]} to {S.Describe(to!)}", "check", "Undo", S.History.UndoCurrent());
     }
 
     /// <summary>Writes a Pokémon to a temporary file so it can be dragged to Finder, Explorer or another app.</summary>

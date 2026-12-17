@@ -99,13 +99,21 @@ public sealed class Dex4 : DexEditor
         return Ui.Section("Forms, in the order they were seen", rows);
     }
 
+    internal override void CompleteAll()
+    {
+        Dex.CompleteDex();
+        S4.NationalDex = true;
+        S4.DexUpgraded = Sav is SAV4HGSS ? 3 : 4;
+        if (S4 is SAV4HGSS) S4.SetEventFlag(107, true); // Pokédex obtained
+    }
+
     protected override IEnumerable<Control> Bulk()
     {
         void Each(Zukan4.SetDexArgs args) { for (ushort i = 1; i <= Sav.MaxSpeciesID; i++) Dex.ModifyAll(i, args, Zukan4.GetGen4LanguageBitIndex(Sav.Language)); }
         var lang = () => EveryLanguage ? Zukan4.SetDexArgs.SetAllLanguages : Zukan4.SetDexArgs.SetSingleLanguage;
         return
         [
-            Mark("Complete everything", () => Each(Zukan4.SetDexArgs.Complete), "sparkles"),
+            Mark("Complete everything", CompleteAll, "sparkles"),
             Mark("Everyone caught", () => Each(Zukan4.SetDexArgs.SeenAll | Zukan4.SetDexArgs.CaughtAll | lang()), "circle-check"),
             Mark("Everyone seen", () => Each(Zukan4.SetDexArgs.SeenAll), "eye"), Ui.Sep(),
             Mark("Nobody caught", () => Each(Zukan4.SetDexArgs.CaughtNone), "circle-x"), Mark("Nobody seen", () => Each(Zukan4.SetDexArgs.None), "eye-off"), Ui.Sep(), LanguageOption,

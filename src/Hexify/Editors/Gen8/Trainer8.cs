@@ -14,7 +14,7 @@ public sealed class Trainer8 : SaveEditor<SAV8SWSH>
     public override Control Build()
     {
         var card = A.Blocks.TrainerCard;
-        return Page(Parts.Two(
+        return Page(Parts.TrainerCards(
         [
             Parts.Identity(F, A, v => { A.Gender = A.MyStatus.GenderAppearance = v; A.MyStatus.ResetAppearance(Skin(v)); },
                 Parts.GameRow(F, A, GameVersion.SW, GameVersion.SH), Parts.LanguageRow(F, A), F.Row("Money", Parts.Money(F, A)),
@@ -33,7 +33,7 @@ public sealed class Trainer8 : SaveEditor<SAV8SWSH>
             Ui.Section("Unlock", Ui.Wrap(8, F.When(Ui.Btn("Unlock battle teams", () => Tell("Unlocked every team", A.TeamIndexes.UnlockAllTeams), "lock-open", "small"), () => A.TeamIndexes.IsAnyTeamLocked()),
                 A.SaveRevision == 0 ? null : Ui.Btn("Find all Alolan Diglett", () => Tell("Found every Diglett", A.UnlockAllDiglett), "sprout", "small"))),
             Position(),
-        ]), Parts.Two([Team("Pokémon on the league card", card.ViewPoke, card.SetPartyData)], [Team("Pokémon on the title screen", A.Blocks.TitleScreen.ViewPoke, A.Blocks.TitleScreen.SetPartyData)]),
+        ]), Parts.TrainerCards([Team("Pokémon on the league card", card.ViewPoke, card.SetPartyData)], [Team("Pokémon on the title screen", A.Blocks.TitleScreen.ViewPoke, A.Blocks.TitleScreen.SetPartyData)]),
             Parts.Records(F, A, RecordLists.RecordList_8));
     }
 
@@ -72,7 +72,7 @@ public sealed class Trainer8a : SaveEditor<SAV8LA>
     {
         var c = A.Coordinates;
         Control Block(string label, uint key, uint max) => F.Row(label, F.Num(() => Convert.ToDecimal(A.Blocks.GetBlockValue(key)), v => A.Blocks.SetBlockValue(key, (uint)v), 0, max, 110));
-        return Page(Parts.Two(
+        return Page(Parts.TrainerCards(
         [
             Parts.Identity(F, A, null, Parts.LanguageRow(F, A), F.Row("Money", Parts.Money(F, A)), F.Row("Play time", Parts.PlayTime(F, A))),
             Ui.Section("Dates", F.Row("Adventure started", Parts.When(F, () => A.AdventureStart.Timestamp, v => A.AdventureStart.Timestamp = v, true, new DateTime(1970, 1, 1))), F.Row("Last saved", Parts.When(F, () => A.LastSaved.Timestamp, v => A.LastSaved.Timestamp = v, true, new DateTime(1970, 1, 1)))),
@@ -95,7 +95,7 @@ public sealed class Trainer8b : SaveEditor<SAV8BS>
         int Badges() { int v = 0; for (int i = 0; i < 8; i++) if (A.FlagWork.GetSystemFlag(FirstBadge + i)) v |= 1 << i; return v; }
         void SetBadges(int v) { for (int i = 0; i < 8; i++) A.FlagWork.SetSystemFlag(FirstBadge + i, (v & (1 << i)) != 0); }
         DateTime Keep(DateTime old, DateTime now) => now.AddTicks(old.Ticks % TimeSpan.TicksPerSecond); // the game stores fractions of a second too
-        return Page(Parts.Two(
+        return Page(Parts.TrainerCards(
         [
             Identity(),
             Ui.Section("Dates", F.Row("Adventure started", Parts.When(F, () => A.System.LocalTimestampStart, v => A.System.LocalTimestampStart = Keep(A.System.LocalTimestampStart, v))), F.Row("Last saved", Parts.When(F, () => A.System.LocalTimestampLatest, v => A.System.LocalTimestampLatest = Keep(A.System.LocalTimestampLatest, v)))),

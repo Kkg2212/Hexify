@@ -28,6 +28,25 @@ public abstract class DexEditor : SaveEditor
     protected abstract Control Detail(Form f, DexRow r);
     /// <summary>"Mark many" menu.</summary>
     protected abstract IEnumerable<Control> Bulk();
+    internal abstract void CompleteAll();
+
+    internal void CompletePokedex()
+    {
+        // Separate earlier manual edits from the one-click undo step.
+        S.FlushPage?.Invoke();
+        bool changed = S.Edit("Complete Pokédex", CompleteAll);
+        Dialogs.Toast(changed ? "Pokédex completed" : "Pokédex already complete", "book-open", changed ? "Undo" : null, S.History.UndoCurrent());
+    }
+
+    internal static bool Includes(SaveFile sav, ushort id) => sav switch
+    {
+        SAV7b => id <= 151 || id is 808 or 809,
+        SAV8SWSH sw => sw.Zukan.DexLookup.ContainsKey(id),
+        SAV8LA => PokedexSave8a.GetDexIndex(PokedexType8a.Hisui, id) != 0,
+        SAV9SV sv => sv.Personal.IsSpeciesInGame(id) && sv.Zukan.GetDexIndex(id) is { Index: > 0 } entry && entry.Group <= sv.SaveRevision + 1,
+        SAV9ZA za => za.Personal.IsSpeciesInGame(id),
+        _ => true,
+    };
     /// <summary>Settings for the whole Pokédex, shown above the list.</summary>
     protected virtual Control? Header() => null;
     /// <summary>Rows that count towards completion.</summary>
@@ -47,7 +66,10 @@ public abstract class DexEditor : SaveEditor
         var bar = new ProgressBar { Maximum = Math.Max(1, total), Height = 6, MinWidth = 120, CornerRadius = new CornerRadius(3) };
         F.Track(bar, b => b.Value = _rows.Count(r => Counts(r) && Caught(r)));
         var counts = F.Label(() => { int c = _rows.Count(r => Counts(r) && Caught(r)), s = _rows.Count(r => Counts(r) && Seen(r)); return $"{c:N0} caught · {s:N0} seen · {total:N0} in all"; }, "num strong");
-        var top = Ui.Card(Ui.Row("Auto,*,Auto", 16, counts, bar.Mid(), Ui.MenuBtn("Mark many", "list-checks", Bulk, "small").Id("dex-bulk")), Header());
+        var complete = Ui.Btn("Complete Pokédex", CompletePokedex, "sparkles", "primary").Id("dex-complete-all")
+            .Tip("Mark every entry seen and caught, including supported forms, languages and completion flags. Undo restores your previous progress.");
+        var top = Ui.Card(Ui.Row("Auto,*,Auto,Auto", 14, counts, bar.Mid(),
+            Sav.Generation < 8 ? Ui.MenuBtn("Mark many", "list-checks", Bulk, "small").Id("dex-bulk") : null, complete), Header());
 
         var start = Math.Max(0, _rows.ToList().FindIndex(r => r.Index == _index));
         var list = Lists.MasterDetail(F, () => _shown, Label, (f, r) => Ui.V(14, Detail(f, r)), 300, double.NaN, Ui.V(6, _search, _filter).Pad(8), start, r => _index = r.Index);

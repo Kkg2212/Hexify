@@ -20,10 +20,10 @@ public static class EntityHeader
     {
         var f = ed.F;
         var str = GameInfo.Strings;
-        var portrait = f.Track(new SpriteView(null, 132, 108) { Zoom = 1.9 }, v => v.Art = SpriteArt.Of(ed.Pk, 5));
+        var portrait = f.Track(new SpriteView(null, 116, 94) { Zoom = 1.9 }, v => v.Art = ed.Pk.Species == 0 ? null : SpriteArt.Of(Sprite.KeyOf(ed.Pk), 5));
         var art = new Border
         {
-            CornerRadius = new CornerRadius(12), Width = 148, Height = 124, Child = portrait, Cursor = new Cursor(StandardCursorType.Hand),
+            CornerRadius = new CornerRadius(12), Width = 128, Height = 108, Child = new Panel { Children = { portrait, f.When(Ui.Ico("plus", 32).Center().Mid().Res(Icon.ForegroundProperty, "AccentText"), () => ed.Pk.Species == 0) } }, Cursor = new Cursor(StandardCursorType.Hand),
         };
         f.Track(art, b =>
         {
@@ -39,15 +39,15 @@ public static class EntityHeader
         art.Tip("Drag to a slot or to your desktop");
         DragOut(art, ed);
 
-        var name = f.Label(() => ed.Pk.Species == 0 ? "No Pokémon" : ed.Pk.IsNicknamed || ed.Pk.IsEgg ? ed.Pk.Nickname : str.Species[ed.Pk.Species], "h2").Also(t => { t.TextTrimming = TextTrimming.CharacterEllipsis; t.MaxWidth = 190; });
-        var gender = f.Track(new ContentControl(), c => c.Content = ed.Pk.Format == 1 ? null : PreviewCard.GenderMark(ed.Pk.Gender, 17));
-        var shiny = f.Track(Ui.Ico("sparkles", 16), i => { i.IsVisible = ed.Pk.IsShiny; i.Foreground = Brushes.Goldenrod; }).Tip("Shiny");
-        var origin = f.Track(Ui.Img(null, 18, 18), i => { i.Source = ed.Pk.Format >= 6 ? Sprite.Themed(Sprite.OriginMarkName(ed.Pk)) : null; i.IsVisible = i.Source is not null; });
+        var name = f.Label(() => ed.Pk.Species == 0 ? "Add Pokémon" : ed.Pk.IsNicknamed || ed.Pk.IsEgg ? ed.Pk.Nickname : str.Species[ed.Pk.Species], "h2").Also(t => { t.FontSize = 21; t.TextTrimming = TextTrimming.CharacterEllipsis; t.MaxWidth = 204; });
+        var gender = f.Track(new ContentControl(), c => c.Content = ed.Pk.Species == 0 || ed.Pk.Format == 1 ? null : PreviewCard.GenderMark(ed.Pk.Gender, 17));
+        var shiny = f.Track(Ui.Ico("sparkles", 16), i => { i.IsVisible = ed.Pk.Species != 0 && ed.Pk.IsShiny; i.Foreground = Brushes.Goldenrod; }).Tip("Shiny");
+        var origin = f.Track(Ui.Img(null, 18, 18), i => { i.Source = ed.Pk.Species != 0 && ed.Pk.Format >= 6 ? Sprite.Themed(Sprite.OriginMarkName(ed.Pk)) : null; i.IsVisible = i.Source is not null; });
         var sub = f.Label(() =>
         {
             var pk = ed.Pk;
             if (pk.Species == 0)
-                return "Pick a species to begin";
+                return ed.Target is { } t ? $"Empty slot  ·  {S.Describe(t)}" : "Pick a species to begin";
             var species = str.Species[pk.Species];
             var form = FormName(pk);
             return pk.IsEgg ? $"{species} egg" : $"{(pk.IsNicknamed ? species + " · " : "")}{(form.Length == 0 ? "" : form + " · ")}Level {pk.CurrentLevel}";
@@ -62,16 +62,15 @@ public static class EntityHeader
             if (pi.Type2 != pi.Type1)
                 p.Children.Add(Ui.Img(Sprite.TypeWide(pi.Type2, ed.Pk.Format), 70, 14));
         });
-        var ball = f.Track(Ui.Img(null, 20, 20), i => { i.IsVisible = ed.Pk.Format >= 3; i.Source = Sprite.Ball(ed.Pk.Ball); });
+        var ball = f.Track(Ui.Img(null, 20, 20), i => { i.IsVisible = ed.Pk.Species != 0 && ed.Pk.Format >= 3; i.Source = Sprite.Ball(ed.Pk.Ball); });
 
         var legal = f.Track(new Button { Padding = new Thickness(0), MinHeight = 24, HorizontalAlignment = HorizontalAlignment.Left }.Cls("ghost").Id("legality-badge"), b =>
         {
             b.IsVisible = !Session.HaX && ed.Pk.Species != 0;
             if (ed.Legality is not { } la)
                 return;
-            var problems = LegalityView.CountProblems(la);
-            b.Content = la.Valid ? Ui.Chip("Legal", "ok", "shield-check") : Ui.Chip(problems <= 1 ? "1 problem" : $"{problems} problems", "bad", "shield-alert");
-            b.Named(la.Valid ? "Legal" : $"{problems} legality problems");
+            b.Content = LegalityView.Badge(la);
+            b.Named("View encounter notes");
         });
         legal.Click += (_, _) => ed.SelectTab("legality");
 
@@ -118,17 +117,28 @@ public static class EntityHeader
     public static Control BuildFooter(EntityEditor ed)
     {
         var f = ed.F;
-        var apply = Ui.Btn("Apply", () => _ = ed.Apply(), "check", "primary").Id("entity-apply");
-        apply.HorizontalAlignment = HorizontalAlignment.Stretch;
+        var apply = Ui.Btn("Apply", () => _ = ed.Apply(), "check", "primary").Id("entity-apply").Stretch();
+        var copy = Ui.Btn("Copy", () => SlotActions.Copy(ed.PreparePKM()), "copy", "ghost").Id("entity-copy").Stretch();
+        var paste = Ui.Btn("Paste", () => { if (ed.Target is { } t) _ = SlotActions.Paste(t); }, "clipboard-paste", "ghost").Id("entity-paste").Stretch();
+        var remove = Ui.Btn("Remove", () => { if (ed.Target is { } t) _ = SlotActions.Delete(t); }, "trash-2", "ghost danger").Id("entity-remove").Stretch();
         void Update()
         {
-            var changed = ed.HasUnappliedChanges;
-            apply.IsEnabled = ed.Target is not null && ed.Pk.Species != 0 && ed.EditsComplete;
-            var where = ed.Target is null ? "Select a slot to apply" : changed ? $"Apply to {S.Describe(ed.Target)}" : $"In {S.Describe(ed.Target)}";
-            apply.Content = Ui.Hz(7, Ui.Ico(ed.Target is null ? "mouse-pointer-click" : changed ? "check" : "circle-check", 15), Ui.Txt(where));
-            apply.Classes.Set("primary", ed.Target is not null && changed);
+            bool write = ed.Target?.CanWriteTo(S.Sav) == true;
+            bool changed = ed.HasUnappliedChanges;
+            copy.IsEnabled = ed.EditsComplete;
+            paste.IsEnabled = write && SlotActions.CanPaste;
+            remove.IsEnabled = write && !ed.IsNew;
+            apply.IsEnabled = write && ed.EditsComplete && changed;
+            var where = ed.Target is null ? "Select an empty slot" : S.Describe(ed.Target);
+            var action = !write ? ed.Target is null ? "" : "Read-only  ·  " : ed.IsNew ? "Add to " : changed ? "Apply to " : "In ";
+            var label = action + where;
+            apply.Content = Ui.Hz(7, Ui.Ico(ed.IsNew ? "plus" : changed ? "check" : "circle-check", 16), Ui.Txt(label).MaxW(310).Also(t => t.TextTrimming = TextTrimming.CharacterEllipsis));
+            apply.Named(label);
+            apply.Classes.Set("primary", write && changed);
         }
         f.Track(apply, _ => Update());
+        apply.AttachedToVisualTree += (_, _) => { SlotActions.ClipboardChanged += Update; Update(); };
+        apply.DetachedFromVisualTree += (_, _) => SlotActions.ClipboardChanged -= Update;
 
         var more = Ui.MenuBtn(null, "ellipsis", () =>
         [
@@ -140,12 +150,12 @@ public static class EntityHeader
             Ui.Item("Read QR code…", () => _ = QrView.Import(), "scan-line"),
             Ui.Sep(),
             Ui.Item("Fill this box with copies", () => _ = CloneToBox(ed), "copy", enabled: S.Sav.HasBox),
-            Ui.Item("Undo edits", () => { if (ed.Target is { } t) ed.Replace(t.Read(S.Sav)); }, "rotate-ccw", enabled: ed.Target is not null),
+            Ui.Item("Undo edits", ed.ReloadTarget, "rotate-ccw", enabled: ed.Target is not null),
             Ui.Item("Start from scratch", () => ed.Replace(Template()), "file-plus"),
         ], "", "More actions").Id("entity-more");
         return new Border
         {
-            Padding = new Thickness(14, 10), BorderThickness = new Thickness(0, 1, 0, 0), Child = Ui.Row("*,Auto", 8, apply, more),
+            Padding = new Thickness(14, 10), BorderThickness = new Thickness(0, 1, 0, 0), Child = Ui.V(6, Ui.Row("*,*,*,Auto", 4, copy, paste, remove, more), apply),
         }.Res(Border.BorderBrushProperty, "Line").Res(Border.BackgroundProperty, "Surface");
     }
 
@@ -161,6 +171,11 @@ public static class EntityHeader
         if (!ed.EditsComplete)
             return;
         var box = S.Sav.CurrentBox;
+        if (S.Sav.IsAnySlotLockedInBox(box, box))
+        {
+            await Dialogs.Alert("This box contains locked slots.");
+            return;
+        }
         if (!await Dialogs.Confirm($"Fill {S.BoxName(box)} with copies?", "Every slot in the box is replaced with this Pokémon.", "Fill box", danger: true))
             return;
         var pk = ed.PreparePKM();

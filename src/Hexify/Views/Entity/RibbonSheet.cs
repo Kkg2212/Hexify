@@ -55,7 +55,7 @@ public static class RibbonSheet
             var all = RibbonInfo.GetRibbonInfo(ed.Pk).Where(r => q.Length == 0 || Picker.Fold(names.GetName(r.Name)).Contains(q)).ToList();
             foreach (var (state, title, note) in new[]
             {
-                (State.Wrong, "Shouldn't be here", "bad"), (State.Missing, "Expected but missing", "warn"), (State.Possible, "Possible for this Pokémon", "ok"), (State.Mark, "Marks", ""), (State.Other, "Other ribbons", ""),
+                (State.Wrong, "Non-standard ribbons", "accent"), (State.Missing, "Usually present", "accent"), (State.Possible, "Possible for this Pokémon", "ok"), (State.Mark, "Marks", ""), (State.Other, "Other ribbons", ""),
             })
             {
                 var group = all.Where(r => states.GetValueOrDefault(r.Name, State.Other) == state).OrderBy(r => names.GetName(r.Name), StringComparer.CurrentCulture).ToList();
@@ -78,7 +78,7 @@ public static class RibbonSheet
         var top = Ui.Row("*,Auto", 12, search, affixed);
         var content = Ui.G("*", "Auto,*", top.At(0), Ui.Scroll(body.Pad(0, 12, 12, 0)).Also(s => s.Height = 470).At(1));
         return Dialogs.Sheet("Ribbons and marks", content, 840, "award",
-            Ui.Btn("All legal", () => { ed.Change(pk => { RibbonApplicator.RemoveAllValidRibbons(pk); RibbonApplicator.SetAllValidRibbons(pk); }); Rebuild(); }, "shield-check").Id("ribbons-legal"),
+            Ui.Btn("All standard", () => { ed.Change(pk => { RibbonApplicator.RemoveAllValidRibbons(pk); RibbonApplicator.SetAllValidRibbons(pk); }); Rebuild(); }, "shield-check").Id("ribbons-legal"),
             Ui.Btn("None", () => { ed.Change(pk => { RibbonApplicator.RemoveAllValidRibbons(pk); Clear(pk); }); Rebuild(); }, "x"));
     }
 

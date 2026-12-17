@@ -122,9 +122,18 @@ public sealed class Dex7 : DexEditor
         }
     }
 
+    internal override void CompleteAll()
+    {
+        Each(true, true);
+        if (Sav is SAV7b letsGo)
+            letsGo.EventWork.SetFlag(EventVarType.System, 20); // FSYS_ZUKAN_COMPLETE
+        else
+            Dex.NationalDex = true;
+    }
+
     protected override IEnumerable<Control> Bulk() =>
     [
-        Mark("Complete everything", () => Each(true, true), "sparkles"), Mark("Everyone caught", () => Each(true, EveryLanguage), "circle-check"), Mark("Everyone seen", () => Each(false, false), "eye"), Ui.Sep(),
+        Mark("Complete everything", CompleteAll, "sparkles"), Mark("Everyone caught", () => Each(true, EveryLanguage), "circle-check"), Mark("Everyone seen", () => Each(false, false), "eye"), Ui.Sep(),
         Mark("Nobody caught", () => { foreach (var r in Rows()) Clear(r.Index, false); }, "circle-x"), Mark("Nobody seen", () => { foreach (var r in Rows()) Clear(r.Index, true); }, "eye-off"), Ui.Sep(), LanguageOption,
     ];
 }

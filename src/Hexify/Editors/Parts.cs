@@ -12,13 +12,13 @@ namespace Hexify.Editors;
 public static class Parts
 {
     /// <summary>Number with a button that jumps to the maximum.</summary>
-    public static Control MaxNum(Form f, Func<decimal> get, Action<decimal> set, decimal max, double width = 130)
-        => Ui.Hz(6, f.Num(get, set, 0, max, width), Ui.Btn("Max", () => f.Set(() => set(max)), null, "small"));
+    public static Control MaxNum(Form f, Func<decimal> get, Action<decimal> set, decimal max, double width = double.NaN)
+        => Ui.Row("*,Auto", 8, f.Num(get, set, 0, max, width), Ui.Btn("Max", () => f.Set(() => set(max)), null, "small"));
 
-    public static Control PlayTime(Form f, SaveFile sav) => Ui.Hz(5,
-        f.Num(() => sav.PlayedHours, v => sav.PlayedHours = v, 0, ushort.MaxValue, 70).Named("Hours"), Ui.Txt("h", "faint"),
-        f.Num(() => sav.PlayedMinutes, v => sav.PlayedMinutes = v, 0, 59, 52).Named("Minutes"), Ui.Txt("m", "faint"),
-        f.Num(() => sav.PlayedSeconds, v => sav.PlayedSeconds = v, 0, 59, 52).Named("Seconds"), Ui.Txt("s", "faint"));
+    public static Control PlayTime(Form f, SaveFile sav) => Ui.Row("1.3*,Auto,*,Auto,*,Auto", 6,
+        f.Num(() => sav.PlayedHours, v => sav.PlayedHours = v, 0, ushort.MaxValue).Named("Hours"), Ui.Txt("h", "faint"),
+        f.Num(() => sav.PlayedMinutes, v => sav.PlayedMinutes = v, 0, 59).Named("Minutes"), Ui.Txt("m", "faint"),
+        f.Num(() => sav.PlayedSeconds, v => sav.PlayedSeconds = v, 0, 59).Named("Seconds"), Ui.Txt("s", "faint"));
 
     /// <summary>Date and time stored as seconds since 1 January 2000.</summary>
     public static Control Since2000(Form f, Func<uint> get, Action<uint> set)
@@ -50,7 +50,8 @@ public static class Parts
             row.Children.Add(f.Pill(Ui.Hz(6, Ui.Ico("badge-check", 15), Ui.Txt(names[i])), () => (get() & bit) != 0, _ => set(get() ^ bit), names[i]));
         }
         var all = (1 << count) - 1;
-        return Ui.V(8, row, Ui.Hz(6, Ui.Btn("All", () => f.Set(() => set(get() | all)), null, "small"), Ui.Btn("None", () => f.Set(() => set(get() & ~all)), null, "small")));
+        var progress = f.Label(() => $"{System.Numerics.BitOperations.PopCount((uint)(get() & all))} of {count} earned", "strong num accent");
+        return Ui.V(10, row, Ui.Hz(8, progress, Ui.Btn("All", () => f.Set(() => set(get() | all)), null, "small"), Ui.Btn("None", () => f.Set(() => set(get() & ~all)), null, "small")));
     }
 
     public static Control Badges(Form f, int count, Func<int> get, Action<int> set)
@@ -77,21 +78,33 @@ public static class Parts
     /// <summary>Name, gender and ID: the part every trainer page starts with.</summary>
     public static Border Identity(Form f, SaveFile sav, Action<byte>? setGender, params IEnumerable<Control?> more)
     {
-        var name = f.Text(() => sav.OT, v => { if (v != sav.OT) sav.OT = v; }, sav.MaxStringLengthTrainer, 190).Id("trainer-name");
-        return Ui.Section("Trainer", [
-            f.Row(Loc.T("SAV_SimpleTrainer.L_TrainerName", "Name"), Ui.Hz(8, name, sav.Generation > 1 ? Views.Entity.MainTab.GenderPicker(f, () => sav.Gender, setGender ?? (v => sav.Gender = v)) : null)),
+        var name = f.Text(() => sav.OT, v => { if (v != sav.OT) sav.OT = v; }, sav.MaxStringLengthTrainer).Id("trainer-name");
+        return Ui.Section("Trainer profile", [
+            f.Row(Loc.T("SAV_SimpleTrainer.L_TrainerName", "Name"), Ui.Row("*,Auto", 8, name, sav.Generation > 1 ? Views.Entity.MainTab.GenderPicker(f, () => sav.Gender, setGender ?? (v => sav.Gender = v)) : null)),
             f.Row("ID", Views.Entity.OtTab.IdRow(f, () => sav, sav.Generation)),
             .. more]);
     }
 
     public static Control GameRow(Form f, SaveFile sav, params GameVersion[] versions)
-        => f.Row("Game", f.Pick([.. versions.Select(v => new ComboItem(Loc.Game(v), (int)v))], () => (int)sav.Version, v => sav.Version = (GameVersion)v, null, false, 190));
+        => f.Row("Game", f.Pick([.. versions.Select(v => new ComboItem(Loc.Game(v), (int)v))], () => (int)sav.Version, v => sav.Version = (GameVersion)v));
 
     /// <summary>Country and region rows for saves that store them.</summary>
     public static Control Region3DS(Form f, IRegionOrigin r)
     {
         var (country, region) = Views.Entity.OtTab.Places(f, () => r.Country, v => r.Country = (byte)v, () => r.Region, v => r.Region = (byte)v);
-        return Ui.V(12, f.Row("Country", country), f.Row("Region", region), f.Row("3DS region", f.Pick(GameInfo.Sources.Regions, () => r.ConsoleRegion, v => r.ConsoleRegion = (byte)v)));
+        return Ui.V(8, f.Row("Country", country), f.Row("Region", region), f.Row("3DS region", f.Pick(GameInfo.Sources.Regions, () => r.ConsoleRegion, v => r.ConsoleRegion = (byte)v)));
+    }
+
+    public static Control TrainerCards(IEnumerable<Control?> left, IEnumerable<Control?> right)
+    {
+        var cards = left.OfType<Control>().ToList();
+        cards.InsertRange(Math.Min(1, cards.Count), right.OfType<Control>());
+        foreach (var card in cards.OfType<Border>())
+        {
+            card.Padding = new Thickness(16, 14);
+            if (card.Child is StackPanel panel) panel.Spacing = 9;
+        }
+        return AdaptiveGrid.Create(486, 3, cards, balance: true);
     }
 
     /// <summary>Two independent columns of cards.</summary>

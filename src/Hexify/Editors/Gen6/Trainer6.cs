@@ -17,11 +17,11 @@ public sealed class Trainer6 : SaveEditor<SAV6>
     private ISaveBlock6Main? Main => Sav as ISaveBlock6Main;
 
     public override Control Build() => Page(
-        Parts.Two([Identity(), Sayings(), Dates(), XY is null ? null : Kalos6()], [Progress(), Picture(), Maison(), Position()]),
+        Parts.TrainerCards([Identity(), Sayings(), Dates(), XY is null ? null : Kalos6()], [Progress(), Picture(), Maison(), Position()]),
         Look(), Parts.Records(F, A, RecordLists.RecordList_6, 460, RecordNote));
 
     private Control Identity() => Parts.Identity(F, A, v => { A.Gender = v; A.Overworld.ResetPlayerModel(); },
-        XY is null ? null : F.Row("Nickname", F.Text(() => XY.Blocks.Status.Nickname, v => XY.Blocks.Status.Nickname = v, 12, 190), tip: "What Shauna and the others call you"),
+        XY is null ? null : F.Row("Nickname", F.Text(() => XY.Blocks.Status.Nickname, v => XY.Blocks.Status.Nickname = v, 12), tip: "What Shauna and the others call you"),
         Sav is SAV6AODemo ? null : Parts.GameRow(F, A, XY is not null ? [GameVersion.X, GameVersion.Y] : [GameVersion.OR, GameVersion.AS]),
         Parts.LanguageRow(F, A), Parts.Region3DS(F, A),
         F.Row("Money", Parts.Money(F, A)),
@@ -37,7 +37,7 @@ public sealed class Trainer6 : SaveEditor<SAV6>
             (() => A.Status.Saying4, v => A.Status.Saying4 = v), (() => A.Status.Saying5, v => A.Status.Saying5 = v),
         ];
         string[] names = ["Greeting 1", "Greeting 2", "Greeting 3", "Greeting 4", "Greeting 5"];
-        return Ui.Section("PSS messages", all.Select((s, i) => F.Row(names[i], F.Text(s.Get, s.Set, 16, 260))));
+        return Ui.Section("PSS messages", all.Select((s, i) => F.Row(names[i], F.Text(s.Get, s.Set, 16))));
     }
 
     private Control Dates() => Ui.Section("Dates",
@@ -61,7 +61,7 @@ public sealed class Trainer6 : SaveEditor<SAV6>
             return null;
         var choices = Enum.GetValues<TrainerSprite6>().Where(s => AO is not null || s <= TrainerSprite6.Trevor).Select(s => new ComboItem(Loc.Words(s.ToString()).Replace(" XY", " (X/Y)").Replace(" AO", " (OR/AS)"), (int)s)).ToArray();
         return Ui.Section("Trainer picture", Ui.Row("Auto,*", 18, F.Pic(() => Sprite.Trainer(Sav), 96, 96),
-            Ui.V(8, Ui.Txt("Shown to other players online.", "muted wrap"), F.Pick(choices, () => ms.MultiplayerSpriteID, v => ms.MultiplayerSpriteID = v, v => Sprite.Misc($"tr_{v:00}", 2), false, 240)).Mid()));
+            Ui.V(8, Ui.Txt("Shown to other players online.", "muted wrap"), F.Pick(choices, () => ms.MultiplayerSpriteID, v => ms.MultiplayerSpriteID = v, v => Sprite.Misc($"tr_{v:00}", 2))).Mid()));
     }
 
     private Control? Maison()
@@ -70,7 +70,7 @@ public sealed class Trainer6 : SaveEditor<SAV6>
             return null;
         string[] styles = ["Single", "Double", "Triple", "Rotation", "Multi"];
         string[] cols = ["Current", "Super current", "Best", "Super best"];
-        var g = Ui.G("80,*,*,*,*", "Auto,Auto,Auto,Auto,Auto,Auto", cols.Select((c, i) => (Control?)Ui.Txt(c, "muted small").At(0, i + 1)));
+        var g = Ui.G("80,*,*,*,*", "Auto,Auto,Auto,Auto,Auto,Auto", cols.Select((c, i) => (Control?)Ui.Txt(c, "muted small wrap").At(0, i + 1)));
         g.ColumnSpacing = 8; g.RowSpacing = 8;
         for (int r = 0; r < styles.Length; r++)
         {
@@ -84,13 +84,13 @@ public sealed class Trainer6 : SaveEditor<SAV6>
         return Ui.Section("Battle Maison streaks", g);
     }
 
-    private Control Position() => Ui.Section("Position", // stored in units of 1/18 tile
-        F.Row("Map", F.Num(() => A.Situation.M, v => A.Situation.M = v, 0, ushort.MaxValue, 110)),
-        F.Row("X", F.Dec(() => A.Situation.X / 18, v => A.Situation.X = v * 18, -100_000, 100_000, 3, 110)),
-        F.Row("Y", F.Dec(() => A.Situation.Y / 18, v => A.Situation.Y = v * 18, -100_000, 100_000, 3, 110)),
-        F.Row("Height", F.Dec(() => A.Situation.Z / 18, v => A.Situation.Z = v * 18, -100_000, 100_000, 3, 110)),
-        F.Row("Facing", F.Num(() => A.Situation.R, v => A.Situation.R = v, int.MinValue, int.MaxValue, 110)),
-        XY is null ? null : F.Row("Style", F.Num(() => A.Situation.Style, v => A.Situation.Style = v, 0, 255, 110)));
+    private Control Position() => Ui.Section("Position", Ui.Cols(2, 10, // stored in units of 1/18 tile
+        F.Row("Map", F.Num(() => A.Situation.M, v => A.Situation.M = v, 0, ushort.MaxValue)),
+        F.Row("X", F.Dec(() => A.Situation.X / 18, v => A.Situation.X = v * 18, -100_000, 100_000, 3)),
+        F.Row("Y", F.Dec(() => A.Situation.Y / 18, v => A.Situation.Y = v * 18, -100_000, 100_000, 3)),
+        F.Row("Height", F.Dec(() => A.Situation.Z / 18, v => A.Situation.Z = v * 18, -100_000, 100_000, 3)),
+        F.Row("Facing", F.Num(() => A.Situation.R, v => A.Situation.R = v, int.MinValue, int.MaxValue)),
+        XY is null ? null : F.Row("Style", F.Num(() => A.Situation.Style, v => A.Situation.Style = v, 0, 255))));
 
     private Control Kalos6() => Ui.Section("Battle Chateau",
         F.Row("Rank", F.PickEnum(() => (BattleChateauRank6)XY!.SUBE.ChateauRank, v => XY!.SUBE.SetChateauByRank((ushort)v), 190), tip: "Choosing a rank also sets its points"),

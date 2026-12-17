@@ -83,6 +83,20 @@ public sealed class RegionDex : DexEditor
                 SetForm(index + i, region, false);
     }
 
+    internal override void CompleteAll()
+    {
+        if (Five is { } a) a.IsNationalDexUnlocked = a.IsNationalDexMode = true;
+        if (Six is { } b) b.IsNationalDexUnlocked = b.IsNationalDexMode = true;
+        if (Sav is SAV6 six)
+            six.EventWork.SetEventFlag(XY is not null ? 2642 : 2722, true); // Pokédex obtained
+        for (ushort id = 1; id <= Sav.MaxSpeciesID; id++)
+        {
+            Five?.GiveAll(id, true, true, Language, true);
+            Six?.GiveAll(id, true, true, Language, true);
+            if (AO is { } ao && ao.GetCountObtained(id) == 0) ao.SetCountObtained(id, 1);
+        }
+    }
+
     protected override IEnumerable<Control> Bulk()
     {
         void SeenAll() { Five?.SeenAll(Shinies); Six?.SeenAll(Shinies); }
@@ -93,7 +107,7 @@ public sealed class RegionDex : DexEditor
             Five?.SeenNone(); Six?.SeenNone();
             for (ushort s = 1; s <= Sav.MaxSpeciesID; s++) { Five?.ClearDisplayed(s); Six?.ClearDisplayed(s); }
         }
-        yield return Mark("Complete everything", () => { SeenAll(); CaughtAll(); }, "sparkles");
+        yield return Mark("Complete everything", CompleteAll, "sparkles");
         yield return Mark("Everyone caught", () => { SeenAll(); CaughtAll(); }, "circle-check");
         yield return Mark("Everyone seen", SeenAll, "eye");
         yield return Ui.Sep();

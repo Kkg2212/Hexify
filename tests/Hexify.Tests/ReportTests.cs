@@ -52,7 +52,9 @@ public class ReportTests
             var report = LegalityView.ShowReport(check);
             await Ux.Settle();
             var text = layer.GetVisualDescendants().OfType<SelectableTextBlock>().Single();
-            Assert.Equal(check.Report(Loc.Language, false), text.Text);
+            Assert.Equal(LegalityView.Notes(check), text.Text);
+            Assert.DoesNotContain("Invalid", text.Text);
+            Assert.Contains("differ", text.Text);
             layer.GetVisualDescendants().OfType<CheckBox>().Single().IsChecked = true;
             Assert.Equal(check.Report(Loc.Language, true), text.Text);
             Assert.StartsWith(text.Text!, LegalityView.Export(check, text.Text!));

@@ -17,8 +17,8 @@ public sealed class BoxesPage : AppPage
 
     private readonly BoxView _box = new();
     private readonly BoxView _party = new();
-    private readonly Picker _names = new() { Width = 210, DropWidth = 230 };
-    private readonly TextBox _search = new() { PlaceholderText = "Find Pokémon: name, move, item, shiny, lv50…", MinWidth = 250, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Picker _names = new() { MinWidth = 86, DropWidth = 230 };
+    private readonly TextBox _search = new() { PlaceholderText = "Find Pokémon: name, move, item, shiny, lv50…", MinWidth = 100, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _matches = Ui.Txt("", "muted small num");
     private readonly Button _next, _previous;
     private readonly ContentControl _center = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
@@ -64,8 +64,7 @@ public sealed class BoxesPage : AppPage
             ed.TargetChanged += UpdateSelection;
     }
 
-    public override IEnumerable<Control> Actions =>
-        S.Sav.HasBox ? [Ui.Hz(4, _search, _matches, _previous, _next)] : [];
+    private readonly TextBlock _space = Ui.Txt("", "muted small num");
 
     private Control Build()
     {
@@ -84,17 +83,19 @@ public sealed class BoxesPage : AppPage
         var view = Ui.IconBtn("layout-grid", "Show all boxes", ToggleAll).Id("box-all");
         var tools = Ui.MenuBtn("Organize", "wand-sparkles", OrganizeMenu, "small").Id("box-organize");
         var data = Ui.MenuBtn(null, "ellipsis", DataMenu, "ghost", "Import and export");
-        var bar = Ui.Row("*,Auto,*", 8, Ui.Hz(6, view, tools), Ui.Hz(4, left, _names, right), data.Right());
-        var main = Ui.G("*", "Auto,*", bar.Pad(0, 0, 0, 12).At(0), _center.At(1));
-        var body = Ui.Row(party is null ? "*" : "Auto,*", 18, party is null ? [main] : [party, main]);
-        return Ui.Scroll(Ui.V(18, body, _extra).Pad(20, 6, 20, 20));
+        var bar = Ui.Row("Auto,Auto,*,Auto,Auto,Auto", 5, view, left, _names, right, tools, data);
+        var main = Ui.G("*", "Auto,*", bar.Pad(0, 0, 0, 10).At(0), _center.At(1));
+        var body = Ui.Row(party is null ? "*" : "Auto,*", 12, party is null ? [main] : [party, main]);
+        var search = Ui.Row("*,Auto,Auto", 6, _search, Ui.Hz(4, _matches, _previous, _next), _space);
+        var hint = Ui.Hz(6, Ui.Ico("plus", 15).Res(Icon.ForegroundProperty, "AccentText"), Ui.Txt("Select an empty slot to add or paste a Pokémon.", "muted small"));
+        return Ui.Scroll(Ui.V(12, search, body, hint, _extra).Pad(16, 4, 16, 20));
     }
 
     protected override Size MeasureOverride(Size availableSize)
     {
         // Let the grid use the height that is left, so a whole box is visible without scrolling.
         if (double.IsFinite(availableSize.Height))
-            _box.MaxGridHeight = availableSize.Height - 78;
+            _box.MaxGridHeight = availableSize.Height - 140;
         return base.MeasureOverride(availableSize);
     }
 
@@ -110,7 +111,7 @@ public sealed class BoxesPage : AppPage
             else { _box.ShowBox(CurrentBox); _center.Content = _box; }
         }
         if (sav.HasParty)
-            _party.ShowSlots([.. Enumerable.Range(0, 6).Select(i => ((ISlotInfo)new SlotInfoParty(i), (string?)null))], 1, 92);
+            _party.ShowSlots([.. Enumerable.Range(0, 6).Select(i => ((ISlotInfo)new SlotInfoParty(i), (string?)null))], 1, 80);
         LoadExtra();
         CountMatches();
     }
@@ -214,6 +215,7 @@ public sealed class BoxesPage : AppPage
         if (S.Sav.CurrentBox != CurrentBox)
             S.Sav.CurrentBox = CurrentBox; // the game opens the PC on this box
         _names.Value = CurrentBox;
+        UpdateSpace();
         if (_showAll) _all.FirstOrDefault(b => b.Box == CurrentBox)?.BringIntoView();
         else _box.ShowBox(CurrentBox);
     }
@@ -257,8 +259,16 @@ public sealed class BoxesPage : AppPage
         CountMatches();
     }
 
+    private void UpdateSpace()
+    {
+        if (!S.Sav.HasBox) return;
+        var slots = S.Sav.GetBoxData(CurrentBox);
+        _space.Text = $"{slots.Count(p => p.Species == 0)} free";
+    }
+
     private void CountMatches()
     {
+        UpdateSpace();
         _hits = [];
         if (S.Filter is { } filter && S.Sav.HasBox)
         {
@@ -351,6 +361,6 @@ public sealed class BoxesPage : AppPage
         }
         int count = 0;
         var changed = S.Edit($"{label} ({where})", () => count = manip.Execute(sav, new BoxManipParam(first, last, false)));
-        Dialogs.Toast(changed ? $"{label}: {count:N0} Pokémon in {where}" : "Nothing needed to change.", changed ? "check" : "info", changed ? "Undo" : null, S.History.Undo);
+        Dialogs.Toast(changed ? $"{label}: {count:N0} Pokémon in {where}" : "Nothing needed to change.", changed ? "check" : "info", changed ? "Undo" : null, S.History.UndoCurrent());
     }
 }

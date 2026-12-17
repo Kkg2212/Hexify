@@ -35,6 +35,7 @@ public sealed class Session
         Sav = sav;
         Slots = new SlotEditor<object>(sav);
         History.Clear();
+        SlotActions.ClearClipboard();
         Filter = null;
 
         if (sav is SAV3 sav3)
@@ -116,7 +117,7 @@ public sealed class Session
         => !SameSlot(from, to) && Commit(Slots.MoveOverwrite(from, to, verbatim), [from, to], SlotTouchType.Set, $"Replace {Describe(to)}");
 
     // MoveOverwrite clears the source after copying. Two different UI controls can address the same slot.
-    private static bool SameSlot(ISlotInfo from, ISlotInfo to) => (from, to) switch
+    internal static bool SameSlot(ISlotInfo from, ISlotInfo to) => (from, to) switch
     {
         (SlotInfoBox a, SlotInfoBox b) => a.Box == b.Box && a.Slot == b.Slot,
         (SlotInfoMisc a, SlotInfoMisc b) => a.Data.Equals(b.Data),
@@ -174,7 +175,32 @@ public sealed class SaveSnapshot
     private readonly SaveFile _copy;
     private SaveSnapshot(SaveFile copy) => _copy = copy;
 
-    public static SaveSnapshot Take(SaveFile sav) => new(sav.Clone());
+    public static SaveSnapshot Take(SaveFile sav) => new(Copy(sav));
+
+    internal static SaveFile Copy(SaveFile sav)
+    {
+        // SAV4.Clone copies into its new buffers through SetData on the source.
+        // Opening an editor or taking an undo snapshot must leave its dirty flag alone.
+        if (sav is SAV4)
+        {
+            bool edited = sav.State.Edited;
+            try { return sav.Clone(); }
+            finally { sav.State.Edited = edited; }
+        }
+        if (sav is not SAV3 third) return sav.Clone();
+        // SAV3.Clone writes the working buffers back to the source sectors.
+        // Blank saves have no sectors. Copy the buffers themselves in both cases.
+        var raw = third.Data.ToArray();
+        SAV3 copy = third switch
+        {
+            SAV3E => raw.Length == 0 ? new SAV3E(third.Japanese) : new SAV3E(raw),
+            SAV3RS => raw.Length == 0 ? new SAV3RS(third.Japanese) : new SAV3RS(raw),
+            SAV3FRLG => raw.Length == 0 ? new SAV3FRLG(third.Japanese) : new SAV3FRLG(raw),
+            _ => throw new NotSupportedException(third.GetType().Name),
+        };
+        copy.CopyChangesFrom(third);
+        return copy;
+    }
 
     public void RestoreTo(SaveFile sav)
     {
@@ -278,6 +304,18 @@ public sealed class History(Session session)
                     break;
             }
         }
+    }
+
+    // A toast can outlive its history entry, especially after a keyboard undo or a file change.
+    public Action UndoCurrent()
+    {
+        var expected = _undo.Last;
+        return () =>
+        {
+            session.FlushPage?.Invoke();
+            if (expected is not null && ReferenceEquals(expected, _undo.Last)) Undo();
+            else Dialogs.Toast("History has changed. Use Undo in the toolbar to review the latest edit.", "info");
+        };
     }
 
     public void Undo()

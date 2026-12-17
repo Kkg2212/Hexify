@@ -29,7 +29,11 @@ public sealed class EntityEditor : UserControl, IEntityEditor
     /// <summary>HaX only: keep typed battle stats instead of calculating them.</summary>
     public bool ManualStats { get; set; }
 
-    private byte[] _clean = [];
+    private byte[] _clean = [], _original = [];
+    private bool _imported;
+    public bool IsNew => Target is { } t && t.Read(S.Sav).Species == 0;
+    public event Action? DraftChanged;
+    public event Action? Opened;
     private Type? _builtFor;
     private string _builtLanguage = "";
     private readonly ContentControl _body = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
@@ -44,10 +48,12 @@ public sealed class EntityEditor : UserControl, IEntityEditor
     {
         _legalityTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(70), DispatcherPriority.Background, (_, _) => { _legalityTimer!.Stop(); _ = AnalyzeAsync(); }) { IsEnabled = false };
         F.Edited += OnEdited;
+        FontSize = 15;
+        this.Cls("editor");
         _tabs.SelectionChanged += (_, _) => ShowTab();
         _tabs.Id("entity-tabs");
         S.SaveLoaded += OnSaveLoaded;
-        S.Reloaded += () => { if (S.Sav is not FakeSaveFile) { if (_builtLanguage != Loc.Language) Rebuild(); F.Refresh(); } };
+        S.Reloaded += () => { if (S.Sav is not FakeSaveFile) { if (_builtLanguage != Loc.Language) Rebuild(); SyncTarget(); F.Refresh(); } };
         S.SlotsChanged += OnSlotsChanged;
         Content = _body;
     }
@@ -57,24 +63,27 @@ public sealed class EntityEditor : UserControl, IEntityEditor
     public bool Unicode => S.Settings.Display.Unicode;
     public bool HaX => Session.HaX;
     public bool ChangingFields { get; set; }
-    public void NotifyWasExported(PKM pk) => _clean = pk.Data.ToArray();
-    public void NotifyWritten() { _clean = PreparePKM().Data.ToArray(); F.Refresh(); }
+    public void NotifyWasExported(PKM pk)
+    {
+        if (Target is null) { _clean = pk.Data.ToArray(); F.Refresh(); DraftChanged?.Invoke(); }
+    }
+
+    public void NotifyWritten()
+    {
+        _clean = PreparePKM().Data.ToArray();
+        RememberTarget();
+        F.Refresh();
+        DraftChanged?.Invoke();
+    }
+
+    private void RememberTarget() => _original = Target?.Read(S.Sav).Data.ToArray() ?? [];
+
+    public bool MatchesOriginal(ISlotInfo slot) => Target is { } t && Session.SameSlot(slot, t) && slot.Read(S.Sav).Data.SequenceEqual(_original);
 
     public bool HasUnappliedChanges => _clean.Length != 0 && Pk.Species != 0 && !PreparePKM().Data.SequenceEqual(_clean);
 
-    public bool EditsComplete
-    {
-        get
-        {
-            if (HaX)
-                return true;
-            if (Pk.Species == 0 || Pk.Species > S.Sav.MaxSpeciesID)
-                return false;
-            if (Pk.Format >= 3 && Pk is not IAwakened && Pk.EVTotal > EffortValues.Max510)
-                return false;
-            return Pk is not IAwakened a || a.AwakeningAllValid();
-        }
-    }
+    // Non-standard spreads are informational. Only require a representable species.
+    public bool EditsComplete => Pk.Species != 0 && (HaX || Pk.Species <= S.Sav.MaxSpeciesID);
 
     /// <summary>A finished copy of the edited Pokémon, with checksums and derived data brought up to date.</summary>
     public PKM PreparePKM(bool click = true)
@@ -116,12 +125,31 @@ public sealed class EntityEditor : UserControl, IEntityEditor
 
     public async Task<bool> Open(PKM pk, ISlotInfo? from)
     {
-        if (from is not null && from.Equals(Target) && HasUnappliedChanges is false && Pk.Data.SequenceEqual(pk.Data))
+        if (from is not null && MatchesOriginal(from))
+        {
+            Opened?.Invoke();
             return true;
-        if (!await ConfirmLeave())
+        }
+        // A file or a standalone creation can still be placed in the first empty slot chosen.
+        bool place = from is not null && pk.Species == 0 && Target is null && (_imported || HasUnappliedChanges);
+        if (!place && !await ConfirmLeave())
             return false;
+        _autoTimer?.Stop();
         Target = from;
-        Load(pk, from is not null, keepTarget: true, markClean: true);
+        RememberTarget();
+        _imported = from is null;
+        if (place)
+        {
+            _clean = _original;
+            F.Refresh();
+        }
+        else
+        {
+            if (from is not null) pk = from.Read(S.Sav);
+            Load(pk, from is not null, keepTarget: true, markClean: true);
+        }
+        Opened?.Invoke();
+        DraftChanged?.Invoke();
         S.Slots.Get(from ?? NoSlot);
         TargetChanged?.Invoke();
         return true;
@@ -134,11 +162,12 @@ public sealed class EntityEditor : UserControl, IEntityEditor
     {
         if (!HasUnappliedChanges)
             return true;
-        if (S.Settings.Appearance.AutoApply && Target is not null)
+        _autoTimer?.Stop();
+        if (S.Settings.Appearance.AutoApply && Target is not null && MatchesOriginal(Target) && !IsNew)
             return await Apply();
         var name = GameInfo.Strings.Species[Pk.Species];
         if (Target is null)
-            return true; // never came from a slot; nothing to lose that the user could expect to keep
+            return await Dialogs.Confirm($"Discard changes to {name}?", "This Pokémon has not been placed in a slot.", "Discard", danger: true);
         return await Dialogs.Ask($"Apply your changes to {name}?", $"You edited the Pokémon in {S.Describe(Target)} but haven't applied it yet.", ["Apply", "Discard", "Cancel"]) switch
         {
             0 => await Apply(),
@@ -149,7 +178,10 @@ public sealed class EntityEditor : UserControl, IEntityEditor
 
     public void SetTarget(ISlotInfo? slot)
     {
+        _autoTimer?.Stop();
         Target = slot;
+        _imported = false;
+        RememberTarget();
         TargetChanged?.Invoke();
         F.Refresh();
     }
@@ -161,22 +193,41 @@ public sealed class EntityEditor : UserControl, IEntityEditor
             Dialogs.Toast("Select a slot first, then apply.", "info", bad: true);
             return false;
         }
+        if (!HasUnappliedChanges && MatchesOriginal(slot) && !IsNew) return true;
         if (!await SlotActions.Set(slot))
             return false;
-        Dialogs.Toast($"Applied to {S.Describe(slot)}", "check", "Undo", S.History.Undo);
+        Dialogs.Toast($"Applied to {S.Describe(slot)}", "check", "Undo", S.History.UndoCurrent());
         return true;
     }
 
     private void OnSlotsChanged(IReadOnlyList<ISlotInfo> slots, SlotTouchType type)
     {
-        // Undo and redo can change the Pokémon that is open here; show the stored version again.
-        if (type is SlotTouchType.Undo or SlotTouchType.Redo && Target is { } t && slots.Any(t.Equals))
-            Load(t.Read(S.Sav), true, true, true);
+        if (Target is { } t && (slots.Any(s => Session.SameSlot(t, s)) || t is SlotInfoParty && slots.Any(s => s is SlotInfoParty)))
+            SyncTarget();
         F.Refresh();
+    }
+
+    private void SyncTarget()
+    {
+        if (Target is not { } t || MatchesOriginal(t)) return;
+        _autoTimer?.Stop();
+        if (!HasUnappliedChanges) ReloadTarget();
+    }
+
+    public void ReloadTarget()
+    {
+        if (Target is not { } t) return;
+        _autoTimer?.Stop();
+        RememberTarget();
+        Load(t.Read(S.Sav), true, true, true);
+        TargetChanged?.Invoke();
+        DraftChanged?.Invoke();
     }
 
     private void OnSaveLoaded()
     {
+        _autoTimer?.Stop();
+        _imported = false;
         Target = null;
         LegalMoves.ChangeMoveSource(GameInfo.FilteredSources.Moves);
         var pk = S.Sav.LoadTemplate(S.Settings.LocalResources.GetTemplatePath());
@@ -188,6 +239,7 @@ public sealed class EntityEditor : UserControl, IEntityEditor
             Target = new SlotInfoParty(0);
             pk = Target.Read(S.Sav);
         }
+        RememberTarget();
         Rebuild(pk.GetType());
         Load(pk, true, true, true);
         TargetChanged?.Invoke();
@@ -200,7 +252,17 @@ public sealed class EntityEditor : UserControl, IEntityEditor
             _ = Dialogs.Error("This Pokémon can't move to this game", c.GetDisplayString(pk, Pk.GetType()));
             return;
         }
-        Pk = pk.Clone();
+        Pk = pk.Species == 0 ? S.Sav.BlankPKM : pk.Clone();
+        if (Pk.Species == 0)
+        {
+            // TemplateFields also picks a default species. Leave that choice to the user.
+            EntityTemplates.TemplateFields(Pk, S.Sav);
+            Pk.Species = 0;
+            Pk.Nickname = "";
+            Pk.IsNicknamed = false;
+            SelectTab("main");
+            if (_pages.GetValueOrDefault("main") is ScrollViewer scroll) scroll.ScrollToHome();
+        }
         if (!keepTarget)
             Target = null;
         if (!HaX && Pk.CurrentLevel == Experience.MaxLevel)
@@ -213,6 +275,7 @@ public sealed class EntityEditor : UserControl, IEntityEditor
         RunLegality();
         F.Refresh();
         LegalityChanged?.Invoke();
+        DraftChanged?.Invoke();
     }
 
     // Editing
@@ -221,7 +284,8 @@ public sealed class EntityEditor : UserControl, IEntityEditor
         UpdateStats();
         _legalityTimer.Stop();
         _legalityTimer.Start();
-        if (S.Settings.Appearance.AutoApply && Target is not null && EditsComplete)
+        DraftChanged?.Invoke();
+        if (S.Settings.Appearance.AutoApply && Target is not null && !IsNew && EditsComplete)
             AutoApplySoon();
     }
 
@@ -231,7 +295,7 @@ public sealed class EntityEditor : UserControl, IEntityEditor
         _autoTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(450), DispatcherPriority.Background, async (_, _) =>
         {
             _autoTimer!.Stop();
-            if (Target is { } slot && HasUnappliedChanges && EditsComplete)
+            if (Target is { } slot && !Dialogs.AnyOpen && HasUnappliedChanges && EditsComplete && MatchesOriginal(slot) && slot.Read(S.Sav).Species == Pk.Species)
                 await SlotActions.Set(slot);
         });
         _autoTimer.Stop();
@@ -249,7 +313,7 @@ public sealed class EntityEditor : UserControl, IEntityEditor
         Pk.LoadStats(S.Sav.Personal.GetFormEntry(Pk.Species, Pk.Form), stats);
         Pk.SetStats(stats);
         // Keep the health of a hurt party member while its maximum stays the same.
-        if (hp > 0 && hp < max && max == Pk.Stat_HPMax)
+        if (hp >= 0 && hp < max && max == Pk.Stat_HPMax)
             Pk.Stat_HPCurrent = hp;
     }
 
@@ -351,8 +415,9 @@ public sealed class EntityEditor : UserControl, IEntityEditor
             page.IsVisible = false;
             _pages[key] = page;
             _pageHost.Children.Add(page);
-            _tabs.Items.Add(new TabStripItem { Content = Loc.T(tkey, label), Tag = key, FontSize = 12, Padding = new Thickness(2, 0) }.Id($"tab-{key}"));
+            _tabs.Items.Add(new TabStripItem { Content = key == "legality" ? "Notes" : Loc.T(tkey, label), Tag = key, FontSize = 14, Padding = new Thickness(2, 0) }.Id($"tab-{key}"));
         }
+        F.Track(_tabs, t => t.IsVisible = Pk.Species != 0);
         _body.Content = Ui.G("*", "Auto,Auto,*,Auto", EntityHeader.Build(this).At(0), _tabs.Pad(14, 2, 14, 8).At(1), _pageHost.At(2), EntityHeader.BuildFooter(this).At(3));
         SelectTab(_pages.ContainsKey(selected) ? selected : "main");
         ShowTab();
@@ -362,13 +427,13 @@ public sealed class EntityEditor : UserControl, IEntityEditor
     public Control Row(string tkey, string label, Control field, Func<bool>? visible = null, string? tip = null) => F.Row(Loc.T("Main." + tkey, label), field, visible, tip);
 
     public static Control Group(string title, params IEnumerable<Control?> rows)
-        => Ui.V(8, [Ui.Txt(title, "strong small muted").Pad(0, 8, 0, 0), .. rows]);
+        => Ui.V(8, [Ui.Txt(title, "h3").Pad(0, 8, 0, 0), .. rows]);
 
     public static Control Group(string title, Button action, params IEnumerable<Control?> rows) => GroupWith(title, action, rows);
 
     /// <summary>A group with any control, such as several buttons, beside its heading.</summary>
     public static Control GroupWith(string title, Control action, params IEnumerable<Control?> rows)
-        => Ui.V(8, [Ui.Row("*,Auto", 8, Ui.Txt(title, "strong small muted"), action).Pad(0, 8, 0, 0), .. rows]);
+        => Ui.V(8, [Ui.Row("*,Auto", 8, Ui.Txt(title, "h3"), action).Pad(0, 8, 0, 0), .. rows]);
 }
 
 file static class EntityFixes

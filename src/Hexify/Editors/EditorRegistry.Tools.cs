@@ -19,7 +19,7 @@ public static partial class EditorRegistry
             SAV6 => new Trainer6(), SAV7 => new Trainer7(), SAV7b => new Trainer7b(), SAV8SWSH => new Trainer8(), SAV8LA => new Trainer8a(), SAV8BS => new Trainer8b(), SAV9SV => new Trainer9(), SAV9ZA => new Trainer9a(), SAV4BR => new Trainer4BR(), _ => new SimpleTrainer(),
         }, "B_OpenTrainerInfo");
         Add("bag", "Bag", "backpack", Player, "Every item pocket", s => (s.HasParty && s is not SAV4BR) || s is SAV7b, () => new BagEditor(), "B_OpenItemPouch");
-        Add("pokedex", "Pokédex", "book-open", Player, "Seen, caught, forms and languages", s => s.HasPokeDex && (s.Generation <= 6 || s is SAV7 or SAV7b), () => Now switch { SAV4 => new Dex4(), SAV5 or SAV6 => new RegionDex(), SAV7 or SAV7b => new Dex7(), _ => new SimpleDex() }, "B_OpenPokedex");
+        Add("pokedex", "Pokédex", "book-open", Player, "Seen, caught, forms and languages", s => s.HasPokeDex && (s.Generation <= 6 || s is SAV7 or SAV7b or SAV8SWSH or SAV8BS or SAV8LA or SAV9SV or SAV9ZA), () => Now switch { SAV4 => new Dex4(), SAV5 or SAV6 => new RegionDex(), SAV7 or SAV7b => new Dex7(), { Generation: >= 8 } => new SwitchDex(), _ => new SimpleDex() }, "B_OpenPokedex");
         Add("box-layout", "Box layout", "layout-grid", Player, "Box names, wallpapers and order", s => s is IBoxDetailName, () => new BoxLayoutEditor(), "B_OpenBoxLayout");
         Add("hall-of-fame", "Hall of Fame", "trophy", Player, "Champion teams", s => s is ISaveBlock6Main or SAV7 or SAV1 or SAV3 { IsMisconfiguredSize: false }, () => Now switch { SAV1 => new HallOfFame1(), SAV3 => new HallOfFame3(), SAV6 => new HallOfFame6Editor(), _ => new HallOfFame7Editor() }, "B_OpenHallofFame");
 

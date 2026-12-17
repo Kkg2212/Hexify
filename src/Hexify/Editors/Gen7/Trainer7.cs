@@ -12,8 +12,8 @@ public sealed class Trainer7 : SaveEditor<SAV7>
     private bool Ultra => Sav is SAV7USUM;
 
     public override Control Build() => Page(
-        Parts.Two([Identity(), Dates(), Look(), Festival()], [Progress(), BattleTree(), Finder(), Ultra ? UltraCard() : null, Position()]),
-        Parts.Two([Travel("Flying destinations", FlyNames(), FlyFlags, 41, 6)], [Travel("Map areas revealed", MaskNames(), MaskFlags, 48, 4)]),
+        Parts.TrainerCards([Identity(), Dates(), Look(), Festival()], [Progress(), BattleTree(), Finder(), Ultra ? UltraCard() : null, Position()]),
+        Parts.TrainerCards([Travel("Flying destinations", FlyNames(), FlyFlags, 41, 6)], [Travel("Map areas revealed", MaskNames(), MaskFlags, 48, 4)]),
         Throws(), Parts.Records(F, A, RecordLists.RecordList_7, 460, i => i == 2 ? DateUtil.ConvertDateValueToString(A.GetRecord(i), (int)A.SecondsToStart) : null));
 
     private Control Identity() => Parts.Identity(F, A, v => { A.Gender = v; A.MyStatus.DressUpSkinColor = (A.MyStatus.DressUpSkinColor & ~1) | (v & 1); },

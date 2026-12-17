@@ -74,7 +74,7 @@ public sealed class SlotView : Control
     {
         var where = Slot is null ? "" : Session.Current.Describe(Slot);
         if (Entity is not { Species: not 0 } pk)
-            return $"{where}, empty";
+            return !ReadOnly && Slot?.CanWriteTo(Session.Current.Sav) == true ? $"{where}, empty, add Pokémon" : $"{where}, empty";
         if (IsBroken)
             return $"{where}, damaged Pokémon data";
         return $"{where}, {GameInfo.Strings.Species[pk.Species]}, level {pk.CurrentLevel}";
@@ -108,7 +108,7 @@ public sealed class SlotView : Control
     private static readonly IBrush Gold = new ImmutableSolidColorBrush(Color.FromRgb(0xFF, 0xC8, 0x33));
     private static readonly IBrush Ink = new ImmutableSolidColorBrush(Color.FromArgb(0xB0, 0x10, 0x12, 0x18));
     private static readonly IBrush White = Brushes.White;
-    private static readonly IBrush Red = new ImmutableSolidColorBrush(Color.FromRgb(0xE5, 0x3E, 0x4B));
+    private static readonly IBrush Blue = new ImmutableSolidColorBrush(Color.FromRgb(0x25, 0x63, 0xCF));
 
     public override void Render(DrawingContext g)
     {
@@ -121,7 +121,7 @@ public sealed class SlotView : Control
             g.DrawRectangle(Brush("SlotBg"), null, r, radius, radius);
         g.DrawRectangle(IsBroken ? Brush("BadSoft") : fill, null, r, radius, radius);
 
-        double captionHeight = Caption is null ? 0 : 16;
+        double captionHeight = Caption is null ? 0 : 20;
         var area = r.Deflate(Compact ? 1 : 3);
         area = area.WithHeight(Math.Max(1, area.Height - captionHeight));
 
@@ -145,13 +145,21 @@ public sealed class SlotView : Control
             Icon.Draw(g, "triangle-alert", new Rect(r.Center.X - 10, r.Center.Y - 10, 20, 20), Brush("Bad"));
         }
 
-        if (Caption is { } caption)
+        else if (IsEmpty && !ReadOnly && (!Compact || _hover || IsFocused) && Slot?.CanWriteTo(Session.Current.Sav) == true)
         {
-            var ft = new FormattedText(caption, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(FontFamily.Default), 11, Brush("Faint")) { MaxTextWidth = r.Width - 8, MaxLineCount = 1, Trimming = TextTrimming.CharacterEllipsis };
-            g.DrawText(ft, new Point(r.Center.X - ft.Width / 2, r.Bottom - 17));
+            var size = Math.Min(_hover || _selected ? 26 : 18, area.Height * 0.55);
+            using var alpha = g.PushOpacity(_hover || _selected || IsFocused ? 1 : 0.58);
+            Icon.Draw(g, "plus", new Rect(area.Center.X - size / 2, area.Center.Y - size / 2, size, size),
+                Brush(_hover || _selected ? "AccentText" : "Muted"));
         }
 
-        var line = _selected || drop || IsFocused ? new Pen(Brush("Accent"), _selected || drop ? 2 : 1.5) : new Pen(OnWallpaper ? Brush("SlotLine") : Brush("Line"), _hover ? 1.5 : 1);
+        if (Caption is { } caption)
+        {
+            var ft = new FormattedText(caption, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(FontFamily.Default), 12, Brush("Muted")) { MaxTextWidth = r.Width - 8, MaxLineCount = 1, Trimming = TextTrimming.CharacterEllipsis };
+            g.DrawText(ft, new Point(r.Center.X - ft.Width / 2, r.Bottom - 20));
+        }
+
+        var line = _selected || drop || IsFocused || _hover ? new Pen(Brush("Accent"), _selected || drop ? 2 : 1.5) : new Pen(OnWallpaper ? Brush("SlotLine") : Brush("Line"), _hover ? 1.5 : 1);
         g.DrawRectangle(null, line, r, radius, radius);
     }
 
@@ -178,7 +186,7 @@ public sealed class SlotView : Control
         if (pk.IsShiny)
             Badge(g, new Rect(r.X + m, r.Y + m, s, s), ShinyExtensions.GetType(pk) == Shiny.AlwaysSquare ? "square" : "sparkles", Ink, Gold);
         if (_legal == false && settings.Display.FlagIllegal && !Session.HaX)
-            Badge(g, new Rect(r.X + m, r.Bottom - m - s, s, s), "triangle-alert", Red, White);
+            Badge(g, new Rect(r.X + m, r.Bottom - m - s - (Caption is null ? 0 : 20), s, s), "info", Blue, White);
 
         double x = r.Right - m - s;
         void Right(string icon, IBrush back, IBrush fore) { Badge(g, new Rect(x, r.Y + m, s, s), icon, back, fore); x -= s + 2; }

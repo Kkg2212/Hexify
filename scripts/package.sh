@@ -11,7 +11,7 @@ for rid in "${targets[@]}"; do
   out="$work/$rid"; rm -rf "$out"; mkdir -p "$out"
   if [ "$rid" = source ]; then
     rm -f "dist/Hexify-$version-source.zip"
-    zip -qr "dist/Hexify-$version-source.zip" README.md LICENSE .gitignore .github Directory.Build.props Hexify.slnx docs licenses packaging scripts src tests vendor -x '*/bin/*' '*/obj/*' '*.DS_Store' docs/LOCAL.md
+    zip -qr "dist/Hexify-$version-source.zip" README.md LICENSE Directory.Build.props Hexify.slnx docs licenses packaging scripts src tests vendor -x '*/bin/*' '*/obj/*' '*.DS_Store'
     continue
   fi
   dotnet publish src/Hexify/Hexify.csproj -c Release -r "$rid" --self-contained true -p:DebugType=none -p:DebugSymbols=false --artifacts-path "$work/build-$rid" -o "$out/app" -v q -clp:NoSummary

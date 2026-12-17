@@ -15,7 +15,7 @@ public static partial class LegalityView
         var details = new SelectableTextBlock { TextWrapping = TextWrapping.Wrap, LineHeight = 20 };
         var full = Ui.Btn("Full report", () => _ = ShowReport(editor.CheckNow()), "file-text");
         var status = new ContentControl();
-        var page = Ui.V(12, Ui.Row("*,Auto", 8, Ui.Txt("Legality", "h2"), full), status, summary,
+        var page = Ui.V(12, Ui.Row("*,Auto", 8, Ui.Txt("Encounter notes", "h2"), full), status, Ui.Txt(Explanation, "muted wrap"), Ui.Line(), summary,
             Ui.Line(), Ui.Txt("Encounter", "h3"), details);
         LegalityAnalysis? last = null;
         void Update()
@@ -25,10 +25,8 @@ public static partial class LegalityView
             last = analysis;
             var context = LegalityLocalizationContext.Create(analysis, Loc.Language);
             var lines = context.Settings.Lines;
-            status.Content = analysis.Valid ? Ui.Chip(lines.Legal, "ok", "shield-check")
-                : Ui.Chip(lines.SInvalid, "bad", "shield-alert");
-            summary.IsVisible = !analysis.Valid;
-            summary.Text = context.Report(false);
+            status.Content = Badge(analysis);
+            summary.Text = Notes(analysis);
             var encounter = new List<string>();
             if (analysis.Parsed)
                 LegalityFormatting.AddEncounterInfo(context, encounter);
