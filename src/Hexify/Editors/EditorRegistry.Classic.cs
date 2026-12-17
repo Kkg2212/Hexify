@@ -1,6 +1,7 @@
 using Hexify.Editors.Common;
 using Hexify.Editors.Gen12;
 using Hexify.Editors.Gen3;
+using Hexify.Editors.Gen4;
 using PKHeX.Core;
 
 namespace Hexify.Editors;
@@ -10,13 +11,13 @@ public static partial class EditorRegistry
     static partial void RegisterClassic()
     {
         // Generations 1 and 2
-        Add("extras2", "Clock and extras", "clock", World, "Reset the clock, the GS Ball event and decorations", s => s is SAV2, () => new Extras2(), "B_OpenRTCEditor");
+        Add("extras2", "Clock and extras", "clock", World, "Reset the clock, the GS Ball event and decorations", s => s is SAV2, () => new Extras2());
         Add("stadium-teams", "Registered teams", "users", Player, "Teams saved in Pokémon Stadium", s => s is SAV_STADIUM, () => new StadiumTeams(), "B_OtherSlots");
         Add("mail", "Mail", "mail", Player, "Letters held by your party and kept in the PC", s => s is SAV2 or SAV2Stadium or SAV3 or SAV4 or SAV5, () => new MailBoxEditor(), "B_MailBox");
 
         // Generation 3
         static bool Hoenn(SaveFile s) => s is SAV3 { LargeBlock: ISaveBlock3LargeHoenn };
-        Add("records3", "Records and coins", "list-checks", Player, "Coins, Battle Points and every counter the game keeps", s => s is SAV3, () => new Records3(), "B_OpenMiscEditor");
+        Add("records3", "Records and coins", "list-checks", Player, "Coins, Battle Points and every counter the game keeps", s => s is SAV3, () => new Records3());
         Add("joyful3", "Pokémon Jump and Berry Picking", "cherry", Extras, "Minigame high scores and Berry Powder", s => s is SAV3 { SmallBlock: ISaveBlock3SmallExpansion }, () => new Joyful3());
         Add("frontier3", "Battle Frontier", "castle", Extras, "Symbols, the Frontier Pass and every streak", s => s is SAV3E, () => new Frontier3());
         Add("islands3", "Ferry and islands", "map", World, "Event tickets, island visits and Mirage Island", s => s is SAV3E or SAV3 { SmallBlock: ISaveBlock3SmallHoenn }, () => new Islands3());
@@ -27,5 +28,30 @@ public static partial class EditorRegistry
         Add("roamer3", "Roaming Pokémon", "bird", World, "Latios, Latias or the legendary beasts", s => s is SAV3, () => new Roamer3Editor(), "B_Roamer");
         Add("clock3", "Clock", "clock", World, "The game clock and the berry growth fix", s => s is SAV3 { SmallBlock: ISaveBlock3SmallHoenn }, () => new Clock3(), "B_OpenRTCEditor");
         Add("wallpaper3", "My wallpaper", "image", Player, "The wallpaper you drew in Pokémon Box", s => s is SAV3RSBox, () => new Wallpaper3Box(), "B_MyWallpaper");
+
+        // Generation 4
+        static bool Sinnoh(SaveFile s) => s is SAV4Sinnoh;
+        static bool Johto(SaveFile s) => s is SAV4HGSS;
+        Add("progress4", "Coins, points and travel", "coins", World, "Coins, Battle Points and places you can fly to", s => s is SAV4, () => new Progress4());
+        Add("records4", "Records", "list-checks", Player, "Every counter the game keeps", s => s is SAV4, () => new Records4());
+        Add("poketch4", "Pokétch", "clock", Player, "Apps, the step counter and the Dot Artist picture", Sinnoh, () => new Poketch4());
+        Add("frontier4", "Battle Frontier", "castle", Extras, "Streaks, prints, Hall ranks and Castle ranks", s => s is SAV4, () => new Frontier4());
+        Add("walker4", "Pokéwalker", "footprints", Extras, "Watts, steps and routes", Johto, () => new Walker4());
+        Add("seals4", "Seals", "sticker", Extras, "Stickers for Ball Capsules", s => s is SAV4, () => new Seals4());
+        Add("accessories4", "Accessories and backdrops", "shirt", Extras, "Dress-up accessories and backdrops", s => s is SAV4, () => new Accessories4());
+        Add("poffins4", "Poffins", "cookie", Extras, "Poffins in the Poffin Case", Sinnoh, () => new Poffins4());
+        Add("pokegear4", "Phone numbers", "phone", Player, "Numbers saved in the Pokégear", Johto, () => new PokeGear4());
+        Add("honey4", "Honey trees", "trees", World, "What is waiting in each honey tree", Sinnoh, () => new HoneyTrees4(), "B_OpenHoneyTreeEditor");
+        Add("underground4", "Underground", "pickaxe", World, "Goods, spheres, traps, treasures and counters", Sinnoh, () => new Underground4(), "B_OpenUGSEditor");
+        Add("geonet4", "Globe", "globe", Online, "Places you traded or battled with over Wi-Fi", s => s is SAV4, () => new Geonet4Editor(), "B_OpenGeonetEditor");
+        Add("apricorns4", "Apricorns", "apple", Extras, "Apricorns for Kurt's Poké Balls", Johto, () => new Apricorns4(), "B_OpenApricorn");
+        Add("safari4", "Safari Zone", "trees", World, "Areas, objects and a friend's linked zone", Johto, () => new Safari4(), "B_OpenSafariZone");
+        Add("pokeathlon4", "Pokéathlon", "medal", Extras, "Points, Data Cards, medals and records", Johto, () => new Pokeathlon4Editor(), "B_OpenPokeathlon");
+        Add("videos4", "Battle videos", "circle-play", Online, "Import and export recorded battles", s => s is SAV4Pt or SAV4HGSS, () => new BattleVideos4(), "B_DLC");
+        Add("korean4", "Korean or international", "languages", Advanced, "Move a save between Korean and other cartridges", s => s is SAV4, () => new Region4(), "B_ConvertKorean");
+        Add("chatter", "Chatot's Chatter", "music", Extras, "The sound Chatot repeats", s => s is SAV4 or SAV5, () => new ChatterEditor(), "B_OpenChatterEditor");
+        Add("gift-ribbons", "Gift ribbons", "award", Online, "Event ribbons waiting to be handed out", s => s is IGiftRibbons, () => new GiftRibbonsEditor(), "B_OpenGiftRibbons");
+        Add("br-passes", "Battle Passes", "ticket", Player, "Your passes, rentals, friends and downloads", s => s is SAV4BR, () => new BattlePasses4(), "B_OpenBattlePass");
+        Add("br-gear", "Trainer gear", "shirt", Player, "Clothes and accessories for your trainer", s => s is SAV4BR, () => new Gear4(), "B_OpenGear");
     }
 }

@@ -27,6 +27,7 @@ public static class Ux
 {
     // Keep tests away from the real settings and backups.
     private static readonly string Home = Services.AppPaths.Root = Directory.CreateTempSubdirectory("hexify-tests-").FullName;
+    private static readonly bool Quiet = Services.Cries.Silent = true;
     private static readonly HeadlessUnitTestSession Session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(Ux).Assembly);
     public static string Root { get; } = FindRoot();
     public static string Shots { get; } = Directory.CreateDirectory(Path.Combine(Environment.GetEnvironmentVariable("HEXIFY_ARTIFACTS") ?? Path.Combine(Root, "artifacts"), "shots")).FullName;
