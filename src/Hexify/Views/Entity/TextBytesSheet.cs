@@ -131,7 +131,7 @@ public static class TextBytesSheet
             Ui.Hz(8, Ui.Btn("Cancel", () => close(null)), apply).Right());
     }
 
-    private const string SymbolFont = "avares://Hexify/Assets/Fonts#PGLDings";
+    private const string SymbolFont = "avares://Hexify/Assets/Fonts#Hexify Symbols";
 
     /// <summary>Symbols the games can display but a keyboard can't type, as listed in PKHeX's TrashEditor.</summary>
     internal static string Symbols(EntityContext context) => context switch

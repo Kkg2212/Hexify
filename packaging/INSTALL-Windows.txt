@@ -5,5 +5,8 @@ HEXIFY FOR WINDOWS (Windows 10 or 11, 64-bit)
 3. If Windows shows "Windows protected your PC", press "More info", then "Run anyway".
    It appears because the app has no paid certificate.
 
-Nothing else has to be installed. New versions install themselves when you close the app.
+Nothing else has to be installed. When a new version is out, a bar at the top of the app offers it.
 Keep a copy of your save file before editing. Close the emulator first.
+
+Hexify is free software under the GNU GPL version 3, with no warranty. Source code: https://github.com/krishnav2007/Hexify
+It is an unofficial fan project, not affiliated with or endorsed by Nintendo, Creatures, GAME FREAK, The Pokémon Company or PKHeX.

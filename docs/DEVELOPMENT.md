@@ -16,7 +16,7 @@ The safety tests use generated saves by default. To repeat the X/Y checks, set `
 | --- | --- |
 | `vendor/PKHeX` | PKHeX.Core, unmodified (see `UPSTREAM.txt`). All save formats, encryption, checksums and legality live here. |
 | `vendor/xbrz-sharp` | Pixel-art upscaler used for sharp sprites. |
-| `src/Hexify.Assets` | Every PKHeX image, its translations and fonts, embedded in one resource assembly. |
+| `src/Hexify.Assets` | Every PKHeX image and its translations, embedded in one resource assembly. |
 | `src/Hexify/Sprites` | Finds and composes images. Port of PKHeX.Drawing to SkiaSharp. |
 | `src/Hexify/Services` | Settings, the open save (`Session`), undo, files, dialogs, translations. |
 | `src/Hexify/Controls` | Reusable controls. `Form` binds a field to a getter and a setter. |

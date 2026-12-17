@@ -91,8 +91,9 @@ public sealed class AboutPage : AppPage
         if (File.Exists(Path.Combine(root, "LICENSE"))) files.Add(Path.Combine(root, "LICENSE"));
         if (Directory.Exists(Path.Combine(root, "licenses"))) files.AddRange(Directory.EnumerateFiles(Path.Combine(root, "licenses")).Order(StringComparer.OrdinalIgnoreCase));
         var about = Ui.Section("Hexify", Ui.Txt($"Version {Updater.Current.ToString(3)}", "muted"),
-            Ui.Txt("A save editor for Pokémon games, built on the PKHeX engine by Kaphotics and contributors. Hexify is free software under the GNU General Public License, version 3: you may use, share and change it, and anyone you give it to must get the same rights and the source code.", "wrap"),
-            Ui.Txt("Pokémon names, characters and artwork belong to Nintendo, Creatures and GAME FREAK. Hexify isn't made or endorsed by them.", "muted wrap"),
+            Ui.Txt("A save editor for Pokémon games, built on the PKHeX engine by Kaphotics and contributors. Copyright (C) 2026 Hexify contributors; engine (C) Kaphotics and PKHeX contributors.", "wrap"),
+            Ui.Txt("Hexify is free software under the GNU General Public License, version 3: you may use, share and change it, and anyone you give it to must get the same rights and the source code. It comes with absolutely no warranty. The full license is below.", "wrap"),
+            Ui.Txt("Pokémon names, characters and artwork belong to Nintendo, Creatures and GAME FREAK, and aren't covered by that license. Hexify is an unofficial fan project, not affiliated with or endorsed by them, The Pokémon Company or PKHeX.", "muted wrap"),
             Ui.Btn("Source code and downloads", () => Shell.OpenWeb(Updater.ProjectPage), "external-link").Left());
         var viewer = Ui.Section("Licenses and credits", Lists.MasterDetail(new Form(), () => files, p => Ui.Txt(Path.GetFileName(p) == "LICENSE" ? "Hexify and PKHeX (GPL-3.0)" : Path.GetFileNameWithoutExtension(p)),
             (_, p) => new SelectableTextBlock { Text = File.ReadAllText(p), TextWrapping = TextWrapping.Wrap, FontSize = 12, LineHeight = 18 }, 270, 520));

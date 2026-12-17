@@ -1,5 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Hexify.Services;
 using Hexify.Views.Entity;
@@ -49,6 +50,17 @@ public class EntityIntegrationTests
             Dialogs.Layer = oldLayer;
             window.Close();
         }
+    });
+
+    [Fact]
+    public Task SymbolFontLoadsAndCoversGameSymbols() => Ux.Run(() =>
+    {
+        var font = new Typeface(new FontFamily("avares://Hexify/Assets/Fonts#Hexify Symbols"));
+        Assert.True(FontManager.Current.TryGetGlyphTypeface(font, out var glyphs));
+        Assert.Equal("Hexify Symbols", glyphs!.FamilyName);
+        foreach (var c in TextBytesSheet.Symbols(EntityContext.Gen6).Where(c => c is not ('\uE088' or '\uE089'))) // the games leave these two empty
+            Assert.True(glyphs.CharacterToGlyphMap.ContainsGlyph(c), $"U+{(int)c:X4}");
+        return Task.CompletedTask;
     });
 
     [Fact]
