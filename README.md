@@ -34,10 +34,17 @@ On the **Pokédex** page, **Complete Pokédex** updates all entries and supporte
 
 ## What works
 
-- **Pokémon X and Y** have every PKHeX save tool except the raw block editor: boxes, party, every Pokémon field, encounter notes, trainer, bag, Pokédex, events, gifts, Hall of Fame and the side activities.
-- **Omega Ruby, Alpha Sapphire and Generations 5 and 7** have the main tools and pass the same tests with generated saves. Some PKHeX tools specific to those games are missing.
-- **Generations 1 to 4, 8 and 9** open and have basic tools, but their save tools haven't been fully verified. Keep backups.
-- PKHeX plugins don't work, because they are built for its Windows interface.
+Every game PKHeX supports opens, from Red and Blue to Legends: Z-A, with boxes, party, every Pokémon field, encounter notes and the save tools PKHeX has for that game:
+
+- **Generations 1 and 2:** trainer, bag, Pokédex, Hall of Fame, event flags, the one-time Pokémon of Red, Blue and Yellow, Crystal's GS Ball, the clock, decorations, mail and Stadium's registered teams.
+- **Generation 3:** records, Battle Frontier, ferry tickets and islands, Mirage Island, Pokéblocks, decorations, museum paintings, secret bases, the roaming legendary, the clock and berry fix, mail, gift ribbons and Pokémon Box wallpapers.
+- **Generation 4:** the Pokétch, Battle Tower and Frontier, Pokéwalker, seals, accessories, poffins, Pokégear numbers, honey trees, the Underground, the globe, apricorns, the Safari Zone, the Pokéathlon, battle videos, Chatot's recording and Battle Revolution passes and gear.
+- **Generation 5:** keys, roamers, Battle Subway, Entralink and Funfest, the Entree Forest, musicals, downloads such as C-Gear skins, Global Link, Unity Tower, Join Avenue and the Medal Rally.
+- **Generations 6 and 7:** everything from Pokémon X and Y, plus Poké Beans, Zygarde Cells, the Festival Plaza and Let's Go capture records.
+- **Generations 8 and 9:** each Pokédex entry, Max and Tera Raids, Legends: Arceus research, Brilliant Diamond and Shining Pearl's Underground, stickers and poffins, clothing, Z-A flags and donuts.
+- **Every game** has a raw block editor for experts.
+
+Pokémon X is tested with a real save; the other games are tested with generated saves, so keep backups. PKHeX plugins don't work, because they are built for its Windows interface.
 
 ## Develop
 
