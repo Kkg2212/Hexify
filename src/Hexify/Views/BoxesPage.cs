@@ -169,7 +169,7 @@ public sealed class BoxesPage : AppPage
                 var slots = group.ToList();
                 view.ShowSlots([.. slots.Select(s => ((ISlotInfo)s, (string?)null))], Math.Min(6, slots.Count), 84);
                 _others.Add(view);
-                cards.Children.Add(new Border { Child = Ui.V(10, Ui.Hz(8, Ui.Txt(group.Key, "h3"), slots.All(s => s.Mutable) || Session.HaX ? null : Ui.Ico("lock", 13).Res(Icon.ForegroundProperty, "Faint").Tip("Read-only: the game manages these")), view) }.Cls("card").Also(b => b.Padding = new Thickness(12)));
+                cards.Children.Add(new Border { Child = Ui.V(10, Ui.Hz(8, Ui.Txt(group.Key, "h3"), slots.All(s => s.Mutable) || Session.HaX ? null : Lock()), view) }.Cls("card").Also(b => b.Padding = new Thickness(12)));
             }
         }
         if (cards.Children.Count != 0)
@@ -182,10 +182,13 @@ public sealed class BoxesPage : AppPage
         _ => t,
     };
 
+    private static Icon Lock() => Ui.Ico("lock", 13).Res(Icon.ForegroundProperty, "Faint").Tip("Read-only: the game manages these");
+
+    /// <summary>The daycare can be looked at but not changed: the game keeps its Pokémon, experience and egg in step with each other.</summary>
     private Control DaycareCard(IDaycareStorage d, string title)
     {
-        var f = new Form();
-        f.Edited += S.Touch;
+        var f = new Form { ReadOnly = () => true };
+        Switch State(string text, Func<bool> get) => f.Toggle(text, get, _ => { }).Also(s => s.IsEnabled = false);
         var count = d.DaycareSlotCount;
         var view = new BoxView();
         view.ShowSlots([.. Enumerable.Range(0, count).Select(i => ((ISlotInfo)new SlotInfoMisc(d.GetDaycareSlot(i), i) { Type = StorageSlotType.Daycare }, (string?)null))], Math.Min(2, count), 84);
@@ -194,22 +197,22 @@ public sealed class BoxesPage : AppPage
         for (int i = 0; i < count; i++)
         {
             var n = i;
-            rows.Children.Add(Ui.Hz(8, f.Toggle(count > 1 ? $"Occupied {i + 1}" : "Occupied", () => d.IsDaycareOccupied(n), v => d.SetDaycareOccupied(n, v)),
-                d is IDaycareExperience x ? f.Num(() => (decimal)x.GetDaycareEXP(n), v => x.SetDaycareEXP(n, (uint)v), 0, uint.MaxValue, 86).Cls("compact").Tip("Experience gained").Named("Experience gained") : null));
+            rows.Children.Add(Ui.Hz(8, State(count > 1 ? $"Occupied {i + 1}" : "Occupied", () => d.IsDaycareOccupied(n)),
+                d is IDaycareExperience x ? f.Num(() => (decimal)x.GetDaycareEXP(n), _ => { }, 0, uint.MaxValue, 86).Cls("compact").Also(b => b.IsReadOnly = true).Tip("Experience gained").Named("Experience gained") : null));
         }
         if (d is IDaycareEggState egg)
-            rows.Children.Add(f.Toggle(Loc.T("Main.DayCare_HasEgg", "Egg waiting"), () => egg.IsEggAvailable, v => egg.IsEggAvailable = v));
+            rows.Children.Add(State(Loc.T("Main.DayCare_HasEgg", "Egg waiting"), () => egg.IsEggAvailable));
         if (Seed(d, f) is { } seed)
-            rows.Children.Add(Ui.Hz(8, Ui.Txt(Loc.T("Main.L_DaycareSeed", "Egg seed"), "muted small"), seed));
-        return new Border { Child = Ui.V(10, Ui.Txt(title, "h3"), Ui.Hz(12, view, rows)) }.Cls("card").Also(b => b.Padding = new Thickness(12));
+            rows.Children.Add(Ui.Hz(8, Ui.Txt(Loc.T("Main.L_DaycareSeed", "Egg seed"), "muted small"), seed.Also(b => b.IsReadOnly = true)));
+        return new Border { Child = Ui.V(10, Ui.Hz(8, Ui.Txt(title, "h3"), Lock()), Ui.Hz(12, view, rows)) }.Cls("card readonly").Id("daycare").Also(b => b.Padding = new Thickness(12));
     }
 
-    private static Control? Seed(IDaycareStorage d, Form f) => d switch
+    private static TextBox? Seed(IDaycareStorage d, Form f) => d switch
     {
-        IDaycareRandomState<ushort> s => f.Hex(() => s.Seed, v => s.Seed = (ushort)v, 4, 64).Cls("compact"),
-        IDaycareRandomState<uint> s => f.Hex(() => s.Seed, v => s.Seed = (uint)v, 8, 96).Cls("compact"),
-        IDaycareRandomState<ulong> s => f.Hex(() => s.Seed, v => s.Seed = v, 16, 156).Cls("compact"),
-        IDaycareRandomState<UInt128> s => f.Text(() => s.Seed.ToString("X32"), v => { if (UInt128.TryParse(v, System.Globalization.NumberStyles.HexNumber, null, out var n)) s.Seed = n; }, 32, 268).Cls("mono compact"),
+        IDaycareRandomState<ushort> s => f.Hex(() => s.Seed, _ => { }, 4, 64).Cls("compact"),
+        IDaycareRandomState<uint> s => f.Hex(() => s.Seed, _ => { }, 8, 96).Cls("compact"),
+        IDaycareRandomState<ulong> s => f.Hex(() => s.Seed, _ => { }, 16, 156).Cls("compact"),
+        IDaycareRandomState<UInt128> s => f.Text(() => s.Seed.ToString("X32"), _ => { }, 32, 268).Cls("mono compact"),
         _ => null,
     };
 

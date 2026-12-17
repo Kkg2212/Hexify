@@ -134,7 +134,7 @@ public static class StatsTab
     private static Button Menu(string text, Func<IEnumerable<Control>> items)
     {
         Button b = null!;
-        b = new Button { Content = Ui.Hz(3, Ui.Txt(text, "small"), Ui.Ico("chevron-down", 11)) }.Cls("ghost small").Named($"{text} options");
+        b = new Button { Content = Ui.Hz(3, Ui.Txt(text, "small"), Ui.Ico("chevron-down", 11)) }.Cls("ghost small value").Named($"{text} options");
         b.Padding = new Thickness(4, 0);
         b.HorizontalAlignment = HorizontalAlignment.Left;
         b.Click += (_, _) => Ui.OpenMenu(b, items());
@@ -153,7 +153,7 @@ public static class StatsTab
     {
         var text = Ui.Txt(label, "");
         var arrow = Ui.Ico("arrow-up", 12);
-        var b = new Button { Content = Ui.Hz(3, text, arrow), Width = 82, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(2, 0) }.Cls("ghost small").Named($"{label} nature effect");
+        var b = new Button { Content = Ui.Hz(3, text, arrow), Width = 82, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(2, 0) }.Cls("ghost small value").Named($"{label} nature effect");
         ed.F.Track(b, _ =>
         {
             var pk = ed.Pk;

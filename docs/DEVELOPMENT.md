@@ -44,4 +44,5 @@ GitHub holds the only master copy. Run `git pull` before you start, and never co
 - Never test with an original save. Tests work on copies.
 - Fields write straight into the model. After every edit the whole `Form` re-reads its values, so there is no separate "load" and "save" code to keep in sync.
 - Whole-save edits go through `Session.Edit(label, change)`, slot edits through `Session.Write/Delete/Swap/...`. Both are undoable.
+- A slot whose `CanWriteTo` is false (daycare, GTS, Battle Box, locked box slots) is view-only. `EntityEditor.IsReadOnly` turns its fields off and `Form.ReadOnly` drops any edit, so never offer to apply a change there. `ReadOnlySlotTests` covers this.
 - A page that is opened and closed without an edit must leave the save byte-for-byte identical. `EditorTests` checks this for every tool and every game.

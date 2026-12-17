@@ -32,6 +32,7 @@ public sealed class EntityEditor : UserControl, IEntityEditor
     private byte[] _clean = [], _original = [];
     private bool _imported;
     public bool IsNew => Target is { } t && t.Read(S.Sav).Species == 0;
+    public bool IsReadOnly => Target is { } t && !t.CanWriteTo(S.Sav);
     public event Action? DraftChanged;
     public event Action? Opened;
     private Type? _builtFor;
@@ -48,6 +49,7 @@ public sealed class EntityEditor : UserControl, IEntityEditor
     {
         _legalityTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(70), DispatcherPriority.Background, (_, _) => { _legalityTimer!.Stop(); _ = AnalyzeAsync(); }) { IsEnabled = false };
         F.Edited += OnEdited;
+        F.ReadOnly = () => IsReadOnly;
         FontSize = 15;
         this.Cls("editor");
         _tabs.SelectionChanged += (_, _) => ShowTab();
@@ -121,7 +123,19 @@ public sealed class EntityEditor : UserControl, IEntityEditor
         }
     }
 
-    public void PopulateFields(PKM pk, bool focus = true, bool skipConversionCheck = false) => Load(pk, skipConversionCheck, keepTarget: true, markClean: false);
+    public void PopulateFields(PKM pk, bool focus = true, bool skipConversionCheck = false)
+    {
+        LeaveReadOnlySlot();
+        Load(pk, skipConversionCheck, keepTarget: true, markClean: false);
+    }
+
+    /// <summary>An import or a fresh start can't go into a read-only slot, so it becomes a draft for the next empty slot chosen.</summary>
+    private void LeaveReadOnlySlot()
+    {
+        if (!IsReadOnly) return;
+        SetTarget(null);
+        _imported = true;
+    }
 
     public async Task<bool> Open(PKM pk, ISlotInfo? from)
     {
@@ -163,6 +177,9 @@ public sealed class EntityEditor : UserControl, IEntityEditor
         if (!HasUnappliedChanges)
             return true;
         _autoTimer?.Stop();
+        // The slot can become locked while a draft is open. Never offer to apply what can't be written.
+        if (IsReadOnly)
+            return await Dialogs.Confirm($"Discard changes to {GameInfo.Strings.Species[Pk.Species]}?", $"{S.Describe(Target!)} is read-only, so your changes can't be applied.", "Discard", danger: true);
         if (S.Settings.Appearance.AutoApply && Target is not null && MatchesOriginal(Target) && !IsNew)
             return await Apply();
         var name = GameInfo.Strings.Species[Pk.Species];
@@ -352,7 +369,11 @@ public sealed class EntityEditor : UserControl, IEntityEditor
     public void Change(Action<PKM> edit) => F.Set(() => edit(Pk));
 
     /// <summary>Replaces the whole Pokémon, keeping the target slot, e.g. after undoing edits.</summary>
-    public void Replace(PKM pk) => F.Set(() => Pk = pk);
+    public void Replace(PKM pk)
+    {
+        LeaveReadOnlySlot();
+        F.Set(() => Pk = pk);
+    }
 
     // Layout
     private static readonly (string Key, string TKey, string Label)[] Tabs =
@@ -411,6 +432,8 @@ public sealed class EntityEditor : UserControl, IEntityEditor
                 "ot" => OtTab.Build(this),
                 _ => LegalityView.BuildTab(this),
             };
+            if (key != "legality") // the notes only show text
+                F.Track(content, c => c.IsEnabled = !IsReadOnly);
             var page = Ui.Scroll(content.Also(c => c.Margin = new Thickness(16, 4, 16, 18)));
             page.IsVisible = false;
             _pages[key] = page;
@@ -426,7 +449,8 @@ public sealed class EntityEditor : UserControl, IEntityEditor
                 .Named(title).Tip(title).Id($"tab-{key}"));
         }
         F.Track(_tabs, t => t.IsVisible = Pk.Species != 0);
-        _body.Content = Ui.G("*", "Auto,Auto,*,Auto", EntityHeader.Build(this).At(0), _tabs.Pad(14, 2, 14, 8).At(1), _pageHost.At(2), EntityHeader.BuildFooter(this).At(3));
+        F.Track(this, e => e.Classes.Set("readonly", IsReadOnly));
+        _body.Content = Ui.G("*", "Auto,Auto,Auto,*,Auto", EntityHeader.Build(this).At(0), _tabs.Pad(14, 2, 14, 8).At(1), EntityHeader.BuildReadOnlyNote(this).At(2), _pageHost.At(3), EntityHeader.BuildFooter(this).At(4));
         SelectTab(_pages.ContainsKey(selected) ? selected : "main");
         ShowTab();
     }

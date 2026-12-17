@@ -114,6 +114,13 @@ public static class EntityHeader
         };
     }
 
+    /// <summary>Says why the fields are off, and how to get an editable copy.</summary>
+    public static Control BuildReadOnlyNote(EntityEditor ed) => ed.F.When(new Border
+    {
+        Margin = new Thickness(14, 0, 14, 8), Padding = new Thickness(11, 8),
+        Child = Ui.Row("Auto,*", 9, Ui.Ico("lock", 14).Res(Icon.ForegroundProperty, "Muted"), Ui.Txt("View only: the game manages this slot. To edit this Pokémon, copy it and paste it into a box.", "muted small wrap")),
+    }.Cls("inset").Id("entity-readonly"), () => ed.IsReadOnly);
+
     public static Control BuildFooter(EntityEditor ed)
     {
         var f = ed.F;
@@ -142,7 +149,7 @@ public static class EntityHeader
             var where = ed.Target is null ? "Select an empty slot" : S.Describe(ed.Target);
             var action = !write ? ed.Target is null ? "" : "Read-only  ·  " : ed.IsNew ? "Add to " : changed ? "Apply to " : "In ";
             var label = action + where;
-            apply.Content = Ui.Hz(7, Ui.Ico(ed.IsNew ? "plus" : changed ? "check" : "circle-check", 16), Ui.Txt(label).MaxW(save.IsVisible ? 194 : 310).Also(t => t.TextTrimming = TextTrimming.CharacterEllipsis));
+            apply.Content = Ui.Hz(7, Ui.Ico(ed.IsReadOnly ? "lock" : ed.IsNew ? "plus" : changed ? "check" : "circle-check", 16), Ui.Txt(label).MaxW(save.IsVisible ? 194 : 310).Also(t => t.TextTrimming = TextTrimming.CharacterEllipsis));
             apply.Named(label);
             apply.Classes.Set("primary", write && changed);
         }
@@ -160,7 +167,7 @@ public static class EntityHeader
             Ui.Item("Read QR code…", () => _ = QrView.Import(), "scan-line"),
             Ui.Sep(),
             Ui.Item("Fill this box with copies", () => _ = CloneToBox(ed), "copy", enabled: S.Sav.HasBox),
-            Ui.Item("Undo edits", ed.ReloadTarget, "rotate-ccw", enabled: ed.Target is not null),
+            Ui.Item("Undo edits", ed.ReloadTarget, "rotate-ccw", enabled: ed.Target is not null && !ed.IsReadOnly),
             Ui.Item("Start from scratch", () => ed.Replace(Template()), "file-plus"),
         ], "", "More actions").Id("entity-more");
         return new Border

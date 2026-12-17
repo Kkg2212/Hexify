@@ -168,7 +168,7 @@ public static class SlotHost
         var items = new List<Control>();
         if (full)
         {
-            items.Add(Ui.Item("Open in editor", () => _ = SlotActions.View(slot), "pencil"));
+            items.Add(Ui.Item(write ? "Open in editor" : "View details", () => _ = SlotActions.View(slot), write ? "pencil" : "eye"));
             items.Add(Ui.Item("Copy Pokémon", () => SlotActions.Copy(v.Entity!), "copy", new KeyGesture(Key.C, Command)));
         }
         else if (write)

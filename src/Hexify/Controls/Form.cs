@@ -21,6 +21,8 @@ public sealed class Form
 
     public event Action? Edited;
     public bool IsRefreshing => _lock > 0;
+    /// <summary>While this returns true, edits are dropped and the fields show the stored values again.</summary>
+    public Func<bool>? ReadOnly { get; set; }
 
     public void Refresh()
     {
@@ -36,6 +38,11 @@ public sealed class Form
     {
         if (_lock > 0)
             return;
+        if (ReadOnly?.Invoke() == true)
+        {
+            Refresh();
+            return;
+        }
         apply();
         Edited?.Invoke();
         Refresh();

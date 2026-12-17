@@ -237,15 +237,18 @@ public static class Files
         }
     }
 
+    /// <summary>The Pokémon in the editor has no slot it could be applied to.</summary>
+    private static bool NoSlotForDraft => SlotActions.Editor is null or { Target: null } or { IsReadOnly: true };
+
     /// <summary>Asks to keep or drop unsaved work before replacing the open save.</summary>
     public static async Task<bool> ConfirmLeave()
     {
         bool pending = SlotActions.Editor?.HasUnappliedChanges == true;
         if (!pending && (!S.Settings.SlotWrite.ModifyUnset || !S.Sav.State.Edited))
             return true;
-        if (pending && SlotActions.Editor!.Target is null && !await Dialogs.Confirm("Discard this Pokémon draft?", "Select an empty slot or export the Pokémon to keep your edits.", "Discard", danger: true))
+        if (pending && NoSlotForDraft && !await Dialogs.Confirm("Discard this Pokémon draft?", "Select an empty slot or export the Pokémon to keep your edits.", "Discard", danger: true))
             return false;
-        if (!S.Sav.State.Edited && SlotActions.Editor?.Target is null) return true;
+        if (!S.Sav.State.Edited && NoSlotForDraft) return true;
         if (!S.HasRealSave)
             return await Dialogs.Confirm("Discard your changes?", "You changed Pokémon in a blank save. They will be lost unless you export them first.", "Discard", danger: true);
         return await Dialogs.Ask("Save your changes first?", $"{S.Sav.Metadata.FileName} has changes that aren't saved yet.", ["Save", "Don't save", "Cancel"]) switch
@@ -355,13 +358,19 @@ public static class Files
     {
         if (SlotActions.Editor.HasUnappliedChanges && (S.Settings.Advanced.SaveExportCheckUnsavedEntity || !S.Sav.State.Edited))
         {
-            if (SlotActions.Editor.Target is null)
-                return await Dialogs.Confirm("Save without the draft?", "This Pokémon has no slot. Select an empty slot to include it in the save.", "Save without draft");
-            switch (await Dialogs.Ask("Include the Pokémon you're editing?", "Changes in the Pokémon editor haven't been applied to a slot yet.", ["Apply and save", "Save without them", "Cancel"]))
+            if (NoSlotForDraft)
             {
-                case 0: if (!await SlotActions.Editor.Apply()) return false; break;
-                case 1: break;
-                default: return false;
+                var why = SlotActions.Editor.IsReadOnly ? "This Pokémon's slot is read-only, so your changes to it can't be saved." : "This Pokémon has no slot. Select an empty slot to include it in the save.";
+                if (!await Dialogs.Confirm("Save without the draft?", why, "Save without draft")) return false;
+            }
+            else
+            {
+                switch (await Dialogs.Ask("Include the Pokémon you're editing?", "Changes in the Pokémon editor haven't been applied to a slot yet.", ["Apply and save", "Save without them", "Cancel"]))
+                {
+                    case 0: if (!await SlotActions.Editor.Apply()) return false; break;
+                    case 1: break;
+                    default: return false;
+                }
             }
         }
         S.FlushPage?.Invoke();
