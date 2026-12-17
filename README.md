@@ -4,16 +4,24 @@ A modern save editor for Pokémon games, built on the open-source [PKHeX](https:
 
 ## Install
 
-Run `scripts/package.sh` on a Mac. The results in `dist/` work on other computers without installing anything else:
+Download the file for your computer from the [latest release](https://github.com/krishnav2007/Hexify/releases/latest). Nothing else has to be installed.
 
 | File | For |
 | --- | --- |
 | `Hexify-…-Mac-AppleSilicon.dmg` | Macs with an M1 or newer, macOS 14+ |
 | `Hexify-…-Mac-Intel.dmg` | Intel Macs, macOS 14+ |
 | `Hexify-…-Windows.zip` | Windows 10 and 11, 64-bit |
-| `Hexify-…-source.zip` | The source code. The GPL requires you to offer it to anyone you give the app to |
 
-Neither system knows the developer, so each shows a warning on first launch. The text file next to the app explains what to press.
+- **Mac:** open the dmg and drag Hexify into Applications. The first time, macOS blocks it: go to System Settings > Privacy & Security and press **Open Anyway**.
+- **Windows:** right-click the zip, choose **Extract All**, and run `Hexify.exe`. If Windows warns you, press **More info**, then **Run anyway**.
+
+The warnings appear because the app has no paid Apple or Microsoft certificate.
+
+## Updates
+
+Hexify looks for a new version on GitHub when it starts, downloads it, and installs it when you close the app. You can check by hand or turn this off in Settings. This is the only thing it sends over the internet by itself.
+
+Always keep a copy of your save file before editing.
 
 ## Editing a save
 
@@ -33,7 +41,7 @@ On the **Pokédex** page, **Complete Pokédex** updates all entries and supporte
 
 ## Develop
 
-Needs the .NET 10 SDK. `scripts/test.sh` runs all tests; set `HEXIFY_XY_FIXTURE` to a **copy** of an X/Y save to test with real data. See `docs/DEVELOPMENT.md`.
+Needs the .NET 10 SDK. `scripts/package.sh` makes the installers on a Mac. `scripts/test.sh` runs all tests; set `HEXIFY_XY_FIXTURE` to a **copy** of an X/Y save to test with real data. See `docs/DEVELOPMENT.md`.
 
 ## License
 

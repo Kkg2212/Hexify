@@ -25,6 +25,7 @@ public sealed class AppearanceSettings
 public sealed class StartupSettings : IStartupSettings
 {
     [Browsable(false)] public string Version { get; set; } = string.Empty;
+    [Description("Look for a new version when the app starts, download it, and install it when you close the app.")] public bool UpdateAutomatically { get; set; } = true;
     [Description("Force HaX mode on launch: hides legality and allows impossible values.")] public bool ForceHaXOnLaunch { get; set; }
     [Description("What to open when the app starts.")] public SaveFileLoadSetting AutoLoadSaveOnStartup { get; set; } = SaveFileLoadSetting.Disabled;
     [Browsable(false)] public bool ShowChangelogOnUpdate { get; set; }

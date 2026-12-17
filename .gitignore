@@ -2,5 +2,10 @@ bin/
 obj/
 dist/
 .DS_Store
+._*
 *.user
 artifacts/
+docs/LOCAL.md
+/test.txt
+*.sav
+*.bak
