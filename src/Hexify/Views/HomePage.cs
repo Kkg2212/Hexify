@@ -162,7 +162,7 @@ public sealed class HomePage : AppPage
                         continue;
                     foreach (var p in paths.Take(60))
                     {
-                        if (SaveUtil.TryGetSaveFile(p, out var sav)) { sav.Metadata.SetExtraInfo(p); list.Add(sav); }
+                        if (SaveUtil.TryGetSaveFile(p, out var sav)) { Files.SetPath(sav, p); list.Add(sav); }
                     }
                 }
                 list.AddRange(SaveFinder.DetectSaveFiles(cts.Token).Take(20));

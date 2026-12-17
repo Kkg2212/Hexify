@@ -259,6 +259,29 @@ public static class Files
         };
     }
 
+    /// <summary>
+    /// Remembers where a save came from. The engine names backups after a summary that includes the date last saved,
+    /// and an impossible date (an odd or damaged file) makes that fail; the path is kept anyway.
+    /// </summary>
+    internal static void SetPath(SaveFile sav, string path)
+    {
+        try { sav.Metadata.SetExtraInfo(path); }
+        catch (ArgumentOutOfRangeException)
+        {
+            var m = sav.Metadata;
+            var t = typeof(SaveFileMetadata);
+            t.GetProperty(nameof(m.FilePath))!.SetValue(m, path);
+            t.GetProperty(nameof(m.FileFolder))!.SetValue(m, Path.GetDirectoryName(path));
+            t.GetProperty(nameof(m.FileName))!.SetValue(m, Path.GetFileName(path));
+        }
+    }
+
+    private static string BackupName(SaveFile sav)
+    {
+        try { return sav.Metadata.BAKName; }
+        catch (ArgumentOutOfRangeException) { return $"{sav.Metadata.FileName} [backup].bak"; }
+    }
+
     public static async Task<bool> OpenSave(SaveFile sav, string path, byte[]? hash, bool force = false)
     {
         if (!sav.IsVersionValid() && !force)
@@ -267,7 +290,7 @@ public static class Files
             return true;
         }
         if (path.Length != 0)
-            sav.Metadata.SetExtraInfo(path);
+            SetPath(sav, path);
         if (await ResolveGen3Version(sav) is not { } resolved)
             return true;
         sav = resolved;
@@ -305,7 +328,7 @@ public static class Files
             if (s is SAV3FRLG fr && !fr.ResetPersonal(choices[i]))
                 return null;
             if (sav.Metadata.FilePath is { } origin)
-                s.Metadata.SetExtraInfo(origin);
+                SetPath(s, origin);
             return s;
         }
         if (s3 is SAV3FRLG frlg && !frlg.Version.IsValidSavedVersion())
@@ -406,7 +429,7 @@ public static class Files
                 Dialogs.Toast("Exported the earlier version. Newer changes are still unsaved.", "info");
                 return false;
             }
-            sav.Metadata.SetExtraInfo(path);
+            SetPath(sav, path);
             S.FileHash = written;
             S.MarkSaved();
             S.Settings.Startup.Remember(path);
@@ -429,7 +452,7 @@ public static class Files
             await Dialogs.Error("The original file can't be found", m.FilePath ?? "");
             return;
         }
-        if (await PickSave("Copy the original file to", m.BAKName) is { } path)
+        if (await PickSave("Copy the original file to", BackupName(S.Sav)) is { } path)
             await TryWrite(path, await File.ReadAllBytesAsync(file));
     }
 

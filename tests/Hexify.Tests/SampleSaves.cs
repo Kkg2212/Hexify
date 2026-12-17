@@ -63,6 +63,9 @@ public static class SampleSaves
             pk.ResetPartyStats();
             sav.SetPartySlotAtIndex(pk, 0);
         }
+        // A blank Let's Go save keeps its party list only in memory; write it out like a real save has it.
+        if (sav is SAV7b lgpe)
+            lgpe.Blocks.Storage.CompressStorage();
         sav.State.Edited = false;
         return sav;
     }
