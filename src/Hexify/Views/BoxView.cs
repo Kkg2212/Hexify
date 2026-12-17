@@ -25,12 +25,12 @@ public sealed class BoxView : UserControl
     {
         _compact = compact;
         _grid = new SlotGrid { Gap = compact ? 2 : 7, MaxSlotWidth = compact ? 46 : 124 };
-        _frame = new Border { Padding = new Thickness(compact ? 5 : 12), CornerRadius = new CornerRadius(compact ? 8 : 14), ClipToBounds = true, Child = _grid, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
+        _frame = new Border { Padding = new Thickness(compact ? 4 : 11), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(compact ? 8 : 12), ClipToBounds = true, Child = _grid, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top }.Res(Border.BorderBrushProperty, "Outline");
         Content = _frame;
         DetachedFromVisualTree += (_, _) => _checks?.Cancel();
     }
 
-    public double MaxGridHeight { set { _grid.MaxGridHeight = Math.Max(120, value - _frame.Padding.Top * 2); _grid.InvalidateMeasure(); } }
+    public double MaxGridHeight { set { _grid.MaxGridHeight = Math.Max(120, value - (_frame.Padding.Top + _frame.BorderThickness.Top) * 2); _grid.InvalidateMeasure(); } }
 
     public void ShowBox(int box)
     {
@@ -46,7 +46,7 @@ public sealed class BoxView : UserControl
     {
         _grid.Columns = columns;
         _grid.MaxSlotWidth = maxSlot;
-        _frame.Padding = new Thickness(0);
+        _frame.Padding = _frame.BorderThickness = new Thickness(0);
         _frame.ClipToBounds = false;
         _frame.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
         Fill(slots, false);

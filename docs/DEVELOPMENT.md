@@ -20,6 +20,7 @@ The safety tests use generated saves by default. To repeat the X/Y checks, set `
 | `src/Hexify/Sprites` | Finds and composes images. Port of PKHeX.Drawing to SkiaSharp. |
 | `src/Hexify/Services` | Settings, the open save (`Session`), undo, files, dialogs, translations. |
 | `src/Hexify/Controls` | Reusable controls. `Form` binds a field to a getter and a setter. |
+| `src/Hexify/Theme` | Colours, corner sizes and shadows (`Tokens`), control looks (`Controls`, `Calendar`) and shared styles (`Styles`). Use these instead of values in a view. |
 | `src/Hexify/Views` | Screens. `Views/Entity` is the Pokémon editor. |
 | `src/Hexify/Editors` | Save tools for each game, listed in `EditorRegistry`. |
 | `tests/Hexify.Tests` | Engine and interface tests. `Ux.Shot` saves Retina screenshots to `artifacts/shots`. |

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Media;
 
 namespace Hexify.Controls;
@@ -49,7 +50,7 @@ public sealed class HexChart : Control
         g.DrawGeometry(null, new Pen(Brush("Ok"), 1.6, new DashStyle([3, 2.5], 0), lineJoin: PenLineJoin.Round), Shape(c, r, Trained));
         for (int i = 0; i < 6; i++)
         {
-            var t = new FormattedText(Labels[i], System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(FontFamily.Default, weight: FontWeight.Medium), 10.5, Brush("Muted"));
+            var t = new FormattedText(Labels[i], System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(TextElement.GetFontFamily(this), weight: FontWeight.Medium), 10.5, Brush("Muted"));
             var p = At(c, r + 10, i);
             g.DrawText(t, new Point(p.X - t.Width / 2 + (i is 1 or 2 ? 5 : i is 4 or 5 ? -5 : 0), p.Y - t.Height / 2));
         }

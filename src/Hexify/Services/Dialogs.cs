@@ -59,7 +59,7 @@ public static class Dialogs
         var card = new Border
         {
             Width = width, MaxHeight = Math.Max(300, layer.Bounds.Height - 64), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            CornerRadius = new CornerRadius(14), Padding = new Thickness(20), BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12), Padding = new Thickness(20), BorderThickness = new Thickness(1),
             Child = build(Close),
         }.Res(Border.BackgroundProperty, "Surface").Res(Border.BorderBrushProperty, "LineStrong").Res(Border.BoxShadowProperty, "ShadowPop");
         AutomationProperties.SetAutomationId(card, "dialog");
@@ -99,7 +99,7 @@ public static class Dialogs
                 {
                     b.IsDefault = true;
                     if (danger)
-                        b.Res(Avalonia.Controls.Primitives.TemplatedControl.BackgroundProperty, "Bad").Res(Avalonia.Controls.Primitives.TemplatedControl.BorderBrushProperty, "Bad");
+                        b.Cls("destructive");
                 }
                 row.Children.Add(b);
             }

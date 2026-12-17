@@ -25,8 +25,12 @@
       <SolidColorBrush x:Key="Scrim" Color="#66101420" />
       <SolidColorBrush x:Key="Male" Color="#1E78D6" />
       <SolidColorBrush x:Key="Female" Color="#D23F74" />
-      <BoxShadows x:Key="ShadowCard">0 1 2 0 #0D101828</BoxShadows>
-      <BoxShadows x:Key="ShadowPop">0 12 32 -4 #33101828, 0 2 6 0 #1A101828</BoxShadows>
+      <SolidColorBrush x:Key="Outline" Color="#14101828" />
+      <BoxShadows x:Key="ShadowCard">0 1 2 -1 #14101828, 0 2 4 0 #0A101828</BoxShadows>
+      <BoxShadows x:Key="ShadowControl">0 1 2 0 #0F101828</BoxShadows>
+      <BoxShadows x:Key="ShadowPill">0 0 0 1 #14101828, 0 1 2 0 #1F101828</BoxShadows>
+      <BoxShadows x:Key="ShadowMenu">0 4 8 -2 #29101828, 0 1 2 0 #14101828</BoxShadows>
+      <BoxShadows x:Key="ShadowPop">0 24 48 -12 #40101828, 0 8 16 -6 #24101828, 0 1 2 0 #14101828</BoxShadows>
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
       <SolidColorBrush x:Key="Bg" Color="#0E1013" />
@@ -52,13 +56,23 @@
       <SolidColorBrush x:Key="Scrim" Color="#A6050608" />
       <SolidColorBrush x:Key="Male" Color="#6FB1FF" />
       <SolidColorBrush x:Key="Female" Color="#FF8DB4" />
-      <BoxShadows x:Key="ShadowCard">0 1 2 0 #33000000</BoxShadows>
-      <BoxShadows x:Key="ShadowPop">0 16 40 -4 #A6000000, 0 2 8 0 #66000000</BoxShadows>
+      <SolidColorBrush x:Key="Outline" Color="#14FFFFFF" />
+      <BoxShadows x:Key="ShadowCard">0 1 2 -1 #4D000000, 0 2 4 0 #33000000</BoxShadows>
+      <BoxShadows x:Key="ShadowControl">0 1 2 0 #40000000</BoxShadows>
+      <BoxShadows x:Key="ShadowPill">0 0 0 1 #1FFFFFFF, 0 1 2 0 #66000000</BoxShadows>
+      <BoxShadows x:Key="ShadowMenu">0 4 8 -2 #8C000000, 0 1 2 0 #59000000</BoxShadows>
+      <BoxShadows x:Key="ShadowPop">0 24 48 -12 #B3000000, 0 8 16 -6 #80000000, 0 1 2 0 #59000000</BoxShadows>
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
 
   <FontFamily x:Key="AppFont">fonts:Inter#Inter, $Default</FontFamily>
   <FontFamily x:Key="MonoFont">SF Mono, Menlo, Cascadia Mono, Consolas, DejaVu Sans Mono, monospace</FontFamily>
-  <CornerRadius x:Key="ControlCornerRadius">7</CornerRadius>
+  <!-- Corners: 5 inside a frame, 6 controls, 8 insets and slots, 10 cards and menus, 12 dialogs.
+       A shape inside another one gets the outer radius minus the gap, so both curves stay parallel. -->
+  <CornerRadius x:Key="ControlCornerRadius">6</CornerRadius>
   <CornerRadius x:Key="OverlayCornerRadius">10</CornerRadius>
+  <!-- Stock control sizes -->
+  <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
+  <x:Double x:Key="TextControlPlaceholderOpacity">1</x:Double>
+  <Thickness x:Key="MenuFlyoutScrollerMargin">4</Thickness>
 </ResourceDictionary>

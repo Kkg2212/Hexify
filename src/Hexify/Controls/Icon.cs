@@ -12,7 +12,7 @@ public sealed class Icon : Control
 {
     public static readonly StyledProperty<string> NameKeyProperty = AvaloniaProperty.Register<Icon, string>(nameof(NameKey), "");
     public static readonly StyledProperty<double> SizeProperty = AvaloniaProperty.Register<Icon, double>(nameof(Size), 16);
-    public static readonly StyledProperty<double> StrokeProperty = AvaloniaProperty.Register<Icon, double>(nameof(Stroke), 1.9);
+    public static readonly StyledProperty<double> StrokeProperty = AvaloniaProperty.Register<Icon, double>(nameof(Stroke));
     public static readonly StyledProperty<IBrush?> ForegroundProperty = TextElement.ForegroundProperty.AddOwner<Icon>();
 
     private static readonly Lazy<FrozenDictionary<string, string>> Paths = new(LoadPaths);
@@ -29,6 +29,7 @@ public sealed class Icon : Control
 
     public string NameKey { get => GetValue(NameKeyProperty); set => SetValue(NameKeyProperty, value); }
     public double Size { get => GetValue(SizeProperty); set => SetValue(SizeProperty, value); }
+    /// <summary>Line width on the 24-unit drawing grid, or 0 to follow the size.</summary>
     public double Stroke { get => GetValue(StrokeProperty); set => SetValue(StrokeProperty, value); }
     public IBrush? Foreground { get => GetValue(ForegroundProperty); set => SetValue(ForegroundProperty, value); }
 
@@ -60,11 +61,14 @@ public sealed class Icon : Control
             ctx.DrawGeometry(null, new Pen(brush, stroke, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), g);
     }
 
+    /// <summary>Line width in pixels grows slower than the icon, so small icons stay crisp beside medium-weight text and large ones stay light.</summary>
+    private static double OpticalStroke(double size) => (1.25 + (size - 12) * 0.04) * 24 / size;
+
     protected override Size MeasureOverride(Size availableSize) => new(Size, Size);
 
     public override void Render(DrawingContext context)
     {
         if (Foreground is { } brush)
-            Draw(context, NameKey, new Rect((Bounds.Width - Size) / 2, (Bounds.Height - Size) / 2, Size, Size), brush, Stroke);
+            Draw(context, NameKey, new Rect((Bounds.Width - Size) / 2, (Bounds.Height - Size) / 2, Size, Size), brush, Stroke > 0 ? Stroke : OpticalStroke(Size));
     }
 }

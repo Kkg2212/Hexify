@@ -159,7 +159,7 @@ public static class MetTab
         var img = f.Pic(() => Sprite.Ball(ed.Pk.Ball), 24, 24);
         var name = f.Label(() => GameInfo.FilteredSources.Balls.FirstOrDefault(b => b.Value == ed.Pk.Ball)?.Text ?? $"Ball {ed.Pk.Ball}");
         var b = new Button { Content = Ui.Row("Auto,*,Auto", 8, img, name, Ui.Ico("layout-grid", 14).Res(Icon.ForegroundProperty, "Faint")), HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, Padding = new Avalonia.Thickness(8, 0) }
-            .Res(Button.BackgroundProperty, "Field").Res(Button.BorderBrushProperty, "LineStrong").Id("ball");
+            .Cls("field").Id("ball");
         b.Click += (_, _) => _ = PickBall(ed);
         return b;
     }
