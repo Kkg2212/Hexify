@@ -190,6 +190,13 @@ public sealed class SaveSnapshot
             try { return sav.Clone(); }
             finally { sav.State.Edited = edited; }
         }
+        if (sav is SAV_STADIUM)
+        {
+            // Cloning repeats the load-time clean-up (byte order and empty boxes), which changes a blank save.
+            var same = sav.Clone();
+            sav.Data.CopyTo(same.Data);
+            return same;
+        }
         if (sav is not SAV3 third) return sav.Clone();
         // SAV3.Clone writes the working buffers back to the source sectors.
         // Blank saves have no sectors. Copy the buffers themselves in both cases.

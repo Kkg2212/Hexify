@@ -29,7 +29,20 @@ public sealed class SimpleTrainer : SaveEditor
                 _ => null,
             },
             simple ? null : F.Row("Play time", Parts.PlayTime(F, Sav)), Place());
-        return Page(Parts.TrainerCards([identity, Dates(), Options()], [BadgeCard(), Pikachu(), Map()]));
+        return Page(Parts.TrainerCards([identity, Dates(), Options()], [BadgeCard(), Pikachu(), Kanto3(), Map()]));
+    }
+
+    /// <summary>FireRed and LeafGreen keep the rival's name and the Pokémon drawn on the back of the trainer card.</summary>
+    private Control? Kanto3()
+    {
+        if (Sav is not SAV3FRLG s)
+            return null;
+        const int FirstCardWork = 0x43;
+        Control Card(int i) => Parts.Species(F, () => SpeciesConverter.GetNational3(s.GetWork(FirstCardWork + i)), v => s.SetWork(FirstCardWork + i, SpeciesConverter.GetInternal3((ushort)v)), EntityContext.Gen3).Named($"Trainer card Pokémon {i + 1}");
+        return Ui.Section("Rival and trainer card",
+            F.Row("Rival", F.Text(() => s.RivalName, v => { if (v != s.RivalName) s.RivalName = v; }, 7, 190)),
+            Ui.Txt("Pokémon shown on the back of your trainer card", "muted"),
+            Ui.Cols(2, 8, Enumerable.Range(0, 6).Select(Card)));
     }
 
     private Control? Place()
