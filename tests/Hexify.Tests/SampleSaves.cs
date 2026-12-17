@@ -26,6 +26,30 @@ public static class SampleSaves
             GameVersion.BATREV => BlankSaveFile.Get(SaveFileType.BattleRevolution, v, "Hexify"),
             _ => BlankSaveFile.Get(v, "Hexify"),
         };
+        // These formats need backing sectors or a full container for clone, undo and export.
+        if (sav is SAV3 third)
+        {
+            var data = new byte[SaveUtil.SIZE_G3RAW];
+            for (int i = 0; i < 28; i++)
+            {
+                var sector = data.AsSpan(i * 0x1000);
+                BinaryPrimitives.WriteUInt16LittleEndian(sector[0xFF4..], (ushort)(i % 14));
+                BinaryPrimitives.WriteUInt32LittleEndian(sector[0xFF8..], 0x08012025);
+            }
+            third.WriteBothSaveSlots(data);
+            sav = third switch { SAV3E => new SAV3E(data), SAV3RS => new SAV3RS(data), _ => new SAV3FRLG(data) };
+            sav.Language = third.Language;
+        }
+        if (sav is SAV4 fourth)
+        {
+            var data = new byte[SaveUtil.SIZE_G4RAW];
+            sav = fourth switch { SAV4DP => new SAV4DP(data), SAV4Pt => new SAV4Pt(data), _ => new SAV4HGSS(data) };
+            sav.CopyChangesFrom(fourth);
+        }
+        if (sav is SAV4BR) sav = new SAV4BR(new byte[SaveUtil.SIZE_G4BR], decrypt: false);
+        if (sav is SAV3XD xd) sav = MakeXD(xd);
+        if (sav is SAV8BS bd)
+            bd.System.TimestampStart = bd.System.TimestampLatest = new DateTime(2022, 1, 1, 12, 0, 0, DateTimeKind.Local);
         if (sav is ISCBlockArray blocks)
             sav = Fill(sav, blocks, v);
         // Blank saves leave out the Pokédex signature that real ones start with.
@@ -41,6 +65,25 @@ public static class SampleSaves
         }
         sav.State.Edited = false;
         return sav;
+    }
+
+    private static SAV3XD MakeXD(SAV3XD blank)
+    {
+        var data = new byte[SaveUtil.SIZE_G3XD];
+        var slot = XDCrypto.GetSlot(data, 0).Span;
+        blank.Data[..slot.Length].CopyTo(slot);
+        // Use the same aligned sub-block layout as the blank XD constructor.
+        ReadOnlySpan<ushort> lengths = [0x88, 0x978, 0xBC50, 0x4A, 0xCC, 0x1774, 0x364, 0x2400, 0x6B4, 0xB, 0x400, 0x800, 0x1000, 0x2000, 0x2298, 0xC800];
+        int offset = 0;
+        for (int i = 0; i < lengths.Length; i++)
+        {
+            BinaryPrimitives.WriteUInt16BigEndian(slot[(0x20 + 2 * i)..], lengths[i]);
+            BinaryPrimitives.WriteUInt16BigEndian(slot[(0x40 + 4 * i)..], (ushort)offset);
+            BinaryPrimitives.WriteUInt16BigEndian(slot[(0x42 + 4 * i)..], (ushort)(offset >> 16));
+            offset += (lengths[i] + 15) & ~15;
+        }
+        XDCrypto.EncryptSlot(slot);
+        return new SAV3XD(data);
     }
 
     private static SaveFile Fill(SaveFile blank, ISCBlockArray source, GameVersion v)
@@ -67,6 +110,26 @@ public static class SampleSaves
             var key = (uint)FnvHash.HashFnv1a_64(name);
             if (blank is SAV9SV) all.TryAdd(key, Block(key, SCTypeCode.Bool1, []));
         }
+        if (blank is SAV8SWSH)
+        {
+            // The Diglett editor looks these flags up by name at runtime.
+            void Add(string name, SCTypeCode type = SCTypeCode.Bool1)
+            {
+                var key = (uint)FnvHash.HashFnv1a_64(name);
+                all[key] = Block(key, type, type == SCTypeCode.Bool1 ? [] : new byte[4]);
+            }
+            int[] zones = [201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 221, 222, 223, 224, 231];
+            foreach (var zone in zones)
+            {
+                var prefix = $"z_wr{zone:0000}_F_DHIGUDA";
+                Add(prefix);
+                for (int i = 0; i <= 18; i++) Add($"{prefix}_{i}");
+                Add($"WK_EV_R1_DHIG_WR{zone:0000}", SCTypeCode.UInt32);
+            }
+            Add("z_wr0223_F_TRIO");
+            Add("FE_R1_DHIGUDA_TRIO");
+            foreach (var key in new[] { "ADD", "COUNT", "PROGRESS" }) Add($"WK_EV_R1_DHIGUDA_{key}", SCTypeCode.UInt32);
+        }
         var raw = SwishCrypto.Encrypt([.. all.Values]).ToArray();
         SaveFile sav = blank switch { SAV8SWSH => new SAV8SWSH(raw), SAV8LA => new SAV8LA(raw), SAV9SV => new SAV9SV(raw), _ => new SAV9ZA(raw) };
         (sav.Version, sav.OT, sav.Language) = (v, "Hexify", 2);
@@ -78,6 +141,10 @@ public static class SampleSaves
     {
         "KCurrentBox" or "KBoxesUnlocked" => SCTypeCode.Byte,
         "KGameLanguage" when sav is SAV9SV => SCTypeCode.Int32,
+        "KSecretBoxUnlocked" => SCTypeCode.Bool1,
+        _ when name.StartsWith("KCanCraftTM", StringComparison.Ordinal) || name.StartsWith("KRemovedStake", StringComparison.Ordinal) => SCTypeCode.Bool1,
+        _ when name.StartsWith("KShrineState", StringComparison.Ordinal) || name.StartsWith("KLegendaryState", StringComparison.Ordinal) => SCTypeCode.Int32,
+        _ when name.StartsWith("KStakesRemoved", StringComparison.Ordinal) => SCTypeCode.UInt64,
         "KSaveRevision" => SCTypeCode.UInt64,
         "KPlayTimeOverworld" or "KPlayedSeconds" => SCTypeCode.Double,
         "KTimeSecondsPastMidnight" => SCTypeCode.Single,

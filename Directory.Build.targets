@@ -1,0 +1,11 @@
+<Project>
+  <!-- Ignore macOS metadata on shared drives and local outputs when building
+       into an alternate artifacts directory. -->
+  <ItemGroup>
+    <Compile Remove="**/._*;obj/**;bin/**" />
+    <AvaloniaResource Remove="**/._*" />
+    <AvaloniaXaml Remove="**/._*" />
+    <EmbeddedResource Remove="**/._*" />
+    <None Remove="**/._*" />
+  </ItemGroup>
+</Project>

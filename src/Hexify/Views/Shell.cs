@@ -31,7 +31,8 @@ public sealed class Shell : Window
     private readonly Border _entityPanel;
     private readonly LayoutTransformControl _zoom = new();
     private readonly EntityEditor _editor = new();
-    private bool _entityHidden;
+    private bool _entityHidden, _compact;
+    private readonly Border _side;
     private AppPage? _current;
     public string CurrentKey { get; private set; } = "";
     public AppPage? CurrentPage => _current;
@@ -55,12 +56,12 @@ public sealed class Shell : Window
         Files.Top = this;
 
         // Sidebar
-        var side = new Border
+        _side = new Border
         {
             Width = 226, BorderThickness = new Thickness(0, 0, 1, 0), Padding = new Thickness(12, mac ? 44 : 14, 12, 12),
             Child = Ui.G("*", "Auto,*,Auto", _saveCard.At(0), Ui.Scroll(_nav).Pad(0, 12, 0, 8).At(1), _navBottom.At(2)),
         }.Res(Border.BackgroundProperty, "SidebarBg").Res(Border.BorderBrushProperty, "Line");
-        MakeDraggable(side);
+        MakeDraggable(_side);
 
         // Top bar
         _undo = Ui.IconBtn("undo-2", "Undo", () => S.History.Undo()).Id("undo");
@@ -75,14 +76,45 @@ public sealed class Shell : Window
         };
         MakeDraggable(bar);
 
-        _entityPanel = new Border { Width = 452, BorderThickness = new Thickness(1, 0, 0, 0), Child = _editor }.Res(Border.BackgroundProperty, "Surface").Res(Border.BorderBrushProperty, "Line");
-        var layout = Ui.G("Auto,*,Auto", "Auto,*", side.At(0, 0, 2), bar.At(0, 1), _page.At(1, 1), _entityPanel.At(0, 2, 2));
+        _entityPanel = new Border { Width = 486, BorderThickness = new Thickness(1, 0, 0, 0), Child = _editor }.Res(Border.BackgroundProperty, "Surface").Res(Border.BorderBrushProperty, "Line");
+        var layout = Ui.G("Auto,*,Auto", "Auto,*", _side.At(0, 0, 2), bar.At(0, 1), _page.At(1, 1), _entityPanel.At(0, 2, 2));
         var dialogs = new Panel();
         var toasts = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 24) };
         Dialogs.Layer = dialogs;
         Dialogs.ToastLayer = toasts;
-        _zoom.Child = new Grid { Children = { layout, toasts, dialogs } };
+        // Keep notifications in the page column so the editor actions stay accessible.
+        layout.Children.Add(toasts.At(1, 1));
+        _zoom.Child = new Grid { Children = { layout, dialogs } };
+        History.Entry? latest = null;
+        S.Touched += () =>
+        {
+            var current = S.History.Recent.FirstOrDefault();
+            if (!ReferenceEquals(latest, current)) toasts.Children.Clear();
+            latest = current;
+        };
+        S.SaveLoaded += toasts.Children.Clear;
         Content = _zoom;
+        layout.SizeChanged += (_, _) =>
+        {
+            bool compact = layout.Bounds.Width < 1260;
+            _entityPanel.Width = Math.Clamp(layout.Bounds.Width * 0.34, 456, 528);
+            if (compact == _compact) return;
+            _compact = compact;
+            _side.Width = compact ? 68 : 226;
+            BuildNav();
+            UpdateState();
+        };
+        _editor.Opened += () =>
+        {
+            if (_current?.ShowsEntity != true) Navigate("boxes");
+            _entityHidden = false;
+            UpdateEntityPanel();
+        };
+        _editor.DraftChanged += () =>
+        {
+            if (_draftPending != _editor.HasUnappliedChanges) UpdateState();
+            else UpdateSaveButton();
+        };
 
         DragDrop.SetAllowDrop(this, true);
         DragDrop.AddDragOverHandler(this, (_, e) => { if (!e.Handled) e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None; });
@@ -93,7 +125,6 @@ public sealed class Shell : Window
         S.SaveLoaded += OnSaveLoaded;
         S.Reloaded += () => { BuildNav(); UpdateState(); };
         Files.NavigateRequested += Navigate;
-        Updater.Changed += OnUpdateChanged;
         ApplyAppearance();
         if (mac)
             NativeMenu.SetMenu(this, MacMenu());
@@ -102,7 +133,6 @@ public sealed class Shell : Window
     protected override void OnClosed(EventArgs e)
     {
         Files.NavigateRequested -= Navigate;
-        Updater.Changed -= OnUpdateChanged;
         base.OnClosed(e);
     }
 
@@ -122,53 +152,6 @@ public sealed class Shell : Window
             await Files.OpenPath(path);
     }
 
-    // Updates
-
-    /// <summary>Whether the computer is shutting down, when there is no time to install an update.</summary>
-    public bool SystemShutdown { get; private set; }
-    private UpdateStatus _updateShown;
-
-    /// <summary>Says when a new version was installed, and looks for the next one.</summary>
-    public async Task StartUpdates()
-    {
-        var s = S.Settings.Startup;
-        var now = Updater.Current.ToString(3);
-        if (s.Version != now)
-        {
-            if (Version.TryParse(s.Version, out var before) && before < Updater.Current)
-                Dialogs.Toast($"Hexify was updated to {now}.", "sparkles", "What's new", () => OpenWeb($"{Updater.ProjectPage}/releases/tag/v{now}"));
-            s.Version = now;
-            S.Settings.Save();
-        }
-        await Task.Run(Updater.CleanUp);
-        if (s.UpdateAutomatically)
-            await Updater.Run();
-    }
-
-    private void OnUpdateChanged()
-    {
-        if (Updater.State == _updateShown)
-            return; // only the progress changed
-        _updateShown = Updater.State;
-        BuildNav();
-        if (Updater.State == UpdateStatus.Ready)
-            Dialogs.Toast($"Hexify {Updater.Update!.Version.ToString(3)} is ready. It installs when you close the app.", "download", "Restart now", RestartToUpdate);
-        else if (Updater.State == UpdateStatus.Manual)
-            Dialogs.Toast($"Hexify {Updater.Update!.Version.ToString(3)} is available.", "download", "Download", () => OpenWeb(Updater.Update.Page));
-    }
-
-    public void RestartToUpdate()
-    {
-        Updater.RestartAfterInstall = true;
-        Close();
-    }
-
-    public static void OpenWeb(string url)
-    {
-        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose(); }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { Dialogs.Toast($"Couldn't open {url}", "triangle-alert", bad: true); }
-    }
-
     private void OnSaveLoaded()
     {
         BuildNav();
@@ -183,13 +166,14 @@ public sealed class Shell : Window
         _navBottom.Children.Clear();
         void Add(Panel to, string key, string text, string icon)
         {
-            var b = new Button { Content = Ui.Row("Auto,*", 11, Ui.Ico(icon, 17), Ui.Txt(text)) }.Cls("nav").Named(text).Id($"nav-{key}");
+            var b = new Button { Content = _compact ? Ui.Ico(icon, 19).Center() : Ui.Row("Auto,*", 11, Ui.Ico(icon, 17), Ui.Txt(text)) }.Cls("nav").Named(text).Id($"nav-{key}");
+            if (_compact) b.Tip(text);
             b.Click += (_, _) => Navigate(key);
             b.Classes.Set("active", key == CurrentKey);
             b.Tag = key;
             to.Children.Add(b);
         }
-        void Head(string text) => _nav.Children.Add(Ui.Txt(text, "faint caption strong").Pad(10, 14, 0, 4));
+        void Head(string text) => _nav.Children.Add(_compact ? Ui.Line().Pad(2, 7) : Ui.Txt(text, "faint caption strong").Pad(10, 14, 0, 4));
 
         Add(_nav, "home", S.HasRealSave ? "Overview" : "Home", "house");
         if (sav.HasBox || sav.HasParty)
@@ -212,13 +196,6 @@ public sealed class Shell : Window
             Head("BULK");
             Add(_nav, "batch", Loc.T("Main.Menu_BatchEditor", "Batch editor"), "wand-sparkles");
             Add(_nav, "report", Loc.T("Main.Menu_Report", "Box report"), "table-2");
-        }
-        if (Updater.State is UpdateStatus.Ready or UpdateStatus.Manual)
-        {
-            bool ready = Updater.State == UpdateStatus.Ready;
-            var text = ready ? "Restart to update" : "Download update";
-            _navBottom.Children.Add(Ui.Btn(text, () => { if (ready) RestartToUpdate(); else OpenWeb(Updater.Update!.Page); }, "download", "primary").Stretch()
-                .Tip($"Hexify {Updater.Update!.Version.ToString(3)}").Id("update").Pad(0, 0, 0, 8));
         }
         Add(_navBottom, "settings", Loc.T("Main.Menu_Settings", "Settings"), "settings");
         Add(_navBottom, "about", "About and licenses", "info");
@@ -249,6 +226,7 @@ public sealed class Shell : Window
             _current.HeaderChanged -= UpdateHeader;
             _current.Leaving();
         }
+        if (key == "home" || CurrentKey == "home") _entityHidden = key == "home" && !_editor.HasUnappliedChanges;
         CurrentKey = key;
         _current = page;
         page.HeaderChanged += UpdateHeader;
@@ -279,6 +257,15 @@ public sealed class Shell : Window
         _toggleEntity.Classes.Set("on", _entityPanel.IsVisible);
     }
 
+    private bool _draftPending;
+
+    private void UpdateSaveButton()
+    {
+        _draftPending = _editor.HasUnappliedChanges;
+        _save.IsEnabled = S.HasRealSave && (S.Sav.State.Edited || _draftPending && _editor.Target is not null);
+        _save.Tip(_draftPending ? "Save file and review pending Pokémon edits" : "Save changes to the open file");
+    }
+
     private void UpdateState()
     {
         var sav = S.Sav;
@@ -287,23 +274,29 @@ public sealed class Shell : Window
         _redo.IsEnabled = h.CanRedo;
         _undo.Tip(h.UndoLabel is null ? "Nothing to undo" : $"Undo: {h.UndoLabel}");
         _redo.Tip(h.RedoLabel is null ? "Nothing to redo" : $"Redo: {h.RedoLabel}");
-        _save.IsEnabled = S.HasRealSave && sav.State.Edited;
+        UpdateSaveButton();
         _save.IsVisible = S.HasRealSave;
-        Title = !S.HasRealSave ? "Hexify" : S.Settings.Privacy.HideSAVDetails ? $"Hexify · {Loc.Game(sav.Version)}" : $"{(sav.State.Edited ? "• " : "")}{sav.Metadata.FileName} · {sav.OT} ({Loc.Game(sav.Version)}) · Hexify";
+        Title = !S.HasRealSave ? "Hexify" : S.Settings.Privacy.HideSAVDetails ? $"Hexify · {Loc.Game(sav.Version)}" : $"{(sav.State.Edited || _draftPending ? "• " : "")}{sav.Metadata.FileName} · {sav.OT} ({Loc.Game(sav.Version)}) · Hexify";
         _saveCard.Content = SaveCard(sav);
     }
 
     private Control SaveCard(SaveFile sav)
     {
         bool real = S.HasRealSave;
-        var status = !real ? "No save open" : sav.State.Edited ? "Unsaved changes" : "Saved";
-        var dot = new Avalonia.Controls.Shapes.Ellipse { Width = 7, Height = 7, VerticalAlignment = VerticalAlignment.Center }.Res(Avalonia.Controls.Shapes.Shape.FillProperty, !real ? "Faint" : sav.State.Edited ? "Warn" : "Ok");
+        var status = !real ? "No save open" : _draftPending ? "Unapplied edits" : sav.State.Edited ? "Unsaved changes" : "Saved";
+        var dot = new Avalonia.Controls.Shapes.Ellipse { Width = 7, Height = 7, VerticalAlignment = VerticalAlignment.Center }.Res(Avalonia.Controls.Shapes.Shape.FillProperty, !real ? "Faint" : sav.State.Edited || _draftPending ? "Warn" : "Ok");
         var b = new Button
         {
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(12, 9), CornerRadius = new CornerRadius(10),
             Content = Ui.Row("*,Auto", 6, Ui.V(3, Ui.Txt(real ? $"{sav.OT}" : "Blank save", "strong").Also(t => t.TextTrimming = TextTrimming.CharacterEllipsis),
                 Ui.Txt(Loc.Game(sav.Version), "muted small").Also(t => t.TextTrimming = TextTrimming.CharacterEllipsis), Ui.Hz(6, dot, Ui.Txt(status, "faint caption"))), Ui.Ico("chevrons-up-down", 14).Res(Controls.Icon.ForegroundProperty, "Faint")),
         }.Named("Save file menu").Id("save-card");
+        if (_compact)
+        {
+            b.Content = Ui.Ico("save", 18).Center().Res(Controls.Icon.ForegroundProperty, sav.State.Edited || _draftPending ? "Warn" : "AccentText");
+            b.Padding = new Thickness(4, 10);
+            b.Tip($"{Loc.Game(sav.Version)} · {status}");
+        }
         b.Click += (_, _) => Ui.OpenMenu(b, SaveMenu());
         return b;
     }
@@ -349,6 +342,7 @@ public sealed class Shell : Window
         var a = S.Settings.Appearance;
         Application.Current!.RequestedThemeVariant = a.Theme switch { AppTheme.Light => ThemeVariant.Light, AppTheme.Dark => ThemeVariant.Dark, _ => ThemeVariant.Default };
         (Application.Current as App)?.SetAccent(a.Accent);
+        MinWidth = Math.Max(1000, 1000 * a.Scale / 100.0);
         _zoom.LayoutTransform = a.Scale == 100 ? null : new ScaleTransform(a.Scale / 100.0, a.Scale / 100.0);
     }
 
@@ -443,21 +437,17 @@ public sealed class Shell : Window
         base.OnClosing(e);
         if (_closing)
             return;
-        SystemShutdown = e.CloseReason == WindowCloseReason.OSShutdown;
         _current?.Leaving();
         var a = S.Settings.Appearance;
         if (WindowState == WindowState.Normal)
             (a.WindowWidth, a.WindowHeight) = (Width, Height);
         S.Settings.Save();
-        if (!S.Sav.State.Edited && !_editor.HasUnappliedChanges || !S.HasRealSave && !S.Sav.State.Edited)
+        if (!S.Sav.State.Edited && !_editor.HasUnappliedChanges)
             return;
         e.Cancel = true;
         Dialogs.CloseAll();
         if (!await Files.ConfirmLeave())
-        {
-            Updater.RestartAfterInstall = false;
             return;
-        }
         _closing = true;
         Dispatcher.UIThread.Post(Close);
     }

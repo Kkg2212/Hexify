@@ -53,6 +53,7 @@ public static class PkmSearch
         {
             case "shiny": return pk => pk.IsShiny;
             case "egg": return pk => pk.IsEgg;
+            case "notes":
             case "illegal": return pk => !new LegalityAnalysis(pk).Valid;
             case "legal": return pk => new LegalityAnalysis(pk).Valid;
             case "male": return pk => pk.Gender == 0;

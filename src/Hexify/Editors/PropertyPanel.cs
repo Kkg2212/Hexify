@@ -40,7 +40,7 @@ public static class PropertyPanel
         void Store(object? v) { var o = get(); p.SetValue(o, v); changed?.Invoke(o); }
         void Number(decimal v) => Store(Convert.ChangeType(v, p.PropertyType, System.Globalization.CultureInfo.InvariantCulture));
         var t = p.PropertyType;
-        var label = Loc.Words(p.Name);
+        var label = p.GetCustomAttribute<DisplayNameAttribute>()?.DisplayName ?? Loc.Words(p.Name);
         var tip = p.GetCustomAttribute<DescriptionAttribute>()?.Description;
 
         Control? field = null;

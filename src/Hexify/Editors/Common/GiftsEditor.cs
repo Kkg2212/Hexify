@@ -21,7 +21,7 @@ public sealed class GiftsEditor : SaveEditor
     private DataMysteryGift[] Load()
     {
         // Generation 5 decrypts its album in place while reading, so read from a copy and leave the open save alone.
-        var copy = Sav.Clone();
+        var copy = SaveSnapshot.Copy(Sav);
         var cards = ((IMysteryGiftStorageProvider)copy).MysteryGiftStorage;
         var list = Enumerable.Range(0, cards.GiftCountMax).Select(cards.GetMysteryGift).ToList();
         if (copy is SAV4HGSS hgss)
@@ -31,7 +31,7 @@ public sealed class GiftsEditor : SaveEditor
 
     private HashSet<int> Received()
     {
-        var copy = Sav.Clone();
+        var copy = SaveSnapshot.Copy(Sav);
         return ((IMysteryGiftStorageProvider)copy).MysteryGiftStorage is IMysteryGiftFlags f ? [.. Enumerable.Range(1, f.MysteryGiftReceivedFlagMax - 1).Where(f.GetMysteryGiftReceivedFlag)] : [];
     }
 

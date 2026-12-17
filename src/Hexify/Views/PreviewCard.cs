@@ -33,12 +33,12 @@ public static class PreviewCard
             var move = pk.GetMove(i);
             if (move == 0 || move >= str.Move.Count)
                 continue;
-            moves.Children.Add(Ui.Hz(7, Ui.Img(Sprite.TypeIcon(MoveInfo.GetType(move, pk.Context), pk.Format), 16, 16), Ui.Txt(str.Move[move], la.Parsed && i < results.Length && !results[i].Valid ? "bad" : "")));
+            moves.Children.Add(Ui.Hz(7, Ui.Img(Sprite.TypeIcon(MoveInfo.GetType(move, pk.Context), pk.Format), 16, 16), Ui.Txt(str.Move[move], la.Parsed && i < results.Length && !results[i].Valid ? "accent" : "")));
         }
 
         Control? hint = null;
         if (s.Settings.Hover.HoverSlotShowLegalityHint && !la.Valid && !Session.HaX)
-            hint = Ui.Row("Auto,*", 6, Ui.Ico("triangle-alert", 13).Res(Icon.ForegroundProperty, "Bad").Top(), Ui.Txt(LegalityView.FirstProblem(ctx), "bad small wrap"));
+            hint = Ui.Row("Auto,*", 6, Ui.Ico("info", 15).Res(Icon.ForegroundProperty, "AccentText").Top(), Ui.Txt(LegalityView.Notes(la).Split('\n')[0], "muted small wrap"));
         Control? enc = null;
         if (s.Settings.Hover.HoverSlotShowEncounter)
         {

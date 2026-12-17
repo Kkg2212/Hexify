@@ -19,6 +19,8 @@ public static class SlotHost
     private static Point _pressAt;
     private static bool _dragging;
 
+    private static readonly KeyModifiers Command = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+
     public static SlotView Attach(SlotView v)
     {
         v.PointerPressed += OnPressed;
@@ -109,6 +111,14 @@ public static class SlotHost
             return;
         switch (e.Key)
         {
+            case Key.C when e.KeyModifiers == Command && !v.IsEmpty:
+                e.Handled = true;
+                SlotActions.Copy(v.Entity!);
+                break;
+            case Key.V when e.KeyModifiers == Command && !v.ReadOnly:
+                e.Handled = true;
+                await SlotActions.Paste(v.Slot);
+                break;
             case Key.Enter or Key.Space: e.Handled = true; await Click(v, e.KeyModifiers); break;
             case Key.Delete or Key.Back when !v.ReadOnly: e.Handled = true; await SlotActions.Delete(v.Slot); break;
             case Key.Apps: e.Handled = true; ShowMenu(v); break;
@@ -157,16 +167,22 @@ public static class SlotHost
         bool full = !v.IsEmpty;
         var items = new List<Control>();
         if (full)
+        {
             items.Add(Ui.Item("Open in editor", () => _ = SlotActions.View(slot), "pencil"));
+            items.Add(Ui.Item("Copy Pokémon", () => SlotActions.Copy(v.Entity!), "copy", new KeyGesture(Key.C, Command)));
+        }
+        else if (write)
+            items.Add(Ui.Item("Add Pokémon", () => _ = SlotActions.View(slot), "plus"));
         if (write)
         {
+            items.Add(Ui.Item("Paste Pokémon", () => _ = SlotActions.Paste(slot), "clipboard-paste", new KeyGesture(Key.V, Command), SlotActions.CanPaste));
             items.Add(Ui.Item("Put editor Pokémon here", () => _ = SlotActions.Set(slot), "log-in", new KeyGesture(Key.Enter, KeyModifiers.Shift)));
             items.Add(Ui.Item("Put here without automatic fixes", () => _ = SlotActions.Set(slot, true), "binary"));
         }
         if (full)
         {
             items.Add(Ui.Sep());
-            items.Add(Ui.Item("Check legality", () => _ = LegalityView.ShowReport(v.Entity!, slot.Type), "shield-check"));
+            items.Add(Ui.Item("View notes", () => _ = LegalityView.ShowReport(v.Entity!, slot.Type), "info"));
             items.Add(Ui.Item("Copy as Showdown set", () => _ = Files.CopyShowdown([v.Entity!]), "clipboard-copy"));
             items.Add(Ui.Item("Show QR code", () => _ = QrView.Show(v.Entity!), "qr-code"));
             items.Add(Ui.Item("Save as file…", () => _ = Files.SavePokemon(v.Entity!), "file-down"));
@@ -174,7 +190,7 @@ public static class SlotHost
         if (full && write)
         {
             items.Add(Ui.Sep());
-            items.Add(Ui.Item("Delete", () => _ = SlotActions.Delete(slot), "trash-2", new KeyGesture(Key.Delete)));
+            items.Add(Ui.Item("Remove", () => _ = SlotActions.Delete(slot), "trash-2", new KeyGesture(Key.Delete)));
         }
         if (items.Count != 0)
             Ui.OpenMenu(v, items, PlacementMode.Pointer);
@@ -183,6 +199,11 @@ public static class SlotHost
     private static void OnTipOpening(object? sender, CancelRoutedEventArgs e)
     {
         var v = (SlotView)sender!;
+        if (v.IsEmpty && !_dragging && !v.ReadOnly && v.Slot?.CanWriteTo(Session.Current.Sav) == true)
+        {
+            ToolTip.SetTip(v, $"Add Pokémon to {Session.Current.Describe(v.Slot)}");
+            return;
+        }
         if (_dragging || v.IsEmpty || v.Entity is null || v.IsBroken || !Session.Current.Settings.Hover.HoverSlotShowPreview)
         {
             e.Cancel = true;

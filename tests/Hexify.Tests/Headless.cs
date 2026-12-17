@@ -29,7 +29,7 @@ public static class Ux
     private static readonly string Home = Services.AppPaths.Root = Directory.CreateTempSubdirectory("hexify-tests-").FullName;
     private static readonly HeadlessUnitTestSession Session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(Ux).Assembly);
     public static string Root { get; } = FindRoot();
-    public static string Shots { get; } = Directory.CreateDirectory(Path.Combine(Root, "artifacts", "shots")).FullName;
+    public static string Shots { get; } = Directory.CreateDirectory(Path.Combine(Environment.GetEnvironmentVariable("HEXIFY_ARTIFACTS") ?? Path.Combine(Root, "artifacts"), "shots")).FullName;
 
     private static string FindRoot([CallerFilePath] string path = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path)!, "..", ".."));
 

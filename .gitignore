@@ -4,8 +4,3 @@ dist/
 .DS_Store
 *.user
 artifacts/
-.claude/
-docs/LOCAL.md
-/test.txt
-*.sav
-*.bak

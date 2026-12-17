@@ -20,7 +20,8 @@ public static class MainTab
         var src = GameInfo.FilteredSources;
 
         // Species and form
-        var species = f.Pick(() => GameInfo.FilteredSources.Species, () => ed.Pk.Species, v => ChangeSpecies(ed, (ushort)v), v => v <= 0 ? null : SpriteArt.Of((ushort)v, context: ctx, scale: 2)?.Image, true).Id("species");
+        var species = f.Pick(() => GameInfo.FilteredSources.Species, () => ed.Pk.Species == 0 ? int.MinValue : ed.Pk.Species, v => ChangeSpecies(ed, (ushort)v), v => v <= 0 ? null : SpriteArt.Of((ushort)v, context: ctx, scale: 2)?.Image, true).Id("species");
+        species.Placeholder = "Choose a species…";
         var form = f.Pick(() => FormItems(ed.Pk), () => ed.Pk.Form, v => ChangeForm(ed, (byte)v)).Id("form");
         bool HasForms() => FormItems(ed.Pk).Count > 1;
 
@@ -73,20 +74,24 @@ public static class MainTab
         // PID
         var pid = f.Hex(() => ed.Pk.PID, v => { ed.Pk.PID = (uint)v; SyncTransferredConstant(ed.Pk); }, 8, 104).Id("pid");
         var reroll = Ui.IconBtn("shuffle", "New PID with the same gender and nature", () => ed.Change(pk => { pk.SetPIDGender(pk.Gender); SyncTransferredConstant(pk); }), "small");
-        var shinyBtn = new Button { Content = Ui.Hz(6, Ui.Ico("sparkles", 13), Ui.Txt("Shiny")) }.Cls("small").Id("make-shiny");
-        shinyBtn.Click += (_, _) => Ui.OpenMenu(shinyBtn, ShinyMenu(ed));
-        f.Track(shinyBtn, b => b.Classes.Set("on", ed.Pk.IsShiny));
-        bool Secret() => !S.Settings.Privacy.HideSecretDetails;
+        var shinyBtn = Ui.MenuBtn("Options", "chevron-down", () => ShinyMenu(ed), "small").Id("make-shiny");
+        var shiny = f.Toggle(null, () => ed.Pk.IsShiny, value => SetShiny(ed.Pk, value)).Named("Shiny").Id("shiny-toggle");
+        var finish = f.Label(() => !ed.Pk.IsShiny ? "Normal" : format < 8 ? "Shiny"
+            : ShinyExtensions.GetType(ed.Pk) == Shiny.AlwaysSquare ? "Square shiny" : "Star shiny", "strong");
+        var sparkle = f.Track(Ui.Ico("sparkles", 18), i => i.Res(Icon.ForegroundProperty, ed.Pk.IsShiny ? "Warn" : "Faint"));
+        var shinyRow = Ui.Row("Auto,Auto,*,Auto", 8, shiny, sparkle, finish, shinyBtn);
 
-        return Ui.V(8,
-            format >= 3 ? f.When(ed.Row("Label_PID", "PID", Ui.Row("Auto,Auto,*", 6, pid, reroll, shinyBtn.Right())), Secret) : ed.Row("CHK_Nicknamed", "Shiny", shinyBtn.Left()),
-            ed.Row("Label_Species", "Species", species),
+        var details = Ui.V(9,
             ed.Row("Label_Form", "Form", form, HasForms),
             FormArgumentRow(ed),
             ed.Row("CHK_Nicknamed", "Nickname", nickRow),
             glyphs,
+            f.Row("Shiny", shinyRow, tip: format <= 2 ? "Shininess is determined by IVs." : "The switch updates the PID. Options can change the secret ID instead."),
+            format >= 3 ? ed.Row("Label_PID", "PID", Ui.Hz(6, pid, reroll), () => !S.Settings.Privacy.HideSecretDetails, "Personality ID") : null,
             format >= 2 || S.Settings.EntityEditor.ShowGenderGen1 ? f.Row("Gender", gender) : null,
             ed.Row("Label_CurLevel", "Level", S.Settings.EntityEditor.ShowExperienceBar ? Ui.V(5, levelRow, bar) : levelRow),
+            Ui.Line().Pad(0, 4),
+            Ui.Txt("Attributes", "h3"),
             format >= 3 ? ed.Row("Label_Nature", "Nature", format >= 8 ? nature : Ui.V(3, nature, natureHint)) : null,
             format >= 8 ? ed.Row("L_StatAlignment", "Stat alignment", Ui.V(3, align, natureHint), tip: "The nature used for stats (changed by Mints)") : null,
             format >= 3 ? ed.Row("Label_Ability", "Ability", abilityField) : null,
@@ -95,10 +100,18 @@ public static class MainTab
             format >= 2 ? Ui.Row("Auto,Auto,Auto,Auto", 10, friendLabel, friendship.Named("Friendship"), friendBase, friendMax) : null,
             ed.Row("Label_Language", "Language", language),
             format >= 2 ? f.Row("", egg) : null,
+            Ui.Line().Pad(0, 4),
+            Ui.Txt("Condition", "h3"),
             format >= 2 ? PokerusRow(ed) : null,
             S.Settings.EntityEditor.ShowStatusCondition ? StatusRow(ed) : null,
             ed.Pk is PK5 ? f.Row(Loc.T("Main.L_NSparkle", "N's Sparkle"), f.Toggle(null, () => ((PK5)ed.Pk).NSparkle, v => ((PK5)ed.Pk).NSparkle = v)) : null,
             ed.Pk is IShadowCapture ? ShadowRows(ed) : null);
+
+        var prompt = Ui.Card(Ui.Hz(8, Ui.Ico("plus", 18), Ui.Txt("Create a Pokémon", "h3")),
+            Ui.Txt("Choose a species above, then edit its details and select Add to place it in this slot. You can also paste a copied Pokémon.", "muted wrap"),
+            Ui.Btn("Import Showdown set", () => _ = Files.ImportShowdown(), "clipboard-paste").Left());
+        return Ui.V(10, ed.Row("Label_Species", "Species", species),
+            f.When(prompt, () => ed.Pk.Species == 0), f.When(details, () => ed.Pk.Species != 0));
     }
 
     // Species
@@ -114,6 +127,7 @@ public static class MainTab
     private static void ChangeSpecies(EntityEditor ed, ushort species)
     {
         var pk = ed.Pk;
+        bool creating = pk.Species == 0 && species != 0;
         var level = pk.CurrentLevel;
         var ability = pk.Format >= 3 ? GetAbilityIndex(pk) : 0;
         pk.Species = species;
@@ -121,8 +135,18 @@ public static class MainTab
         pk.EXP = Experience.GetEXP(level, pk.PersonalInfo.EXPGrowth);
         if (pk is IFormArgument fa)
             fa.FormArgument = 0;
+        if (creating)
+        {
+            pk.PID = Util.Rand32();
+            if (pk.Format >= 6) pk.EncryptionConstant = Util.Rand32();
+            pk.OriginalTrainerFriendship = pk.PersonalInfo.BaseFriendship;
+            pk.MetLevel = level;
+            pk.SetRandomIVs();
+            pk.SetMoveset();
+            pk.HealPP();
+        }
         if (pk.Format >= 3 && !Session.HaX)
-            ReapplyAbility(pk, ability);
+            ReapplyAbility(pk, creating && pk.PIDAbility is 0 or 1 ? pk.PIDAbility : ability);
         pk.Gender = pk.GetSaneGender();
         ResetNickname(ed, false);
         if (pk is IScaledSizeValue size) { size.ResetHeight(); size.ResetWeight(); }
@@ -351,6 +375,14 @@ public static class MainTab
             pk.EncryptionConstant = pk.PID;
     }
 
+    private static void SetShiny(PKM pk, bool value)
+    {
+        if (value) pk.SetShiny();
+        else if (pk.Format <= 2) pk.IV_DEF ^= 1;
+        else pk.SetUnshiny();
+        SyncTransferredConstant(pk);
+    }
+
     private static IEnumerable<Control> ShinyMenu(EntityEditor ed)
     {
         void Make(Shiny type) => ed.Change(pk => { if (pk.Format > 2) { pk.SetShiny(type); SyncTransferredConstant(pk); } else pk.SetShiny(); });
@@ -436,8 +468,23 @@ public static class MainTab
             options.AddRange([new("Poisoned", (int)StatusType.Poison), new("Burned", (int)StatusType.Burn), new("Frozen", (int)StatusType.Freeze), new("Paralyzed", (int)StatusType.Paralysis)]);
         if (format is 3 or 4)
             options.Add(new("Badly poisoned", (int)StatusCondition.PoisonBad));
-        var pick = ed.F.Pick(options, () => ed.Pk.Status_Condition, v => ed.Pk.Status_Condition = v);
-        return ed.F.Row("Status", pick, () => ed.Pk.PartyStatsPresent || format <= 2);
+        StatusCondition IconOf(int v) => format <= 4 ? (StatusCondition)v : (StatusType)v switch
+        {
+            StatusType.Burn => StatusCondition.Burn, StatusType.Freeze => StatusCondition.Freeze,
+            StatusType.Paralysis => StatusCondition.Paralysis, StatusType.Sleep => StatusCondition.Sleep1,
+            StatusType.Poison => StatusCondition.Poison, _ => StatusCondition.None,
+        };
+        var pick = ed.F.Pick(options, () => ed.Pk.Status_Condition, v => ed.Pk.Status_Condition = v, v => Sprite.Status(IconOf(v))).Id("status");
+        var heal = Ui.Btn("Heal", () => ed.Change(p => { p.Status_Condition = 0; p.Stat_HPCurrent = p.Stat_HPMax; }), "heart", "small").Tip("Restore HP and clear the status condition");
+        var hp = ed.F.Label(() => $"HP   {ed.Pk.Stat_HPCurrent} / {ed.Pk.Stat_HPMax}" + (ed.Pk.Stat_HPCurrent == 0 ? "  ·  Fainted" : ""), "strong num");
+        var bar = ed.F.Track(new ProgressBar { Height = 5, MinHeight = 5 }, b =>
+        {
+            b.Maximum = Math.Max(1, ed.Pk.Stat_HPMax);
+            b.Value = ed.Pk.Stat_HPCurrent;
+            b.Res(ProgressBar.ForegroundProperty, b.Value * 3 < b.Maximum ? "Warn" : "Ok");
+        });
+        var note = ed.F.When(Ui.Txt("HP and status are stored with party data.", "small muted wrap"), () => ed.Target is SlotInfoBox && ed.Pk.SIZE_STORED < ed.Pk.SIZE_PARTY);
+        return ed.F.Row("Status", Ui.V(6, Ui.Row("*,Auto", 8, pick, heal), hp, bar, note), () => ed.Pk.PartyStatsPresent || format <= 2);
     }
 
     private static Control ShadowRows(EntityEditor ed)

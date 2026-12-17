@@ -21,10 +21,11 @@ public static class MovesTab
             current.Children.Add(MoveRow(ed, i));
 
         var tools = Ui.Hz(6,
+            Ui.Btn("Fill PP", () => ed.Change(Heal), "heart", "small"),
             Ui.Btn("Suggest", () => _ = SuggestMoves(ed, false), "wand-sparkles", "small").Id("suggest-moves"),
             Ui.MenuBtn(null, "ellipsis", () =>
             [
-                Ui.Item("Random legal moves", () => _ = SuggestMoves(ed, true), "shuffle"),
+                Ui.Item("Random suggested moves", () => _ = SuggestMoves(ed, true), "shuffle"),
                 Ui.Item("Fill all PP", () => ed.Change(Heal), "heart"),
                 Ui.Item("Use the most PP Ups", () => ed.Change(p => { for (int i = 0; i < 4; i++) SetPpUps(p, i, Legal.IsPPUpAvailable(p) && Legal.IsPPUpAvailable(p.GetMove(i)) ? 3 : 0); }), "arrow-up"),
                 Ui.Item("Remove all PP Ups", () => ed.Change(p => { for (int i = 0; i < 4; i++) SetPpUps(p, i, 0); }), "arrow-down"),
@@ -52,7 +53,7 @@ public static class MovesTab
 
         return Ui.V(6,
             EntityEditor.GroupWith(Loc.T("Main.GB_CurrentMoves", "Current moves"), tools,
-                Ui.Row("*,Auto,Auto,Auto", 6, Ui.Txt("Move", "faint small"), Ui.Txt("PP", "faint small").W(46), Ui.Txt("Ups", "faint small").W(52), new Panel { Width = 18 }),
+                Ui.Row("*,Auto,Auto,Auto", 6, Ui.Txt("Move", "faint small"), Ui.Txt("PP", "faint small").W(46), Ui.Txt("PP Ups", "muted small").W(60), new Panel { Width = 18 }),
                 current),
             relearn, alpha, records.Children.Count == 0 ? null : records.Pad(0, 8, 0, 0));
     }
@@ -72,7 +73,8 @@ public static class MovesTab
         move.ItemsOnOpen = () => Session.HaX ? GameInfo.FilteredSources.Moves : ed.LegalMoves.Display.DataSource; // legal moves first
         var pp = f.Num(() => GetPp(ed.Pk, i), v => SetPp(ed.Pk, i, v), 0, 99, 46).Cls("compact").Named($"Move {i + 1} PP");
         var ups = f.Pick(["0", "1", "2", "3"], () => GetPpUps(ed.Pk, i), v => SetPpUps(ed.Pk, i, v), 52).Named($"Move {i + 1} PP Ups");
-        ups.DropWidth = 70;
+        ups.Width = 60;
+        ups.DropWidth = 76;
         var mark = f.Track(Ui.Ico("check", 16).W(18), icon =>
         {
             var la = ed.Legality;
@@ -81,11 +83,21 @@ public static class MovesTab
                 return;
             var result = la.Info.Moves[i];
             bool dummied = result.Valid && MoveInfo.IsDummiedMove(ed.Pk, i);
-            icon.NameKey = !result.Valid ? "triangle-alert" : dummied ? "info" : ed.Pk.GetMove(i) == 0 ? "minus" : "check";
-            icon.Res(Icon.ForegroundProperty, !result.Valid ? "Bad" : dummied ? "Warn" : ed.Pk.GetMove(i) == 0 ? "Faint" : "Ok");
-            ToolTip.SetTip(icon, dummied ? "This move can't be used in this game" : LegalityLocalizationContext.Create(la, Loc.Language).FormatMove(result, i + 1, ed.Pk.Context));
+            icon.NameKey = !result.Valid || dummied ? "info" : ed.Pk.GetMove(i) == 0 ? "minus" : "check";
+            icon.Res(Icon.ForegroundProperty, !result.Valid || dummied ? "AccentText" : ed.Pk.GetMove(i) == 0 ? "Faint" : "Ok");
+            ToolTip.SetTip(icon, !result.Valid ? LegalityView.MoveNote(ed.Pk.GetMove(i), i) : dummied ? "This move is outside the usual move list for this game." : LegalityLocalizationContext.Create(la, Loc.Language).FormatMove(result, i + 1, ed.Pk.Context));
         });
-        return Ui.Row("*,Auto,Auto,Auto", 6, move, pp, ups, mark);
+        var info = f.Label(() =>
+        {
+            var p = ed.Pk;
+            ushort id = p.GetMove(i);
+            if (id == 0) return "Empty move slot";
+            var type = GameInfo.Strings.types[MoveInfo.GetType(id, p.Context)];
+            var max = p.GetMovePP(id, GetPpUps(p, i));
+            bool custom = !Session.HaX && ed.Legality is { Parsed: true } la && !la.Info.Moves[i].Valid;
+            return $"{type}    ·    {GetPp(p, i)} / {max} PP" + (custom ? "    ·    Non-standard move" : "");
+        }, "muted small num");
+        return Ui.V(4, Ui.Row("*,Auto,Auto,Auto", 6, move, pp, ups, mark), info.Pad(8, 0, 0, 3));
     }
 
     private static Control RelearnRow(EntityEditor ed, int i)
@@ -97,9 +109,9 @@ public static class MovesTab
             var la = ed.Legality;
             var bad = !Session.HaX && la is { Parsed: true } && !la.Info.Relearn[i].Valid;
             icon.Opacity = bad ? 1 : 0;
-            icon.NameKey = "triangle-alert";
-            icon.Res(Icon.ForegroundProperty, "Bad");
-            ToolTip.SetTip(icon, bad ? LegalityLocalizationContext.Create(la!, Loc.Language).FormatRelearn(la!.Info.Relearn[i], i + 1) : null);
+            icon.NameKey = "info";
+            icon.Res(Icon.ForegroundProperty, "AccentText");
+            ToolTip.SetTip(icon, bad ? LegalityView.MoveNote(ed.Pk.GetRelearnMove(i), i, true) : null);
         });
         return Ui.Row("*,Auto", 6, move, mark);
     }
@@ -123,14 +135,14 @@ public static class MovesTab
         ed.PreparePKM().GetMoveSet(moves, random);
         if (moves[0] == 0)
         {
-            Dialogs.Toast("No legal moves were found for this Pokémon.", "info", bad: true);
+            Dialogs.Toast("No move suggestions for this Pokémon.", "info");
             return;
         }
         var now = new ushort[4];
         ed.Pk.GetMoves(now);
         if (ed.Pk.IsEgg ? now.SequenceEqual(moves) : moves.All(now.Contains))
         {
-            Dialogs.Toast("The current moves are already a good legal set.", "shield-check");
+            Dialogs.Toast("The current moves match the suggestions.", "check");
             return;
         }
         if (!await Dialogs.Confirm("Use these moves?", Names(moves), "Use them"))
@@ -155,7 +167,7 @@ public static class MovesTab
         ed.Pk.GetRelearnMoves(now);
         if (moves.SequenceEqual(now))
         {
-            Dialogs.Toast("The relearn moves are already correct.", "shield-check");
+            Dialogs.Toast("The relearn moves match the suggestions.", "shield-check");
             return;
         }
         var names = Names(moves);

@@ -29,7 +29,7 @@ public sealed class SimpleTrainer : SaveEditor
                 _ => null,
             },
             simple ? null : F.Row("Play time", Parts.PlayTime(F, Sav)), Place());
-        return Page(Parts.Two([identity, Dates(), Options()], [BadgeCard(), Pikachu(), Map()]));
+        return Page(Parts.TrainerCards([identity, Dates(), Options()], [BadgeCard(), Pikachu(), Map()]));
     }
 
     private Control? Place()

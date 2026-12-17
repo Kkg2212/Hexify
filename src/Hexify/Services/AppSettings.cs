@@ -15,6 +15,7 @@ public sealed class AppearanceSettings
     [Description("Follow the system, or always use light or dark.")] public AppTheme Theme { get; set; } = AppTheme.System;
     [Description("Highlight colour used for selection and primary buttons.")] public string Accent { get; set; } = "Cobalt";
     [Description("Enlarge or shrink the whole interface, in percent.")] public int Scale { get => field; set => field = Math.Clamp(value, 80, 160); } = 100;
+    public bool ReduceMotion { get; set; }
     [Browsable(false)] public bool SidebarCollapsed { get; set; }
     [Description("Save edits to the selected slot as soon as you make them, instead of waiting for Apply.")] public bool AutoApply { get; set; }
     [Browsable(false)] public double WindowWidth { get; set; } = 1440;
@@ -24,7 +25,6 @@ public sealed class AppearanceSettings
 public sealed class StartupSettings : IStartupSettings
 {
     [Browsable(false)] public string Version { get; set; } = string.Empty;
-    [Description("Look for a new version when the app starts, download it, and install it when you close the app.")] public bool UpdateAutomatically { get; set; } = true;
     [Description("Force HaX mode on launch: hides legality and allows impossible values.")] public bool ForceHaXOnLaunch { get; set; }
     [Description("What to open when the app starts.")] public SaveFileLoadSetting AutoLoadSaveOnStartup { get; set; } = SaveFileLoadSetting.Disabled;
     [Browsable(false)] public bool ShowChangelogOnUpdate { get; set; }
@@ -65,14 +65,14 @@ public sealed class DisplaySettings
 {
     [Description("Show Unicode gender symbols, or letters when off.")] public bool Unicode { get; set; } = true;
     [Description("Include every encounter property in copied legality reports.")] public bool ExportLegalityVerboseProperties { get; set; }
-    [Description("Mark illegal Pokémon in boxes and the party.")] public bool FlagIllegal { get; set; } = true;
+    [DisplayName("Show encounter badges"), Description("Show an information badge for Pokémon with encounter notes in boxes and the party.")] public bool FlagIllegal { get; set; } = true;
 }
 
 public sealed class HoverSettings
 {
     [Description("Show a preview card when hovering a Pokémon.")] public bool HoverSlotShowPreview { get; set; } = true;
     [Description("Show encounter details in the preview.")] public bool HoverSlotShowEncounter { get; set; } = true;
-    [Description("Show the first legality problem in the preview.")] public bool HoverSlotShowLegalityHint { get; set; } = true;
+    [DisplayName("Preview encounter notes"), Description("Show the first encounter note in the preview.")] public bool HoverSlotShowLegalityHint { get; set; } = true;
     [Description("Play the Pokémon's cry on hover (needs sound files in the sounds folder).")] public bool HoverSlotPlayCry { get; set; }
 }
 

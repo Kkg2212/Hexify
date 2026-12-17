@@ -170,8 +170,8 @@ public static class Dialogs
             CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 9, action is null ? 14 : 6, 9), BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 640,
             Child = Ui.Row("Auto,*,Auto", 9, Ui.Ico(icon, 16).Res(Icon.ForegroundProperty, bad ? "Bad" : "Ok"), Ui.Txt(text, "wrap"), action is null ? null : Ui.Btn(action, () => { Remove(); onAction?.Invoke(); }, null, "link")),
         }.Res(Border.BackgroundProperty, "Raised").Res(Border.BorderBrushProperty, "LineStrong").Res(Border.BoxShadowProperty, "ShadowPop");
-        while (layer.Children.Count > 2)
-            layer.Children.RemoveAt(0);
+        // An old Undo link would act on the newest change, not its own message.
+        layer.Children.Clear();
         layer.Children.Add(toast);
         DispatcherTimer.RunOnce(Remove, TimeSpan.FromSeconds(action is null ? 3.2 : 6));
     }

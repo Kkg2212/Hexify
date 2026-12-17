@@ -32,7 +32,7 @@ public static class MetTab
         var eggDate = f.Date(() => ed.Pk.EggMetDate?.ToDateTime(default), v => ed.Pk.EggMetDate = v is { } d ? DateOnly.FromDateTime(d) : null);
         bool WasEgg() => EncounterStateUtil.IsMetAsEgg(ed.Pk);
 
-        var suggest = Ui.Btn("Suggest", () => _ = Suggest(ed), "wand-sparkles", "small").Tip("Fill in a met location and level that match a legal encounter");
+        var suggest = Ui.Btn("Suggest", () => _ = Suggest(ed), "wand-sparkles", "small").Tip("Fill in a met location and level that match a standard encounter");
         return Ui.V(8,
             format >= 3 ? ed.Row("Label_OriginGame", "Origin game", game) : null,
             battle is null ? null : ed.Row("L_BattleVersion", "Battle version", battle),
@@ -115,7 +115,7 @@ public static class MetTab
         var pk = ed.Pk;
         if (EncounterSuggestion.GetSuggestedMetInfo(pk) is not { } enc || (pk.Format >= 3 && enc.Location == 0))
         {
-            Dialogs.Toast("No matching encounter was found.", "info", bad: true);
+            Dialogs.Toast("No matching encounter was found. You can still edit the details.", "info");
             return;
         }
         var level = enc.LevelMin;
@@ -125,7 +125,7 @@ public static class MetTab
             location = 0;
         if (pk.CurrentLevel >= min && pk.MetLevel == level && MetLocation(pk) == location && (!enc.HasGroundTile(pk.Format) || ((IGroundTile)pk).GroundTile == enc.GetSuggestedGroundTile()))
         {
-            Dialogs.Toast("The met data already matches a legal encounter.", "shield-check");
+            Dialogs.Toast("The met data already matches a standard encounter.", "shield-check");
             return;
         }
         var lines = EntitySuggestionUtil.GetMetLocationSuggestionMessage(pk, level, location, min, enc.Encounter);
@@ -177,9 +177,9 @@ public static class MetTab
             Control Tile(byte b) => new Button
             {
                 Content = Ui.V(4, Ui.Img(Sprite.Ball(b), 40, 40), Ui.Txt(names.GetValueOrDefault(b, $"{b}"), "caption").Center().Also(t => { t.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis; t.MaxWidth = 92; })), Width = 104, Height = 78, Padding = new Avalonia.Thickness(2), Opacity = legal.Contains(b) ? 1 : 0.5,
-            }.Cls(b == ed.Pk.Ball ? "on" : "ghost").Tip(legal.Contains(b) ? names.GetValueOrDefault(b) : $"{names.GetValueOrDefault(b)} isn't legal for this Pokémon").Named(names.GetValueOrDefault(b, $"{b}")).Also(x => x.Click += (_, _) => close(b));
+            }.Cls(b == ed.Pk.Ball ? "on" : "ghost").Tip(legal.Contains(b) ? names.GetValueOrDefault(b) : $"{names.GetValueOrDefault(b)} is unusual for this encounter").Named(names.GetValueOrDefault(b, $"{b}")).Also(x => x.Click += (_, _) => close(b));
             return Ui.V(12, Ui.Row("*,Auto", 8, Ui.Txt("Choose a ball", "h2"), Ui.IconBtn("x", "Close", () => close(null))),
-                Ui.Txt($"{legal.Count} are legal for this Pokémon; the rest are faded.", "muted"),
+                Ui.Txt($"{legal.Count} match known encounters. You can select any ball.", "muted"),
                 Ui.Scroll(Ui.Wrap(4, balls.Select(Tile))).Also(s => s.MaxHeight = 440));
         }, 590);
         if (pick is byte ball)

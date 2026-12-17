@@ -49,6 +49,8 @@ public class PageTests
         Assert.IsType<SAV6XY>(Session.Current.Sav);
         shell.Navigate("boxes");
         await Ux.Settle(4);
+        Assert.False(Session.Current.Sav.State.Edited);
+        Assert.False(shell.Editor.HasUnappliedChanges);
         Assert.True(await Files.OpenPath(x));
         await Ux.Settle(4);
         Assert.True(await Files.OpenPath(Write("w2.sav", SampleSaves.Make(GameVersion.W2))));

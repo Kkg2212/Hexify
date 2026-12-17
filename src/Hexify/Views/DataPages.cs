@@ -37,13 +37,13 @@ public sealed class ReportPage : TablePage
 
     public ReportPage()
     {
-        var sort = F.Pick(["Position", "Species", "Level", "IV total", "Legal last"], () => _sort, v => { _sort = v; Update(); }, 160);
+        var sort = F.Pick(["Position", "Species", "Level", "IV total", "Notes first"], () => _sort, v => { _sort = v; Update(); }, 160);
         _search.TextChanged += (_, _) => { Update(); F.Refresh(); };
         Load();
         Layout(Ui.Row("*,Auto,Auto", 10, _search, Ui.Txt("Sort by", "muted"), sort), Lists.Table<Row>(F, () => _shown, double.NaN,
             new("", "40", (rf, r) => Parts.Mini(r.Entity.Species, r.Entity.Form, r.Entity.Context, r.Entity.IsShiny)), new("Where", "110", (rf, r) => Cell(r.Position, "muted")), new("Nickname", "*", (rf, r) => Cell(r.Nickname)), new("Species", "*", (rf, r) => Cell(r.Species)),
             new("Lv.", "40", (rf, r) => Cell(r.Level.ToString(), "num")), new("Nature", "80", (rf, r) => Cell(r.Nature)), new("Ability", "*", (rf, r) => Cell(r.Ability)), new("IVs", "130", (rf, r) => Cell($"{r.IV_HP}/{r.IV_ATK}/{r.IV_DEF}/{r.IV_SPA}/{r.IV_SPD}/{r.IV_SPE}", "num small")),
-            new("Moves", "2*", (rf, r) => Cell(Where(r.Entity), "small")), new("OT", "80", (rf, r) => Cell(r.OT)), new("Legal", "56", (rf, r) => Ui.Ico(r.Legal == "True" ? "circle-check" : "circle-x", 16).Res(Icon.ForegroundProperty, r.Legal == "True" ? "Ok" : "Bad")),
+            new("Moves", "2*", (rf, r) => Cell(Where(r.Entity), "small")), new("OT", "80", (rf, r) => Cell(r.OT)), new("Notes", "60", (rf, r) => Ui.Ico(r.Legal == "True" ? "circle-check" : "info", 16).Res(Icon.ForegroundProperty, r.Legal == "True" ? "Ok" : "AccentText")),
             new("", "32", (rf, r) => Ui.IconBtn("pencil", "Open", () => _ = Files.OpenPokemon(r.Entity.Clone()), "ghost small"))), F.Label(() => _all.Count == 0 ? "There are no Pokémon in this save." : $"{_shown.Count:N0} of {_all.Count:N0} Pokémon", "muted"));
         AttachedToVisualTree += (_, _) => S.Reloaded += Load;
         DetachedFromVisualTree += (_, _) => S.Reloaded -= Load;

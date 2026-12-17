@@ -55,7 +55,9 @@ public sealed class ToolPage : AppPage
     public ToolPage(ToolInfo info)
     {
         _info = info;
-        _revert = Ui.Btn("Undo changes on this page", Revert, "rotate-ccw", "small").Id("tool-revert");
+        this.Cls("tool");
+        FontSize = 15;
+        _revert = Ui.Btn("Revert page", Revert, "rotate-ccw", "small").Id("tool-revert");
         Rebuild();
         AttachedToVisualTree += (_, _) => { S.Reloaded += OnReloaded; S.FlushPage = Flush; };
         DetachedFromVisualTree += (_, _) => { S.Reloaded -= OnReloaded; if (S.FlushPage == Flush) S.FlushPage = null; };

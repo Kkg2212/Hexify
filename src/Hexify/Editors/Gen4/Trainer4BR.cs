@@ -28,7 +28,7 @@ public sealed class Trainer4BR : SaveEditor<SAV4BR>
             ("Sunset", () => A.RecordSunsetColosseumClears, v => A.RecordSunsetColosseumClears = v, () => A.UnlockedSunsetColosseum, v => A.UnlockedSunsetColosseum = v),
             ("Stargazer", () => A.RecordStargazerColosseumClears, v => A.RecordStargazerColosseumClears = v, () => A.UnlockedStargazerColosseum, v => A.UnlockedStargazerColosseum = v),
         ];
-        return Page(Parts.Two(
+        return Page(Parts.TrainerCards(
         [
             Ui.Section("Trainer", F.Row("Name", F.Text(() => A.CurrentOT, v => A.CurrentOT = v, A.MaxStringLengthTrainer, 190)), F.Row("ID", OtTab.IdRow(F, () => A, 4)), F.Row("Player ID", F.Hex(() => A.PlayerID, v => A.PlayerID = v, 16, 170)),
                 F.Row("Birthday", Ui.Hz(6, F.Text(() => A.BirthMonth, v => A.BirthMonth = v, 2, 50).Named("Month"), Ui.Txt("/", "faint"), F.Text(() => A.BirthDay, v => A.BirthDay = v, 2, 50).Named("Day")), tip: "Month, then day"),
