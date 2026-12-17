@@ -14,6 +14,8 @@ public enum UpdateStatus
     Idle,
     Checking,
     UpToDate,
+    /// <summary>There is a newer version. Nothing is downloaded until the user says so (<see cref="Updater.Fetch"/>).</summary>
+    Available,
     Downloading,
     /// <summary>Downloaded and verified. Installed when the app closes.</summary>
     Ready,
@@ -26,7 +28,7 @@ public enum UpdateStatus
 public sealed record UpdateInfo(Version Version, string Page, string FileName, string Url, string Sha256);
 
 /// <summary>
-/// Keeps the app current from the project's GitHub releases. The package is downloaded and checked against the SHA-256 GitHub publishes,
+/// Keeps the app current from the project's GitHub releases. Once the user agrees, the package is downloaded and checked against the SHA-256 GitHub publishes,
 /// unpacked next to the settings, and put in place by the new version itself once this one has closed (<see cref="Apply"/>).
 /// </summary>
 public static class Updater
@@ -55,18 +57,31 @@ public static class Updater
         Changed?.Invoke();
     }
 
+    /// <summary>Puts the updater in a state without a network, for the interface tests.</summary>
+    internal static void Preview(UpdateStatus state, UpdateInfo? update, string? problem = null, int percent = 0)
+    {
+        (Update, Percent) = (update, percent);
+        Set(state, problem);
+    }
+
     // Checking and downloading
 
-    /// <summary>Looks for a newer version and prepares it. Never throws: the result is in <see cref="State"/>.</summary>
+    private static HttpClient Client()
+    {
+        var http = new HttpClient();
+        http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Hexify", Current.ToString(3)));
+        return http;
+    }
+
+    /// <summary>Looks for a newer version. Never throws: the result is in <see cref="State"/>.</summary>
     public static async Task Run()
     {
         if (State is UpdateStatus.Checking or UpdateStatus.Downloading or UpdateStatus.Ready)
             return;
         Set(UpdateStatus.Checking);
-        try
+        await Guard(async () =>
         {
-            using var http = new HttpClient();
-            http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Hexify", Current.ToString(3)));
+            using var http = Client();
             var feed = Environment.GetEnvironmentVariable("HEXIFY_UPDATE_FEED") is { Length: > 0 } custom ? custom : LatestRelease; // the override is for scripts/test-update.py
             using var response = await http.GetAsync(feed);
             if (response.StatusCode == HttpStatusCode.NotFound)
@@ -81,22 +96,34 @@ public static class Updater
                 Set(UpdateStatus.UpToDate);
                 return;
             }
-            if (InstallLocation() is null || FailedBefore(Update.Version))
+            Set(InstallLocation() is null || FailedBefore(Update.Version) ? UpdateStatus.Manual : UpdateStatus.Available);
+        });
+    }
+
+    /// <summary>Downloads and unpacks the version that <see cref="Run"/> found. Never throws: the result is in <see cref="State"/>.</summary>
+    public static async Task Fetch()
+    {
+        if (State is not (UpdateStatus.Available or UpdateStatus.Failed) || Update is not { } update || update.Version <= Current)
+            return;
+        Percent = 0;
+        Set(UpdateStatus.Downloading);
+        await Guard(async () =>
+        {
+            if (!Directory.Exists(Staged(update.Version)))
             {
-                Set(UpdateStatus.Manual);
-                return;
-            }
-            if (!Directory.Exists(Staged(Update.Version)))
-            {
-                Percent = 0;
-                Set(UpdateStatus.Downloading);
-                await Prepare(http, Update);
+                using var http = Client();
+                await Prepare(http, update);
             }
             Set(UpdateStatus.Ready);
-        }
+        });
+    }
+
+    private static async Task Guard(Func<Task> work)
+    {
+        try { await work(); }
         catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException or JsonException or OperationCanceledException or System.ComponentModel.Win32Exception)
         {
-            Trace.WriteLine($"Update check failed: {ex}");
+            Trace.WriteLine($"Update failed: {ex}");
             Set(UpdateStatus.Failed, ex is HttpRequestException { StatusCode: null } ? "Couldn't reach GitHub. Check your internet connection." : ex.Message);
         }
     }
@@ -232,7 +259,8 @@ public static class Updater
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
-    private static bool OtherCopyRunning()
+    /// <summary>The app can't be replaced while a second copy is using it.</summary>
+    public static bool OtherCopyRunning()
     {
         var others = Process.GetProcessesByName("Hexify");
         try { return others.Any(p => p.Id != Environment.ProcessId); }
@@ -396,6 +424,8 @@ public static class Updater
     public static async Task<int> UpdateNow()
     {
         await Run();
+        if (State == UpdateStatus.Available)
+            await Fetch();
         Console.WriteLine($"{Current.ToString(3)}: {State} {Update?.Version} {Problem}");
         return State switch { UpdateStatus.Ready => InstallOnExit() ? 0 : 1, UpdateStatus.UpToDate => 3, _ => 1 };
     }
