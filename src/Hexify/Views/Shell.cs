@@ -125,6 +125,7 @@ public sealed class Shell : Window
         S.SaveLoaded += OnSaveLoaded;
         S.Reloaded += () => { BuildNav(); UpdateState(); };
         Files.NavigateRequested += Navigate;
+        Updater.Changed += OnUpdateChanged;
         ApplyAppearance();
         if (mac)
             NativeMenu.SetMenu(this, MacMenu());
@@ -133,6 +134,7 @@ public sealed class Shell : Window
     protected override void OnClosed(EventArgs e)
     {
         Files.NavigateRequested -= Navigate;
+        Updater.Changed -= OnUpdateChanged;
         base.OnClosed(e);
     }
 
@@ -150,6 +152,53 @@ public sealed class Shell : Window
         };
         if (path is not null)
             await Files.OpenPath(path);
+    }
+
+    // Updates
+
+    /// <summary>Whether the computer is shutting down, when there is no time to install an update.</summary>
+    public bool SystemShutdown { get; private set; }
+    private UpdateStatus _updateShown;
+
+    /// <summary>Says when a new version was installed, and looks for the next one.</summary>
+    public async Task StartUpdates()
+    {
+        var s = S.Settings.Startup;
+        var now = Updater.Current.ToString(3);
+        if (s.Version != now)
+        {
+            if (Version.TryParse(s.Version, out var before) && before < Updater.Current)
+                Dialogs.Toast($"Hexify was updated to {now}.", "sparkles", "What's new", () => OpenWeb($"{Updater.ProjectPage}/releases/tag/v{now}"));
+            s.Version = now;
+            S.Settings.Save();
+        }
+        await Task.Run(Updater.CleanUp);
+        if (s.UpdateAutomatically)
+            await Updater.Run();
+    }
+
+    private void OnUpdateChanged()
+    {
+        if (Updater.State == _updateShown)
+            return; // only the progress changed
+        _updateShown = Updater.State;
+        BuildNav();
+        if (Updater.State == UpdateStatus.Ready)
+            Dialogs.Toast($"Hexify {Updater.Update!.Version.ToString(3)} is ready. It installs when you close the app.", "download", "Restart now", RestartToUpdate);
+        else if (Updater.State == UpdateStatus.Manual)
+            Dialogs.Toast($"Hexify {Updater.Update!.Version.ToString(3)} is available.", "download", "Download", () => OpenWeb(Updater.Update.Page));
+    }
+
+    public void RestartToUpdate()
+    {
+        Updater.RestartAfterInstall = true;
+        Close();
+    }
+
+    public static void OpenWeb(string url)
+    {
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose(); }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { Dialogs.Toast($"Couldn't open {url}", "triangle-alert", bad: true); }
     }
 
     private void OnSaveLoaded()
@@ -196,6 +245,19 @@ public sealed class Shell : Window
             Head("BULK");
             Add(_nav, "batch", Loc.T("Main.Menu_BatchEditor", "Batch editor"), "wand-sparkles");
             Add(_nav, "report", Loc.T("Main.Menu_Report", "Box report"), "table-2");
+        }
+        if (Updater.State is UpdateStatus.Ready or UpdateStatus.Manual)
+        {
+            bool ready = Updater.State == UpdateStatus.Ready;
+            var text = ready ? "Restart to update" : "Download update";
+            var update = Ui.Btn(text, () => { if (ready) RestartToUpdate(); else OpenWeb(Updater.Update!.Page); }, "download", "primary").Stretch().Named(text)
+                .Tip($"{text}: Hexify {Updater.Update!.Version.ToString(3)}").Id("update");
+            if (_compact)
+            {
+                update.Content = Ui.Ico("download", 18).Center();
+                update.Padding = new Thickness(4, 9);
+            }
+            _navBottom.Children.Add(update.Pad(0, 0, 0, 8));
         }
         Add(_navBottom, "settings", Loc.T("Main.Menu_Settings", "Settings"), "settings");
         Add(_navBottom, "about", "About and licenses", "info");
@@ -437,6 +499,7 @@ public sealed class Shell : Window
         base.OnClosing(e);
         if (_closing)
             return;
+        SystemShutdown = e.CloseReason == WindowCloseReason.OSShutdown;
         _current?.Leaving();
         var a = S.Settings.Appearance;
         if (WindowState == WindowState.Normal)
@@ -447,7 +510,10 @@ public sealed class Shell : Window
         e.Cancel = true;
         Dialogs.CloseAll();
         if (!await Files.ConfirmLeave())
+        {
+            Updater.RestartAfterInstall = false;
             return;
+        }
         _closing = true;
         Dispatcher.UIThread.Post(Close);
     }
