@@ -23,8 +23,9 @@ public static partial class EditorRegistry
         Add("box-layout", "Box layout", "layout-grid", Player, "Box names, wallpapers and order", s => s is IBoxDetailName, () => new BoxLayoutEditor(), "B_OpenBoxLayout");
         Add("hall-of-fame", "Hall of Fame", "trophy", Player, "Champion teams", s => s is ISaveBlock6Main or SAV7 or SAV1 or SAV3 { IsMisconfiguredSize: false }, () => Now switch { SAV1 => new HallOfFame1(), SAV3 => new HallOfFame3(), SAV6 => new HallOfFame6Editor(), _ => new HallOfFame7Editor() }, "B_OpenHallofFame");
 
-        Add("events", "Event flags", "flag", World, "Story flags and values", s => s is IEventFlag37 or IEventFlagProvider37 or SAV1 or SAV2 or SAV7b or SAV8BS, () => Now switch
+        Add("events", "Event flags", "flag", World, "Story flags and values", s => s is IEventFlag37 or IEventFlagProvider37 or SAV1 or SAV2 or SAV7b or SAV8BS or SAV9ZA, () => Now switch
         {
+            SAV9ZA => new Gen9.Events9a(),
             SAV1 s => Gen12.Overworld1.Create(s),
             SAV7b => new Gen7.Events7b(),
             SAV8BS => new Gen8.Events8b(),
