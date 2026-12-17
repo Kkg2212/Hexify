@@ -6,7 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="img/**/*.png" LogicalName="img/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
-    <EmbeddedResource Include="fonts/**/*.ttf" LogicalName="fonts/%(Filename)%(Extension)" />
     <EmbeddedResource Include="text/**/*.txt" LogicalName="text/%(Filename)%(Extension)" />
     <EmbeddedResource Include="byte/**/*" LogicalName="byte/%(Filename)" />
   </ItemGroup>

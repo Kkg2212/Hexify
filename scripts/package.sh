@@ -11,10 +11,14 @@ for rid in "${targets[@]}"; do
   out="$work/$rid"; rm -rf "$out"; mkdir -p "$out"
   if [ "$rid" = source ]; then
     rm -f "dist/Hexify-$version-source.zip"
-    zip -qr "dist/Hexify-$version-source.zip" README.md LICENSE .gitignore .github Directory.Build.props Hexify.slnx docs licenses packaging scripts src tests vendor -x '*/bin/*' '*/obj/*' '*.DS_Store' '*/._*' docs/LOCAL.md
+    zip -qr "dist/Hexify-$version-source.zip" README.md LICENSE .gitignore .github Directory.Build.props Directory.Build.targets Hexify.slnx docs licenses packaging scripts src tests vendor -x '*/bin/*' '*/obj/*' '*.DS_Store' '*/._*' docs/LOCAL.md
     continue
   fi
   dotnet publish src/Hexify/Hexify.csproj -c Release -r "$rid" --self-contained true -p:DebugType=none -p:DebugSymbols=false --artifacts-path "$work/build-$rid" -o "$out/app" -v q -clp:NoSummary
+  # The notices must be the ones for the .NET runtime that was just packed.
+  runtime=$(sed -nE '/"Microsoft.NETCore.App"/,/version/s/.*"version": "([^"]+)".*/\1/p' "$out/app/Hexify.runtimeconfig.json" | head -1)
+  notices="${NUGET_PACKAGES:-$HOME/.nuget/packages}/microsoft.netcore.app.runtime.$rid/$runtime"
+  cp "$notices/LICENSE.TXT" "$out/app/licenses/dotnet.txt"; cp "$notices/THIRD-PARTY-NOTICES.TXT" "$out/app/licenses/dotnet-NOTICES.txt"
   case $rid in
     win-*)
       mv "$out/app" "$out/Hexify"; cp packaging/INSTALL-Windows.txt "$out/Hexify/READ ME FIRST.txt"

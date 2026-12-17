@@ -43,6 +43,24 @@ On the **Pokédex** page, **Complete Pokédex** updates all entries and supporte
 
 Needs the .NET 10 SDK. `scripts/package.sh` makes the installers on a Mac. `scripts/test.sh` runs all tests; set `HEXIFY_XY_FIXTURE` to a **copy** of an X/Y save to test with real data. See `docs/DEVELOPMENT.md`.
 
-## License
+## Fair use of edited Pokémon
 
-GPL-3.0, like PKHeX. See `LICENSE` and `licenses/`. Pokémon names and artwork belong to Nintendo, Creatures and GAME FREAK; permission to redistribute the artwork hasn't been verified.
+Hexify is for your own save files. Like PKHeX, it does not support cheating at the expense of others: don't use edited Pokémon in online battles or competitions, or trade them to people who don't know they were edited. Hexify contains no games, ROMs or BIOS files, and can't download any.
+
+## License and credits
+
+Copyright (C) 2026 Hexify contributors. Hexify is free software under the [GNU General Public License, version 3](LICENSE), and comes with **no warranty**. You may use, share and change it; if you pass it on, pass on the source code and the same rights. The source of each release is attached to it.
+
+Hexify is an independent project built on the work of others:
+
+- **[PKHeX](https://github.com/kwsch/PKHeX)** by Kaphotics and contributors (GPL-3.0-or-later): the engine in `vendor/PKHeX`, unmodified, and the images and translations. Parts of Hexify's interface and image code are adapted from PKHeX's, and have been changed since December 2026.
+- **[xBRZ](https://sourceforge.net/projects/xbrz/)** by Zenju, through [XbrzSharp](https://github.com/tzinmein/xbrz-sharp) by Ho Tzin Mein (GPL-3.0): image scaling.
+- **[PokéSprite](https://github.com/msikma/pokesprite)** and the **National Pokédex Icon Dex** artists: sprites collected by PKHeX.
+
+Everything else, with the full license texts, is listed in [`licenses/`](licenses/README.md) and in the app under **About and licenses**.
+
+## Not an official product
+
+Hexify is free, unofficial and fan-made. It is not affiliated with, endorsed or sponsored by Nintendo, Creatures Inc., GAME FREAK inc., The Pokémon Company or the PKHeX project. Please don't send Hexify problems to the PKHeX developers; [open an issue here](https://github.com/krishnav2007/Hexify/issues).
+
+Pokémon and Pokémon character names are trademarks of Nintendo, Creatures Inc. and GAME FREAK inc. Game images belong to their owners. They are included only to identify the contents of a save file, **are not covered by Hexify's GPL license**, and no permission from their owners is claimed. If you own something here and want it credited differently or removed, please open an issue.
