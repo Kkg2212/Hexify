@@ -22,7 +22,7 @@ The safety tests use generated saves by default. To repeat the X/Y checks, set `
 | `src/Hexify/Controls` | Reusable controls. `Form` binds a field to a getter and a setter. |
 | `src/Hexify/Theme` | Colours, corner sizes and shadows (`Tokens`), control looks (`Controls`, `Calendar`) and shared styles (`Styles`). Use these instead of values in a view. |
 | `src/Hexify/Views` | Screens. `Views/Entity` is the Pokémon editor. |
-| `src/Hexify/Editors` | Save tools for each game, listed in `EditorRegistry`. |
+| `src/Hexify/Editors` | Save tools, one folder per generation plus `Common`. `EditorRegistry.Tools.cs` (shared), `.Classic.cs` (Gens 1 to 5) and `.Modern.cs` (Gens 7 to 9 and raw blocks) list them with the same availability rules as PKHeX's SAV tab. |
 | `tests/Hexify.Tests` | Engine and interface tests. `Ux.Shot` saves Retina screenshots to `artifacts/shots`. |
 
 ## Releases and updates
@@ -45,4 +45,7 @@ GitHub holds the only master copy. Run `git pull` before you start, and never co
 - Fields write straight into the model. After every edit the whole `Form` re-reads its values, so there is no separate "load" and "save" code to keep in sync.
 - Whole-save edits go through `Session.Edit(label, change)`, slot edits through `Session.Write/Delete/Swap/...`. Both are undoable.
 - A slot whose `CanWriteTo` is false (daycare, GTS, Battle Box, locked box slots) is view-only. `EntityEditor.IsReadOnly` turns its fields off and `Form.ReadOnly` drops any edit, so never offer to apply a change there. `ReadOnlySlotTests` covers this.
-- A page that is opened and closed without an edit must leave the save byte-for-byte identical. `EditorTests` checks this for every tool and every game.
+- A page that is opened and closed without an edit must leave the save byte-for-byte identical. `EditorTests` checks this for every tool and every game, visiting every tab and several entries of each list.
+- Some blocks are encrypted in the save (Gen 4 and 5 records, the Entree Forest) or decrypted in place when read (battle videos). Read them from a copy and write through the save, then encrypt again, so that only looking never changes a byte.
+- A picker or list that only chooses what to show is not an edit: build it outside the `Form` so it doesn't mark the save as changed.
+- `HEXIFY_TOOL_SHOTS="E,FR:records3" scripts/test.sh ToolShots` saves a screenshot of every tool of those games to `artifacts/shots/tools`, for checking layouts by eye.
