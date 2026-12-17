@@ -2,6 +2,7 @@ using Hexify.Editors.Common;
 using Hexify.Editors.Gen12;
 using Hexify.Editors.Gen3;
 using Hexify.Editors.Gen4;
+using Hexify.Editors.Gen5;
 using PKHeX.Core;
 
 namespace Hexify.Editors;
@@ -53,5 +54,20 @@ public static partial class EditorRegistry
         Add("gift-ribbons", "Gift ribbons", "award", Online, "Event ribbons waiting to be handed out", s => s is IGiftRibbons, () => new GiftRibbonsEditor(), "B_OpenGiftRibbons");
         Add("br-passes", "Battle Passes", "ticket", Player, "Your passes, rentals, friends and downloads", s => s is SAV4BR, () => new BattlePasses4(), "B_OpenBattlePass");
         Add("br-gear", "Trainer gear", "shirt", Player, "Clothes and accessories for your trainer", s => s is SAV4BR, () => new Gear4(), "B_OpenGear");
+
+        // Generation 5
+        static bool Gen5(SaveFile s) => s is SAV5;
+        static bool B2W2(SaveFile s) => s is SAV5B2W2;
+        Add("progress5", "Travel, keys and roamers", "map", World, "Fly destinations, the Key System and the roaming legendaries", Gen5, () => new Progress5());
+        Add("subway5", "Battle Subway", "castle", Extras, "Battle Points and streaks", Gen5, () => new Subway5());
+        Add("entralink5", "Entralink and Funfest", "orbit", Online, "Entralink levels, Pass Powers and Funfest Missions", Gen5, () => new Entralink5Editor());
+        Add("forest5", "Entree Forest", "trees", Online, "Dream World Pokémon in the forest", Gen5, () => new Forest5());
+        Add("musical5", "Musical", "music", Extras, "Props and the downloaded musical", Gen5, () => new Musical5Editor());
+        Add("records5", "Records", "list-checks", Player, "Every counter the game keeps", Gen5, () => new Records5());
+        Add("downloads5", "Downloads", "download", Online, "C-Gear and Pokédex skins, battle videos, Memory Link, PWT and movies", Gen5, () => new Downloads5(), "B_DLC");
+        Add("globallink5", "Global Link", "link", Online, "Dream World uploads, items and furniture", Gen5, () => new GlobalLink5Editor(), "B_OpenGlobalLink");
+        Add("unity5", "Unity Tower", "globe", Online, "Tower floors and the globe of players met", Gen5, () => new UnityTower5Editor(), "B_OpenUnityTowerEditor");
+        Add("joinavenue5", "Join Avenue", "store", World, "Shops, visitors, fans and assistants", B2W2, () => new JoinAvenue5Editor(), "B_OpenJoinAvenueEditor");
+        Add("medals5", "Medal Rally", "medal", Player, "Medals, rank and dates", B2W2, () => new Medals5Editor(), "B_OpenMedalsEditor");
     }
 }

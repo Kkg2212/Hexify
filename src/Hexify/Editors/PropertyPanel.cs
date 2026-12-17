@@ -30,7 +30,7 @@ public static class PropertyPanel
     }
 
     private static IEnumerable<PropertyInfo> Properties(Type type) => type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
-        .Where(p => p.CanRead && p.GetMethod!.IsPublic && p.GetIndexParameters().Length == 0 && !p.PropertyType.IsByRefLike && !Hidden.Contains(p.Name) && p.GetCustomAttribute<BrowsableAttribute>()?.Browsable != false)
+        .Where(p => p.CanRead && p.GetMethod!.IsPublic && p.GetIndexParameters().Length == 0 && !p.PropertyType.IsByRefLike && !Hidden.Contains(p.Name) && !p.Name.EndsWith("Extension", StringComparison.Ordinal) && p.GetCustomAttribute<BrowsableAttribute>()?.Browsable != false)
         .GroupBy(p => p.Name).Select(g => g.OrderBy(p => p.DeclaringType == type ? 0 : 1).First());
 
     private static Control? Field(Form f, Func<object> get, PropertyInfo p, Action<object>? changed, int depth, double labelWidth)
