@@ -42,6 +42,15 @@
   <Style Selector="TextBox.invalid /template/ Border#PART_BorderElement"><Setter Property="BorderBrush" Value="{DynamicResource Bad}" /><Setter Property="BoxShadow" Value="none" /></Style>
   <Style Selector="TextBox.good /template/ Border#PART_BorderElement"><Setter Property="BorderBrush" Value="{DynamicResource Ok}" /><Setter Property="Background" Value="{DynamicResource OkSoft}" /></Style>
 
+  <!-- View-only Pokémon: values stay easy to read, while buttons that would change something keep the disabled look. -->
+  <Style Selector=":is(Control).readonly Button.field:disabled, :is(Control).readonly Button.value:disabled, :is(Control).readonly Button.on:disabled"><Setter Property="Opacity" Value="1" /></Style>
+  <Style Selector=":is(Control).readonly Button.field:disabled /template/ Border#PART_Root"><Setter Property="BorderBrush" Value="{DynamicResource Line}" /></Style>
+  <Style Selector=":is(Control).readonly c|Switch:disabled"><Setter Property="Opacity" Value="0.75" /></Style>
+  <Style Selector=":is(Control).readonly TextBox:disabled"><Setter Property="Foreground" Value="{DynamicResource Text}" /></Style>
+  <Style Selector=":is(Control).readonly TextBox:disabled /template/ Border#PART_BorderElement, :is(Control).readonly TextBox[IsReadOnly=True] /template/ Border#PART_BorderElement"><Setter Property="Background" Value="{DynamicResource Field}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /></Style>
+  <Style Selector=":is(Control).readonly CalendarDatePicker:disabled /template/ Border#Background"><Setter Property="Background" Value="{DynamicResource Field}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /></Style>
+  <Style Selector=":is(Control).readonly CheckBox:disabled /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Foreground" Value="{DynamicResource Text}" /></Style>
+
   <!-- Date fields: the height, padding and icons of every other field -->
   <Style Selector="CalendarDatePicker">
     <Setter Property="Padding" Value="9,4,4,4" />

@@ -10,6 +10,8 @@ public interface IEntityEditor : IPKMView
     /// <summary>The slot the current Pokémon was opened from, and where Apply writes to.</summary>
     ISlotInfo? Target { get; }
     bool HasUnappliedChanges { get; }
+    /// <summary>The game manages the current slot (daycare, GTS, locked box slots), so its Pokémon can only be looked at.</summary>
+    bool IsReadOnly { get; }
     Task<bool> Open(PKM pk, ISlotInfo? from);
     void SetTarget(ISlotInfo? slot);
     Task<bool> Apply();
