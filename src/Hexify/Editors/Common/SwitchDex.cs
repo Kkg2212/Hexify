@@ -6,21 +6,29 @@ using PKHeX.Core;
 namespace Hexify.Editors.Common;
 
 /// <summary>Regional entries and completion for the Switch games.</summary>
-public sealed class SwitchDex : DexEditor
+public sealed partial class SwitchDex : DexEditor
 {
     protected override IReadOnlyList<DexRow> Rows() => [.. National(Sav.MaxSpeciesID).Where(r => Includes(Sav, r.Species))];
     protected override bool Seen(DexRow r) => Sav.GetSeen(r.Species);
     protected override bool Caught(DexRow r) => Sav.GetCaught(r.Species);
-    protected override IEnumerable<Control> Bulk() => [];
-
-    protected override Control Detail(Form f, DexRow r)
+    protected override IEnumerable<Control> Bulk() => Sav switch
     {
-        var art = new SpriteView(SpriteArt.Of(r.Species, 0, 0, false, Sav.Context), 120, 100) { Zoom = 3 };
-        var status = Ui.Chip(Caught(r) ? "Caught" : Seen(r) ? "Seen" : "Not yet seen", Caught(r) ? "ok" : "accent");
-        return Ui.Card(Ui.Row("Auto,*,Auto", 16, art, Ui.Txt(r.Name, "h2"), status),
-            Sav is SAV8LA la ? Ui.Txt($"Research level {Math.Min(10, la.PokedexSave.GetPokeResearchRate(r.Species) / 10)} / 10", "muted") : null,
-            Ui.Txt("Complete Pokédex applies to all entries in this game, including those hidden by the current filter.", "muted wrap"));
-    }
+        SAV8SWSH sw => Marks(sw.Zukan.SeenAll, sw.Zukan.CaughtAll, sw.Zukan.CaughtNone, sw.Zukan.SeenNone),
+        SAV8BS bd => Marks(bd.Zukan.SeenAll, bd.Zukan.CaughtAll, bd.Zukan.CaughtNone, bd.Zukan.SeenNone),
+        SAV9SV sv => Marks(sv.Zukan.SeenAll, sv.Zukan.CaughtAll, sv.Zukan.CaughtNone, sv.Zukan.SeenNone),
+        SAV9ZA za => Marks(za.Zukan.SeenAll, za.Zukan.CaughtAll, za.Zukan.CaughtNone, za.Zukan.SeenNone),
+        _ => [],
+    };
+
+    private IEnumerable<Control> Marks(Action<bool> seenAll, Action<bool> caughtAll, Action caughtNone, Action seenNone) =>
+    [
+        ShinyOption,
+        Mark("Mark everything seen", () => seenAll(Shinies), "eye"),
+        Mark("Mark everything caught", () => caughtAll(Shinies), "circle-check"),
+        Ui.Sep(),
+        Mark("Clear everything caught", caughtNone, "x"),
+        Mark("Clear everything", seenNone, "trash-2"),
+    ];
 
     internal override void CompleteAll()
     {
@@ -90,11 +98,11 @@ public sealed class SwitchDex : DexEditor
 
     // Research level 10 and the six completion flags. Preserve higher research,
     // quest state, path of solitude and the separate perfect-research distinction.
-    private static void CompleteResearch(SAV8LA sav)
+    private static void CompleteResearch(SAV8LA sav, IReadOnlyList<ushort>? only = null)
     {
         const uint zukan = 0x02168706; // SaveBlockAccessor8LA.KZukan
         var data = new PokedexSaveData(sav.Accessor.GetBlock(zukan).Raw);
-        for (ushort id = 1; id <= sav.MaxSpeciesID; id++)
+        foreach (var id in only ?? [.. Enumerable.Range(1, sav.MaxSpeciesID).Select(i => (ushort)i)])
         {
             int index = PokedexSave8a.GetDexIndex(PokedexType8a.Hisui, id);
             if (index == 0) continue;
@@ -130,6 +138,8 @@ public sealed class SwitchDex : DexEditor
                 entry.SetReportedResearchProgress(i, level);
             }
         }
+        if (only is not null)
+            return; // one entry doesn't complete the whole Pokédex
         for (var region = PokedexType8a.Hisui; region < PokedexType8a.Count; region++)
             data.SetPokedexCompleted(region);
     }

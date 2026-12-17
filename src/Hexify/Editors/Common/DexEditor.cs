@@ -70,7 +70,7 @@ public abstract class DexEditor : SaveEditor
             .Tip("Mark every entry seen and caught, including supported forms, languages and completion flags. Undo restores your previous progress.");
         var progress = Ui.V(7, counts, bar);
         var actions = Ui.Wrap(8, complete,
-            Sav.Generation < 8 ? Ui.MenuBtn("Mark many", "list-checks", Bulk, "small").Id("dex-bulk") : null);
+            Bulk().Any() ? Ui.MenuBtn("Mark many", "list-checks", Bulk, "small").Id("dex-bulk") : null);
         var top = Ui.Card(AdaptiveGrid.Create(340, 2, [progress, actions], 16), Header());
 
         var start = Math.Max(0, _rows.ToList().FindIndex(r => r.Index == _index));
