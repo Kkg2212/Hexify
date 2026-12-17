@@ -34,7 +34,7 @@
   <Style Selector="TextBox.invalid /template/ Border#PART_BorderElement"><Setter Property="BorderBrush" Value="{DynamicResource Bad}" /></Style>
   <Style Selector="TextBox.good /template/ Border#PART_BorderElement"><Setter Property="BorderBrush" Value="{DynamicResource Ok}" /><Setter Property="Background" Value="{DynamicResource OkSoft}" /></Style>
 
-  <Style Selector="UserControl.editor TextBox, UserControl.tool TextBox"><Setter Property="FontSize" Value="14" /></Style>
+  <Style Selector="UserControl.editor TextBox, UserControl.tool TextBox"><Setter Property="FontSize" Value="15" /></Style>
   <Style Selector="UserControl.editor Button.small, UserControl.tool Button.small"><Setter Property="FontSize" Value="13" /><Setter Property="MinHeight" Value="29" /></Style>
   <Style Selector="UserControl.editor TextBlock.small, UserControl.tool TextBlock.small"><Setter Property="FontSize" Value="13" /></Style>
   <Style Selector="UserControl.editor TextBlock.caption"><Setter Property="FontSize" Value="13" /></Style>

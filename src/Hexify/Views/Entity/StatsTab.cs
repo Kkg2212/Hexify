@@ -121,9 +121,11 @@ public static class StatsTab
             ? $"{ed.Pk.EVTotal - 510} above the usual 510 EVs. This spread can still be saved."
             : $"{510 - ed.Pk.EVTotal} EVs remaining of 510", "muted small wrap");
         var summary = Ui.V(6, Ui.Row("*,Auto", 8, Ui.Txt("Battle stats", "h3"), f.Label(() => $"Level {ed.Pk.CurrentLevel}", "accent strong num")),
-            Ui.Txt($"IVs range from 0 to {pk.MaxIV}. Select a column heading for presets.", "muted small wrap"));
+            Ui.Txt($"IVs set individual potential (0–{pk.MaxIV}). Select a column heading for presets.", "muted small wrap"));
         return Ui.V(12, summary, grid,
-            evs && format >= 3 ? Ui.Hz(6, Ui.Ico("info", 15).Res(Icon.ForegroundProperty, "AccentText"), note) : null,
+            evs && format >= 3 ? Ui.V(6,
+                f.Track(new ProgressBar { Maximum = 510, Height = 6, MinHeight = 6 }, bar => bar.Value = Math.Min(510, ed.Pk.EVTotal)),
+                Ui.Row("Auto,*", 6, Ui.Ico("info", 15).Res(Icon.ForegroundProperty, "AccentText"), note)) : null,
             Session.HaX ? f.Toggle("Set battle stats by hand", () => ed.ManualStats, v => ed.ManualStats = v) : null,
             Ui.Row("Auto,*", 12, chart, legend),
             Extras(ed));

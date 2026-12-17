@@ -6,7 +6,7 @@ using static PKHeX.Core.MessageStrings;
 
 namespace Hexify.Services;
 
-/// <summary>Opening, saving and sharing files. Every path that overwrites something makes a backup first.</summary>
+/// <summary>Opening, saving and sharing files.</summary>
 public static class Files
 {
     private static Session S => Session.Current;
@@ -107,6 +107,7 @@ public static class Files
 
     public static async Task<bool> OpenData(byte[] data, string path)
     {
+        var hash = System.Security.Cryptography.SHA256.HashData(data); // before parsing, which can decrypt the buffer in place
         object? obj;
         try { obj = FileUtil.GetSupportedFile(data, Path.GetExtension(path), S.Sav); }
         catch (Exception ex) // malformed input can fail anywhere in the parsers
@@ -114,7 +115,7 @@ public static class Files
             await Dialogs.Error("Couldn't open the file", path, ex.ToString());
             return false;
         }
-        if (obj is not null && await OpenObject(obj, path))
+        if (obj is not null && await OpenObject(obj, path, hash))
             return true;
         var hint = !data.AsSpan().ContainsAnyExcept<byte>(0) ? MsgFileLoadAllZero : !data.AsSpan().ContainsAnyExcept<byte>(0xFF) ? MsgFileLoadAllFFFF : "It isn't a save file, Pokémon or gift that Hexify recognises.";
         if (obj is null)
@@ -122,11 +123,11 @@ public static class Files
         return false;
     }
 
-    private static async Task<bool> OpenObject(object obj, string path)
+    private static async Task<bool> OpenObject(object obj, string path, byte[] hash)
     {
         switch (obj)
         {
-            case SaveFile s: return await OpenSave(s, path);
+            case SaveFile s: return await OpenSave(s, path, hash);
             case PKM pk: return await OpenPokemon(pk);
             case IPokeGroup g: return await OpenGroup(g);
             case MysteryGift g: return await OpenGift(g);
@@ -137,7 +138,7 @@ public static class Files
                     return true;
                 if (!SaveUtil.TryGetSaveFile(gc, out var sav))
                     return false;
-                return await OpenSave(sav, path);
+                return await OpenSave(sav, path, hash);
         }
         return false;
     }
@@ -255,7 +256,7 @@ public static class Files
         };
     }
 
-    public static async Task<bool> OpenSave(SaveFile sav, string path, bool force = false)
+    public static async Task<bool> OpenSave(SaveFile sav, string path, byte[]? hash, bool force = false)
     {
         if (!sav.IsVersionValid() && !force)
         {
@@ -270,10 +271,9 @@ public static class Files
         if (!await ConfirmLeave())
             return true;
 
-        S.Open(sav);
+        S.Open(sav, hash);
         if (path.Length != 0)
         {
-            BackupOnOpen(sav);
             S.Settings.Startup.Remember(path);
             S.Settings.Save();
             if (FileUtil.IsFileLocked(path))
@@ -323,44 +323,12 @@ public static class Files
     }
 
     // Saving
-    private static void BackupOnOpen(SaveFile sav)
-    {
-        if (!S.Settings.Backup.BAKEnabled || !sav.State.Exportable || sav.Metadata.FilePath is not { } src || !File.Exists(src))
-            return;
-        try
-        {
-            var dir = AppPaths.Ensure(S.Settings.LocalResources.GetBackupPath());
-            var name = sav.Metadata.GetBackupFileName(dir);
-            if (!File.Exists(name))
-                File.Copy(src, name);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Dialogs.Toast($"No backup was made: {ex.Message}", "triangle-alert", bad: true);
-        }
-    }
-
-    /// <summary>Copies the file about to be overwritten into the backup folder. Returns the copy's path.</summary>
-    private static string BackupBeforeWrite(string path)
-    {
-        var dir = AppPaths.Ensure(S.Settings.LocalResources.GetBackupPath());
-        var stamp = File.GetLastWriteTime(path).ToString("yyyy-MM-dd HH.mm.ss");
-        var name = Path.Combine(dir, PathUtil.CleanFileName($"{Path.GetFileName(path)} [{S.Sav.OT} ({S.Sav.Version})] before {stamp}.bak"));
-        for (int i = 2; File.Exists(name) && !SameContent(name, path); i++)
-            name = Path.ChangeExtension(name, null).Split(" #")[0] + $" #{i}.bak";
-        if (!File.Exists(name))
-            File.Copy(path, name);
-        return name;
-    }
-
-    private static bool SameContent(string a, string b) => new FileInfo(a).Length == new FileInfo(b).Length && File.ReadAllBytes(a).AsSpan().SequenceEqual(File.ReadAllBytes(b));
-
-    /// <summary>Writes the save back to where it came from, after backing up the old file.</summary>
     public static async Task<bool> Save()
     {
         var sav = S.Sav;
         if (!sav.State.Exportable)
             return await SaveAs();
+        // A backup is the copy to fall back on, so never replace it in place.
         if (S.Settings.Advanced.SaveExportForceSaveAs || sav.Metadata.IsBackup || !File.Exists(sav.Metadata.FilePath))
             return await SaveAs();
         if (!await ReadyToWrite())
@@ -406,34 +374,40 @@ public static class Files
     {
         var session = S;
         var sav = session.Sav;
-        string? backup = null;
         try
         {
-            if (File.Exists(path))
-                backup = BackupBeforeWrite(path);
+            var expected = File.Exists(path) ? SaveWriter.Fingerprint(path) : null;
+            bool sameFile = path == sav.Metadata.FilePath;
+            if (sameFile && expected is not null && session.FileHash is { } known && !expected.AsSpan().SequenceEqual(known)
+                && await Dialogs.Ask("This file changed outside Hexify", $"The game or another program wrote to {Path.GetFileName(path)} after you opened it. Replacing it loses those changes. To keep both, cancel and use Save a copy as.", ["Cancel", "Replace the file"], icon: "triangle-alert") != 1)
+                return false;
             var flags = sav.Metadata.GetSuggestedFlags(Path.GetExtension(path.AsSpan()));
             var data = sav.Write(flags).ToArray();
             var source = sav.Metadata.FilePath;
             bool changed = false;
             void OnTouched() => changed = true;
             session.Touched += OnTouched;
-            try { await Task.Run(() => SaveWriter.Write(path, data, source, backup)); }
+            byte[] written;
+            try { written = await Task.Run(() => SaveWriter.Write(path, data, source, expected)); }
             finally { session.Touched -= OnTouched; }
             if (changed || session != S || sav != S.Sav)
             {
+                if (sameFile && sav == session.Sav)
+                    session.FileHash = written;
                 Dialogs.Toast("Exported the earlier version. Newer changes are still unsaved.", "info");
                 return false;
             }
             sav.Metadata.SetExtraInfo(path);
+            S.FileHash = written;
             S.MarkSaved();
             S.Settings.Startup.Remember(path);
             S.Settings.Save();
-            Dialogs.Toast(backup is null ? $"Saved {Path.GetFileName(path)}" : $"Saved {Path.GetFileName(path)}. The previous version is in your backups.", "save");
+            Dialogs.Toast($"Saved {Path.GetFileName(path)}", "save");
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            await Dialogs.Error("Couldn't write the save", $"{ex.Message}\n\n{(backup is null ? "Nothing was changed." : $"Your previous file is safe at:\n{backup}")}");
+            await Dialogs.Error("Couldn't write the save", ex.Message);
             return false;
         }
     }

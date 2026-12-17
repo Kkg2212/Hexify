@@ -40,12 +40,13 @@ public static class Troubleshoot
         try
         {
             var data = await File.ReadAllBytesAsync(path);
+            var hash = System.Security.Cryptography.SHA256.HashData(data); // before parsing, which can change the buffer
             if (!SaveUtil.TryGetSaveFileHandler(data, out var sav, path, handlers[pick.Handler], new SaveTypeInfo(pick.Type, pick.Version, pick.Language)))
             {
                 await Dialogs.Error("The file doesn't fit that game", $"{data.Length:N0} bytes");
                 return;
             }
-            await Files.OpenSave(sav, path, true);
+            await Files.OpenSave(sav, path, hash, true);
         }
         catch (Exception ex) { await Dialogs.Error("Couldn't open the file", ex.Message, ex.ToString()); }
     }

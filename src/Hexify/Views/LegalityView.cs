@@ -22,7 +22,7 @@ public static partial class LegalityView
         return count;
     }
 
-    public const string Explanation = "Notes compare this Pokémon with standard encounters. You can keep editing and save these changes.";
+    public const string Explanation = "These notes describe differences from known encounters. They don’t predict in-game behavior. You can edit and save normally.";
 
     public static Control Badge(LegalityAnalysis analysis)
     {

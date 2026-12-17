@@ -142,41 +142,46 @@ public sealed class BagEditor : SaveEditor
         return Ui.G("*", "Auto,*", Ui.Card(heading, actions).Pad(0, 0, 0, 12).At(0), table.At(1));
     }
 
-    // Keep the item and its quantity together on wide screens. Only visible pairs
-    // are materialized, even in games that reserve a row for every possible item.
+    // Include the layout in the row identity so even a one-item pocket reflows
+    // when resized, without discarding focused fields on every pixel of a drag.
+    private readonly record struct InventoryRow(int Columns, int A, int B, int C, int D);
+
     private Control InventoryTable(Form form, Func<IReadOnlyList<int>> rows, List<Col<int>> cols)
     {
         var widths = string.Join(',', cols.Select(c => c.Width));
-        var header = Ui.Row("*,*", 24, Head(), Head());
+        int columns = 1;
+        string layout = "*";
         Grid Head() => Ui.Row(widths, 8, cols.Select(c => Ui.Txt(c.Header, "muted small strong")));
+        var header = new ContentControl { Content = Head(), HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
         var empty = Ui.Txt("", "muted wrap").Center().Top().Pad(12, 32);
-        bool wide = false;
-        IReadOnlyList<(int Left, int Right)> Pairs()
+        IReadOnlyList<InventoryRow> Lines()
         {
             var items = rows();
             empty.IsVisible = items.Count == 0;
             empty.Text = string.IsNullOrWhiteSpace(_search.Text) ? "This pocket is empty. Choose an item above to add it." : "No items match your filter.";
-            var pairs = new List<(int, int)>();
-            for (int i = 0; i < items.Count; i += wide ? 2 : 1)
-                pairs.Add((items[i], wide && i + 1 < items.Count ? items[i + 1] : -1));
-            return pairs;
+            var lines = new List<InventoryRow>();
+            for (int i = 0; i < items.Count; i += columns)
+            {
+                int At(int n) => n < columns && i + n < items.Count ? items[i + n] : -1;
+                lines.Add(new(columns, items[i], At(1), At(2), At(3)));
+            }
+            return lines;
         }
-        Control Cell(Form f, int i) => Ui.Row(widths, 8, cols.Select(c => c.Cell(f, i))).Also(g => g.MinHeight = 42);
-        var list = Lists.Virtual(form, Pairs, (f, pair) =>
-            Ui.Row(wide ? "*,*" : "*", 24, Cell(f, pair.Left), pair.Right < 0 ? null : Cell(f, pair.Right)));
+        Control? Cell(Form f, int i) => i < 0 ? null : Ui.Row(widths, 8, cols.Select(c => c.Cell(f, i))).Also(g => g.MinHeight = 44);
+        var list = Lists.Virtual(form, Lines, (f, line) =>
+            Ui.Row(layout, 24, Cell(f, line.A), Cell(f, line.B), Cell(f, line.C), Cell(f, line.D)));
         var table = new Border { Child = Ui.G("*", "Auto,Auto,*", header.Pad(2, 0, 14, 10).At(0), Ui.Line().At(1),
             new Panel { Children = { list, empty } }.Pad(2, 6, 0, 0).At(2)) }.Cls("card");
         double minColumn = 240 + cols.Skip(1).Sum(c => int.Parse(c.Width) + 8);
-        void Layout()
+        table.SizeChanged += (_, _) =>
         {
-            wide = table.Bounds.Width >= minColumn * 2 + 70;
-            header.ColumnDefinitions = new ColumnDefinitions(wide ? "*,*" : "*,0");
-            header.Children[1].IsVisible = wide;
-            header.ColumnSpacing = wide ? 24 : 0;
+            int next = Math.Clamp((int)((table.Bounds.Width - 22) / (minColumn + 24)), 1, 4);
+            if (next == columns) return;
+            columns = next;
+            layout = string.Join(",", Enumerable.Repeat("*", columns));
+            header.Content = Ui.Row(layout, 24, Enumerable.Range(0, columns).Select(_ => Head()));
             form.Refresh();
-        }
-        Layout();
-        table.SizeChanged += (_, _) => Layout();
+        };
         return table;
     }
 

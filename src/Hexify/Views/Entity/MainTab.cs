@@ -86,7 +86,8 @@ public static class MainTab
             FormArgumentRow(ed),
             ed.Row("CHK_Nicknamed", "Nickname", nickRow),
             glyphs,
-            f.Row("Shiny", shinyRow, tip: format <= 2 ? "Shininess is determined by IVs." : "The switch updates the PID. Options can change the secret ID instead."),
+            f.Row("Shiny", Ui.V(4, shinyRow,
+                Ui.Txt(format <= 2 ? "Changing this also adjusts IVs." : "Switching changes the PID. Options can keep it.", "muted small wrap")), tip: format <= 2 ? "Shininess is determined by IVs." : "The switch updates the PID. Options can change the secret ID instead."),
             format >= 3 ? ed.Row("Label_PID", "PID", Ui.Hz(6, pid, reroll), () => !S.Settings.Privacy.HideSecretDetails, "Personality ID") : null,
             format >= 2 || S.Settings.EntityEditor.ShowGenderGen1 ? f.Row("Gender", gender) : null,
             ed.Row("Label_CurLevel", "Level", S.Settings.EntityEditor.ShowExperienceBar ? Ui.V(5, levelRow, bar) : levelRow),
@@ -108,7 +109,8 @@ public static class MainTab
             ed.Pk is IShadowCapture ? ShadowRows(ed) : null);
 
         var prompt = Ui.Card(Ui.Hz(8, Ui.Ico("plus", 18), Ui.Txt("Create a Pokémon", "h3")),
-            Ui.Txt("Choose a species above, then edit its details and select Add to place it in this slot. You can also paste a copied Pokémon.", "muted wrap"),
+            Ui.Txt("Choose a species above and edit its details. Add places it in the selected slot. Save writes your changes to the file.", "muted wrap"),
+            Ui.Txt("Already copied a Pokémon? Use Paste below or drop a Pokémon file onto the slot.", "muted small wrap"),
             Ui.Btn("Import Showdown set", () => _ = Files.ImportShowdown(), "clipboard-paste").Left());
         return Ui.V(10, ed.Row("Label_Species", "Species", species),
             f.When(prompt, () => ed.Pk.Species == 0), f.When(details, () => ed.Pk.Species != 0));
@@ -476,7 +478,12 @@ public static class MainTab
         };
         var pick = ed.F.Pick(options, () => ed.Pk.Status_Condition, v => ed.Pk.Status_Condition = v, v => Sprite.Status(IconOf(v))).Id("status");
         var heal = Ui.Btn("Heal", () => ed.Change(p => { p.Status_Condition = 0; p.Stat_HPCurrent = p.Stat_HPMax; }), "heart", "small").Tip("Restore HP and clear the status condition");
-        var hp = ed.F.Label(() => $"HP   {ed.Pk.Stat_HPCurrent} / {ed.Pk.Stat_HPMax}" + (ed.Pk.Stat_HPCurrent == 0 ? "  ·  Fainted" : ""), "strong num");
+        var hp = ed.F.Label(() =>
+        {
+            var p = ed.Pk;
+            var state = p.Stat_HPCurrent == 0 ? "Fainted" : p.Stat_HPCurrent < p.Stat_HPMax ? $"{p.Stat_HPMax - p.Stat_HPCurrent} HP missing" : "Full HP";
+            return $"HP   {p.Stat_HPCurrent} / {p.Stat_HPMax}   ·   {state}";
+        }, "strong num wrap");
         var bar = ed.F.Track(new ProgressBar { Height = 5, MinHeight = 5 }, b =>
         {
             b.Maximum = Math.Max(1, ed.Pk.Stat_HPMax);

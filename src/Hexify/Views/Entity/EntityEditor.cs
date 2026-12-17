@@ -415,7 +415,15 @@ public sealed class EntityEditor : UserControl, IEntityEditor
             page.IsVisible = false;
             _pages[key] = page;
             _pageHost.Children.Add(page);
-            _tabs.Items.Add(new TabStripItem { Content = key == "legality" ? "Notes" : Loc.T(tkey, label), Tag = key, FontSize = 14, Padding = new Thickness(2, 0) }.Id($"tab-{key}"));
+            var title = key == "legality" ? "Notes" : Loc.T(tkey, label);
+            if (key == "cosmetic" && Loc.Language == "en") title = "Looks";
+            var caption = new Viewbox
+            {
+                StretchDirection = Avalonia.Media.StretchDirection.DownOnly,
+                Child = Ui.Txt(title).Also(t => t.FontSize = 14),
+            };
+            _tabs.Items.Add(new TabStripItem { Content = caption, Tag = key, Padding = new Thickness(3, 0) }
+                .Named(title).Tip(title).Id($"tab-{key}"));
         }
         F.Track(_tabs, t => t.IsVisible = Pk.Species != 0);
         _body.Content = Ui.G("*", "Auto,Auto,*,Auto", EntityHeader.Build(this).At(0), _tabs.Pad(14, 2, 14, 8).At(1), _pageHost.At(2), EntityHeader.BuildFooter(this).At(3));

@@ -93,9 +93,85 @@ public class PageTests
         var again = (SAV6XY)SaveUtil.GetSaveFile(bytes)!;
         Assert.Equal("Changed", again.OT);
         Assert.True(again.ChecksumsValid, again.ChecksumInfo);
-        Assert.Contains(Directory.EnumerateFiles(AppPaths.Root, "*.bak", SearchOption.AllDirectories), f => File.ReadAllBytes(f).SequenceEqual(original));
+        Assert.Empty(Directory.EnumerateFiles(AppPaths.Root, "*.bak", SearchOption.AllDirectories)); // Save makes no backups
+        Assert.Equal([path], Directory.GetFiles(Path.GetDirectoryName(path)!));
         Dialogs.AutoAnswer = null;
         shell.Close();
+    });
+
+    private static async Task<(Views.Shell Shell, string Path)> OpenAndEdit(string name)
+    {
+        Session.Reset();
+        App.Startup([]);
+        Dialogs.AutoAnswer = (_, _) => 0;
+        var path = Path.Combine(Directory.CreateTempSubdirectory("hexify-save-").FullName, name);
+        File.WriteAllBytes(path, ScreenTests.LoadXY().Write().ToArray());
+        var shell = new Views.Shell { Width = 1440, Height = 900 };
+        shell.Show();
+        await shell.Start([path]);
+        await Ux.Settle(4);
+        Assert.Equal(path, Session.Current.Sav.Metadata.FilePath);
+        EditMoney();
+        return (shell, path);
+    }
+
+    private static void EditMoney() => Assert.True(Session.Current.Edit("Money", () => ((SAV6XY)Session.Current.Sav).Money ^= 1));
+
+    /// <summary>These saves go to the file picker, which the headless window cancels, so the opened file must not change.</summary>
+    [Theory]
+    [InlineData("main [old].bak", false)]
+    [InlineData("main", true)]
+    public Task SaveAsksForANewFile(string name, bool always) => Ux.Run(async () =>
+    {
+        var (shell, path) = await OpenAndEdit(name);
+        try
+        {
+            var original = File.ReadAllBytes(path);
+            Session.Current.Settings.Advanced.SaveExportForceSaveAs = always;
+            Assert.False(await Files.Save());
+            Assert.True(Session.Current.Sav.State.Edited);
+            Assert.Equal(original, File.ReadAllBytes(path));
+        }
+        finally { Session.Current.Settings.Advanced.SaveExportForceSaveAs = false; Dialogs.AutoAnswer = null; shell.Close(); }
+    });
+
+    [Fact]
+    public Task SaveAsksBeforeReplacingOutsideChanges() => Ux.Run(async () =>
+    {
+        var (shell, path) = await OpenAndEdit("main");
+        try
+        {
+            int asked = 0, answer = 0;
+            Dialogs.AutoAnswer = (title, _) => { Assert.Equal("This file changed outside Hexify", title); asked++; return answer; };
+
+            // Hexify's own saves never trigger the question, including the second one.
+            Assert.True(await Files.Save());
+            EditMoney();
+            Assert.True(await Files.Save());
+            Assert.Equal(0, asked);
+
+            // The game saves while the file is open.
+            var game = File.ReadAllBytes(path);
+            game[0] ^= 1;
+            File.WriteAllBytes(path, game);
+            EditMoney();
+            foreach (var cancel in new[] { 0, -1 }) // Cancel, then dismissed with Escape
+            {
+                answer = cancel;
+                Assert.False(await Files.Save());
+                Assert.Equal(game, File.ReadAllBytes(path));
+                Assert.True(Session.Current.Sav.State.Edited);
+            }
+            answer = 1;
+            Assert.True(await Files.Save());
+            Assert.Equal(3, asked);
+            Assert.Equal(((SAV6XY)Session.Current.Sav).Money, new SAV6XY(File.ReadAllBytes(path)).Money);
+
+            EditMoney();
+            Assert.True(await Files.Save());
+            Assert.Equal(3, asked);
+        }
+        finally { Dialogs.AutoAnswer = null; shell.Close(); }
     });
 
     [Fact]

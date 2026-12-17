@@ -6,7 +6,15 @@ namespace Hexify.Services;
 /// <summary>Verify a complete sibling file before replacing the destination, including for ZIP exports.</summary>
 internal static class SaveWriter
 {
-    public static void Write(string path, byte[] data, string? source, string? backup)
+    // Compare against the original contents without storing a second copy.
+    public static byte[] Fingerprint(string path)
+    {
+        using var file = File.OpenRead(path);
+        return System.Security.Cryptography.SHA256.HashData(file);
+    }
+
+    /// <summary>Returns the fingerprint of the file that was written.</summary>
+    public static byte[] Write(string path, byte[] data, string? source, byte[]? expected)
     {
         var destination = new FileInfo(path);
         if (destination.LinkTarget is not null)
@@ -41,14 +49,16 @@ internal static class SaveWriter
                     throw new IOException("The ZIP entry doesn't match the save data.");
             }
 
-            if (backup is not null)
+            if (expected is not null)
             {
-                if (!File.ReadAllBytes(backup).AsSpan().SequenceEqual(File.ReadAllBytes(destination.FullName)))
+                if (!expected.AsSpan().SequenceEqual(Fingerprint(destination.FullName)))
                     throw new IOException("Another program changed this file during export. Save a separate copy.");
                 if (!OperatingSystem.IsWindows())
                     File.SetUnixFileMode(temp, File.GetUnixFileMode(destination.FullName));
             }
-            File.Move(temp, destination.FullName, overwrite: backup is not null);
+            var written = Fingerprint(temp);
+            File.Move(temp, destination.FullName, overwrite: expected is not null);
+            return written;
         }
         finally
         {

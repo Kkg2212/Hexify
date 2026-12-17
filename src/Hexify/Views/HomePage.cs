@@ -222,7 +222,7 @@ public sealed class HomePage : AppPage
         cards.Add(Ui.Card(Heading("Save file", "save", "AccentText"),
             Ui.Hz(7, Ui.Ico(pending ? "clock" : ok ? "shield-check" : "shield-alert", 16).Res(Icon.ForegroundProperty, pending ? "Muted" : ok ? "Ok" : "Bad"), Ui.Txt(status, "strong")),
             file, sav is SAV6 s6 && s6.Played.LastSavedDate is not null ? Ui.Txt($"Last saved  {s6.Played.LastSavedTime.Replace('ː', ':')}", "muted small") : null,
-            Ui.Wrap(6, Ui.Btn("Review team", () => _ = CheckAll(), "info", "small").Id("check-all").Tip("Review every Pokémon in this save"),
+            Ui.Wrap(6, Ui.Btn("Review all Pokémon", () => _ = CheckAll(), "info", "small").Id("check-all").Tip("Review every Pokémon in this save"),
                 string.IsNullOrEmpty(path) ? null : Ui.IconBtn("folder", "Show in folder", () => Shell.Reveal(path), "small"),
                 Ui.Btn("Backups", () => Shell.Reveal(S.Settings.LocalResources.GetBackupPath()), "archive", "small"))));
 
@@ -238,15 +238,26 @@ public sealed class HomePage : AppPage
                 return ((ISlotInfo)new SlotInfoParty(i), caption);
             }).ToList();
             view.ShowSlots(slots, 6, 154);
-            var levels = party.Where(p => p.Species != 0 && !p.IsEgg).Select(p => (int)p.CurrentLevel).ToArray();
+            var members = party.Where(p => p.Species != 0 && !p.IsEgg).ToArray();
+            var levels = members.Select(p => (int)p.CurrentLevel).ToArray();
+            var health = members.Where(p => p.Stat_HPMax > 0).ToArray();
+            int fainted = health.Count(p => p.Stat_HPCurrent == 0);
+            int conditions = health.Count(p => p.Stat_HPCurrent > 0 && p.Status_Condition != 0);
+            var vitals = health.Length == 0 ? null : AdaptiveGrid.Create(220, 2, [
+                Bar("Party HP", health.Sum(p => (int)p.Stat_HPCurrent), health.Sum(p => (int)p.Stat_HPMax), fainted > 0 ? "Warn" : "Ok"),
+                Ui.Wrap(10,
+                    fainted == 0 && conditions == 0 ? Ui.Chip("No status conditions", "ok", "heart") : null,
+                    fainted > 0 ? Ui.Chip($"{fainted} fainted", "warn", "heart") : null,
+                    conditions > 0 ? Ui.Chip($"{conditions} with a condition", "accent", "info") : null).Mid(),
+            ], 20);
             var summary = levels.Length == 0 ? "Select a slot to add a Pokémon" : $"Average level {levels.Average():0.#}";
-            team = Ui.Card(Ui.Row("Auto,*,Auto", 10, Ui.Txt("Party", "h3"), Ui.Txt($"{sav.PartyCount} / 6    ·    {summary}", "muted num small"),
-                Ui.Btn(sav.HasBox ? "Open boxes" : "Edit party", () => Files.GoTo("boxes"), "arrow-right", "link")), view.Center());
+            team = Ui.Card(Ui.Row("Auto,*,Auto", 10, Ui.Txt("Party", "h3"), Ui.Txt($"{sav.PartyCount} / 6    ·    {summary}", "muted num small wrap"),
+                Ui.Btn(sav.HasBox ? "Open boxes" : "Edit party", () => Files.GoTo("boxes"), "arrow-right", "link")), view.Center(), vitals);
         }
         var tools = EditorRegistry.For(sav).Take(12).Select(t => (Control)Tile(t)).ToList();
         var quick = tools.Count == 0 ? null : Ui.V(10, Ui.Row("*,Auto", 8, Ui.Txt("Tools for this game", "h3"),
             Ui.Btn("All tools", () => Files.GoTo("tools"), "arrow-right", "link")), AdaptiveGrid.Create(240, 4, tools));
-        return Ui.V(16, TrainerBanner(sav), team, AdaptiveGrid.Create(290, 3, cards, 14), quick).MaxW(1320);
+        return Ui.V(16, TrainerBanner(sav), team, AdaptiveGrid.Create(290, 3, cards, 14), quick).MaxW(1480);
     }
 
     private static Control TrainerBanner(SaveFile sav)
