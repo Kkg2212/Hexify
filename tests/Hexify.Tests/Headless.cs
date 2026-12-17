@@ -1,0 +1,70 @@
+using System.Runtime.CompilerServices;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Media.Imaging;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Hexify.Tests;
+
+[assembly: AvaloniaTestApplication(typeof(TestApp))]
+[assembly: AvaloniaTestIsolation(AvaloniaTestIsolationLevel.PerAssembly)]
+[assembly: Xunit.v3.Parallelization(Mode = Xunit.Sdk.ParallelMode.None)] // the UI has one thread; suites run side by side as separate processes
+
+namespace Hexify.Tests;
+
+public static class TestApp
+{
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
+        .UseSkia()
+        .UseHarfBuzz()
+        .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false, OverlayPopups = true })
+        .WithInterFont();
+}
+
+/// <summary>Runs test code on the UI thread and takes Retina-scale screenshots.</summary>
+public static class Ux
+{
+    // Keep tests away from the real settings and backups.
+    private static readonly string Home = Services.AppPaths.Root = Directory.CreateTempSubdirectory("hexify-tests-").FullName;
+    private static readonly HeadlessUnitTestSession Session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(Ux).Assembly);
+    public static string Root { get; } = FindRoot();
+    public static string Shots { get; } = Directory.CreateDirectory(Path.Combine(Root, "artifacts", "shots")).FullName;
+
+    private static string FindRoot([CallerFilePath] string path = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path)!, "..", ".."));
+
+    public static Task Run(Func<Task> action) => Session.Dispatch(async () => { await action(); return true; }, CancellationToken.None);
+    public static Task Run(Action action) => Session.Dispatch(action, CancellationToken.None);
+
+    /// <summary>Lets queued layout, data loading and rendering finish.</summary>
+    public static async Task Settle(int rounds = 3)
+    {
+        for (int i = 0; i < rounds; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            await Task.Delay(15);
+        }
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    public static Window Show(Control content, double width = 1440, double height = 900, bool dark = true)
+    {
+        Application.Current!.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+        var w = content as Window ?? new Window { Content = content };
+        w.Width = width; w.Height = height;
+        w.Show();
+        return w;
+    }
+
+    public static async Task<string> Shot(TopLevel window, string name, double scale = 2)
+    {
+        window.SetRenderScaling(scale);
+        await Settle();
+        using Bitmap? frame = window.CaptureRenderedFrame();
+        var path = Path.Combine(Shots, name + ".png");
+        using (var file = File.Create(path))
+            frame!.Save(file, new PngBitmapEncoderOptions());
+        return path;
+    }
+}

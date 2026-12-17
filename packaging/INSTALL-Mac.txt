@@ -1,0 +1,9 @@
+HEXIFY FOR MAC (macOS 14 or newer)
+
+1. Drag Hexify into the Applications folder.
+2. Open it. The first time, macOS says it can't check the app, because it isn't registered with Apple.
+3. Open System Settings > Privacy & Security, scroll down and press "Open Anyway".
+   You only do this once.
+
+Nothing else has to be installed. New versions install themselves when you close the app.
+Keep a copy of your save file before editing. Close the emulator first.

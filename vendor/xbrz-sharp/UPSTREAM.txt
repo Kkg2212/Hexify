@@ -1,0 +1,4 @@
+Upstream: https://github.com/tzinmein/xbrz-sharp
+Commit:   6d42c87a8788b56b1c69c9ad204eea4e15b31d1f
+License:  GPL-3.0 (core library), see LICENSE.md and COPYING.GPL-3.0.txt
+Changes:  project file only (removed README packaging)

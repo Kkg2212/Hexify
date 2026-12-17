@@ -1,0 +1,20 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Xbrz</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Authors>Ho Tzin Mein</Authors>
+    <PackageProjectUrl>https://github.com/tzinmein/xbrz-sharp/</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/tzinmein/xbrz-sharp/</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <Description>.NET 10 port of xBRZ 1.8 – high-quality 2D image upscaling library.</Description>
+    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
+    <Title>XbrzSharp</Title>
+    <PackageTags>xBRZ; upscaling; 2D; image</PackageTags>
+    <Copyright>Copyright $([System.DateTime]::Now.Year) Ho Tzin Mein</Copyright>
+  </PropertyGroup>
+
+
+</Project>

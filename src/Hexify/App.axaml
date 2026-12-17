@@ -1,0 +1,19 @@
+<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Hexify.App" Name="Hexify" RequestedThemeVariant="Default">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://Hexify/Theme/Tokens.axaml" />
+        <ResourceInclude Source="avares://Hexify/Theme/Controls.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme DensityStyle="Compact">
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Light" Accent="#2F62EA" RegionColor="#FFFFFF" />
+        <ColorPaletteResources x:Key="Dark" Accent="#5B8CFF" RegionColor="#16191E" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <StyleInclude Source="avares://Hexify/Theme/Styles.axaml" />
+  </Application.Styles>
+</Application>
