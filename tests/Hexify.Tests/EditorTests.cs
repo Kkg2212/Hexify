@@ -31,6 +31,69 @@ public class EditorTests
     private static readonly GameVersion[] Gen9 = [SL];
     private static readonly GameVersion[] Gen9ZA = [ZA];
 
+    /// <summary>For every tool: change one value, press Revert page, and the save must be as it was.</summary>
+    [Fact, Trait("Suite", "RevertGen1to4")] public Task RevertOld() => Ux.Run(() => Revert([.. Gen12, .. Gen3, .. Gen4, .. Gen4Johto], 20));
+    [Fact, Trait("Suite", "RevertGen5to7")] public Task RevertMid() => Ux.Run(() => Revert([.. Gen5, .. Gen6, .. Gen7], 20));
+    [Fact, Trait("Suite", "RevertGen8to9")] public Task RevertNew() => Ux.Run(() => Revert([.. Gen8, .. Gen9, .. Gen9ZA], 10));
+
+    private static async Task Revert(GameVersion[] games, int expected)
+    {
+        var problems = new List<string>();
+        int checkedPages = 0;
+        foreach (var game in games)
+        {
+            foreach (var tool in EditorRegistry.All.Where(t => Wanted(game, t)))
+            {
+                var sav = Make(game);
+                if (!tool.Available(sav))
+                    continue;
+                var where = $"{game} · {tool.Id}";
+                Session.Reset();
+                App.Startup([]);
+                Dialogs.AutoAnswer = (_, _) => 0;
+                Session.Current.Open(sav);
+                sav.State.Edited = false;
+                var before = SaveSnapshot.Take(sav);
+                var page = new ToolPage(tool);
+                var window = Ux.Show(new ContentControl { Content = page }, 1300, 850);
+                await Ux.Settle(1);
+                try
+                {
+                    // The first field that changes the save when given a new value.
+                    foreach (var c in page.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && c.IsEffectivelyEnabled && !c.Classes.Contains("view")).ToList())
+                    {
+                        switch (c)
+                        {
+                            case NumberBox { IsReadOnly: false } n when n.Max > n.Min: n.Text = (n.Value == n.Max ? n.Min : n.Max).ToString(System.Globalization.CultureInfo.InvariantCulture); break;
+                            case CheckBox k: k.IsChecked = k.IsChecked != true; break;
+                            case Switch sw: sw.IsChecked = sw.IsChecked != true; break;
+                            default: continue;
+                        }
+                        await Ux.Settle(1);
+                        if (before.Differs(sav))
+                            break;
+                    }
+                    if (!before.Differs(sav))
+                        continue; // nothing on the first screen changes the save
+                    var revert = page.Actions.OfType<Button>().First(b => AutomationProperties.GetAutomationId(b) == "tool-revert");
+                    if (!revert.IsVisible)
+                        problems.Add($"{where}: Revert page isn't offered after an edit");
+                    revert.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await Ux.Settle(1);
+                    checkedPages++;
+                    if (before.Differs(sav))
+                        problems.Add($"{where}: Revert page didn't bring the save back");
+                    if (revert.IsVisible)
+                        problems.Add($"{where}: Revert page is still offered after reverting");
+                }
+                catch (Exception ex) { problems.Add($"{where}: {Short(ex)}"); }
+                finally { page.Leaving(); window.Close(); }
+            }
+        }
+        Assert.True(problems.Count == 0, $"{checkedPages} pages reverted, {problems.Count} problems\n" + string.Join('\n', problems.Take(40)));
+        Assert.True(checkedPages >= expected, $"only {checkedPages} pages could be reverted");
+    }
+
     // Every tool in other languages, whose names and lists differ in length and content.
     private static GameVersion[] All => [.. Gen12, .. Gen3, .. Gen4, .. Gen4Johto, .. Gen5, .. Gen6, .. Gen7, .. Gen8, .. Gen9, .. Gen9ZA];
     [Fact, Trait("Suite", "EditorsJapanese")] public Task OpenInJapanese() => Ux.Run(() => Visit(All, false, "ja"));
@@ -65,6 +128,7 @@ public class EditorTests
     private static async Task Visit(GameVersion[] games, bool edit, string language = "en")
     {
         var problems = new List<string>();
+        var timings = new List<(string Where, long Ms)>();
         int pages = 0, touched = 0;
         foreach (var game in games)
         {
@@ -84,9 +148,12 @@ public class EditorTests
                         Session.Current.SetLanguage(language);
                     sav.State.Edited = false;
                     var before = SaveSnapshot.Take(sav);
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
                     var page = new ToolPage(tool);
                     var window = Ux.Show(new ContentControl { Content = page, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Stretch }, 1300, 850);
                     await Ux.Settle(1);
+                    if (!edit)
+                        timings.Add((where, clock.ElapsedMilliseconds));
                     pages++;
                     foreach (var icon in window.GetVisualDescendants().OfType<Icon>().Where(i => !Icon.Exists(i.NameKey)))
                         problems.Add($"{where}: no icon called '{icon.NameKey}'");
@@ -111,6 +178,12 @@ public class EditorTests
             }
         }
         TestContext.Current.SendDiagnosticMessage($"{pages} pages, {touched} controls");
+        if (timings.Count != 0)
+        {
+            // The slowest pages to open, for spotting tools that need to load less up front.
+            var report = string.Join('\n', timings.OrderByDescending(t => t.Ms).Take(12).Select(t => $"{t.Ms,6} ms  {t.Where}"));
+            File.WriteAllText(Path.Combine(Ux.Shots, "..", $"slow-pages-{language}-{string.Join("", games.Take(2))}.txt"), report);
+        }
         Assert.True(problems.Count == 0, $"{pages} pages, {touched} controls, {problems.Count} problems\n" + string.Join('\n', problems.Distinct().Take(60)));
         Assert.True(pages > 0);
     }
