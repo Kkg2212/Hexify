@@ -1,3 +1,7 @@
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Hexify.Services;
 
 namespace Hexify.Tests;
@@ -22,6 +26,43 @@ public class UpdaterTests : IDisposable
           {"name":"Hexify-2.0.1-source.zip","digest":"sha256:00","browser_download_url":"https://example.com/s"},
           {"name":"Hexify-2.0.1-Windows.zip","digest":{{digest}},"browser_download_url":"https://example.com/w"}]}
         """;
+
+    [Fact]
+    public Task TheBarOffersTheUpdateAndNotNowHidesIt() => Ux.Run(async () =>
+    {
+        var shell = await ScreenTests.Launch(ScreenTests.LoadXY());
+        Control? Get(string id) => shell.GetVisualDescendants().OfType<Control>().SingleOrDefault(c => AutomationProperties.GetAutomationId(c) == id && c.IsEffectivelyVisible);
+        var update = new UpdateInfo(new Version(99, 0, 0), "https://example.com", "x-Windows.zip", "https://example.com/w", "abc");
+        try
+        {
+            Assert.Null(Get("update-bar"));
+            Updater.Preview(UpdateStatus.Available, update);
+            await Ux.Shot(shell, "update-available");
+            Assert.NotNull(Get("update-now"));
+            Assert.Null(Get("update")); // the sidebar button is only the way back after "Not now"
+
+            Updater.Preview(UpdateStatus.Downloading, update, percent: 42);
+            await Ux.Shot(shell, "update-downloading");
+            Assert.NotNull(Get("update-bar"));
+            Assert.Null(Get("update-now"));
+
+            Updater.Preview(UpdateStatus.Available, update);
+            await Ux.Settle();
+            Get("update-later")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Ux.Shot(shell, "update-not-now");
+            Assert.Null(Get("update-bar"));
+            Assert.NotNull(Get("update"));
+
+            Updater.Preview(UpdateStatus.Failed, update, "Couldn't reach GitHub.");
+            await Ux.Settle();
+            Assert.Null(Get("update-bar")); // a failed check in the background isn't the user's problem
+        }
+        finally
+        {
+            Updater.Preview(UpdateStatus.Idle, null);
+            shell.Close();
+        }
+    });
 
     [Fact]
     public void ReadsTheRightPackage()

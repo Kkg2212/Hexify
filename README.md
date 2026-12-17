@@ -19,7 +19,7 @@ The warnings appear because the app has no paid Apple or Microsoft certificate.
 
 ## Updates
 
-Hexify looks for a new version on GitHub when it starts, downloads it, and installs it when you close the app. You can check by hand or turn this off in Settings. This is the only thing it sends over the internet by itself.
+Hexify looks for a new version on GitHub when it starts and every 30 minutes while it is open. A bar at the top of the window then offers **Update now** and **Not now**. **Update now** downloads the new version, closes Hexify, installs it and opens it again; it asks about unsaved changes first. You can check by hand or turn this off in Settings. This is the only thing it sends over the internet by itself.
 
 Always keep a copy of your save file before editing.
 

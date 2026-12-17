@@ -30,7 +30,7 @@ The safety tests use generated saves by default. To repeat the X/Y checks, set `
 
 The version is the one in `Directory.Build.props`, or the last release plus 0.0.1 if that is already out. Add `[skip ci]` to a commit message to push without releasing.
 
-`Services/Updater.cs` reads the latest GitHub release when the app starts, checks the download against the SHA-256 GitHub reports, and unpacks it to the `updates` folder. When the app closes, the new version replaces the old one. Keep the file names made by `scripts/package.sh` and the `--apply-update` arguments stable: installed copies depend on them.
+`Services/Updater.cs` reads the latest GitHub release when the app starts and every 30 minutes after that. The bar at the top of the window (`Shell.ShowUpdateBar`) offers it. After **Update now**, the download is checked against the SHA-256 GitHub reports and unpacked to the `updates` folder, the app closes, and the new version replaces the old one and starts. Keep the file names made by `scripts/package.sh` and the `--apply-update` arguments stable: installed copies depend on them.
 
 The repository has to stay public: installed copies read the releases without signing in.
 

@@ -25,6 +25,7 @@ public sealed class SettingsPage : AppPage
         {
             UpdateStatus.Checking => "Checking…",
             UpdateStatus.UpToDate => "You have the newest version.",
+            UpdateStatus.Available => $"Version {next} is available.",
             UpdateStatus.Downloading => $"Downloading version {next}… {Updater.Percent}%",
             UpdateStatus.Ready => $"Version {next} is ready and installs when you close the app.",
             UpdateStatus.Manual => $"Version {next} is available, but this copy can't replace itself. Download it and install it by hand.",
@@ -33,9 +34,10 @@ public sealed class SettingsPage : AppPage
         };
         var button = Updater.State switch
         {
+            UpdateStatus.Available => Ui.Btn("Update now", () => _ = shell.UpdateNow(), "download", "primary"),
             UpdateStatus.Ready => Ui.Btn("Restart to update", shell.RestartToUpdate, "download", "primary"),
             UpdateStatus.Manual => Ui.Btn("Download", () => Shell.OpenWeb(Updater.Update!.Page), "download", "primary"),
-            _ => Ui.Btn("Check for updates", () => _ = Updater.Run(), "refresh-cw").Also(b => b.IsEnabled = Updater.State is not (UpdateStatus.Checking or UpdateStatus.Downloading)),
+            _ => Ui.Btn("Check for updates", () => _ = shell.CheckForUpdates(), "refresh-cw").Also(b => b.IsEnabled = Updater.State is not (UpdateStatus.Checking or UpdateStatus.Downloading)),
         };
         _updates.Content = Ui.Row("*,Auto", 12, Ui.V(3, Ui.Txt($"Version {Updater.Current.ToString(3)}", "strong"), Ui.Txt(status, "muted wrap")), button.Id("check-updates"));
     }

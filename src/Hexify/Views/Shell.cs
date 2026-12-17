@@ -29,6 +29,8 @@ public sealed class Shell : Window
     private readonly Button _undo, _redo, _save, _toggleEntity;
     private readonly ContentControl _saveCard = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly Border _entityPanel;
+    private readonly Border _updateBar = new Border { IsVisible = false, MinHeight = 52, BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(OperatingSystem.IsMacOS() ? 92 : 20, 8, 16, 8) }
+        .Res(Border.BackgroundProperty, "AccentSoft").Res(Border.BorderBrushProperty, "Line").Id("update-bar");
     private readonly LayoutTransformControl _zoom = new();
     private readonly EntityEditor _editor = new();
     private bool _entityHidden, _compact;
@@ -62,6 +64,7 @@ public sealed class Shell : Window
             Child = Ui.G("*", "Auto,*,Auto", _saveCard.At(0), Ui.Scroll(_nav).Pad(0, 12, 0, 8).At(1), _navBottom.At(2)),
         }.Res(Border.BackgroundProperty, "SidebarBg").Res(Border.BorderBrushProperty, "Line");
         MakeDraggable(_side);
+        MakeDraggable(_updateBar);
 
         // Top bar
         _undo = Ui.IconBtn("undo-2", "Undo", () => S.History.Undo()).Id("undo");
@@ -84,7 +87,7 @@ public sealed class Shell : Window
         Dialogs.ToastLayer = toasts;
         // Keep notifications in the page column so the editor actions stay accessible.
         layout.Children.Add(toasts.At(1, 1));
-        _zoom.Child = new Grid { Children = { layout, dialogs } };
+        _zoom.Child = new Grid { Children = { Ui.G("*", "Auto,*", _updateBar.At(0), layout.At(1)), dialogs } };
         History.Entry? latest = null;
         S.Touched += () =>
         {
@@ -173,24 +176,74 @@ public sealed class Shell : Window
             S.Settings.Save();
         }
         await Task.Run(Updater.CleanUp);
+        // A release can come out while the app is open, so keep looking.
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(30) };
+        timer.Tick += (_, _) => { if (s.UpdateAutomatically && Updater.State is not (UpdateStatus.Available or UpdateStatus.Manual)) _ = Updater.Run(); };
+        timer.Start();
+        Closed += (_, _) => timer.Stop();
         if (s.UpdateAutomatically)
             await Updater.Run();
     }
 
+    private bool _updateHidden, _updateAccepted;
+
+    /// <summary>Looks for a new version because the user asked, so an earlier "Not now" no longer counts.</summary>
+    public Task CheckForUpdates()
+    {
+        _updateHidden = false;
+        return Updater.Run();
+    }
+
+    /// <summary>Downloads the new version, then closes the app, installs it and opens it again. Unsaved changes are asked about first.</summary>
+    public async Task UpdateNow()
+    {
+        (_updateHidden, _updateAccepted) = (false, true);
+        await Updater.Fetch();
+        if (Updater.State == UpdateStatus.Ready)
+            RestartToUpdate();
+    }
+
+    /// <summary>The bar across the top of the window that offers a new version and shows how far the update is.</summary>
+    private void ShowUpdateBar()
+    {
+        var next = $"Hexify {Updater.Update?.Version.ToString(3)}";
+        var later = Ui.Btn("Not now", () => { (_updateHidden, _updateAccepted) = (true, false); ShowUpdateBar(); BuildNav(); }, null, "ghost").Id("update-later");
+        Control? Bar(string title, string text, string? action = null, Action? run = null) => Ui.Row("Auto,*,Auto,Auto", 10,
+            Ui.Ico(Updater.State == UpdateStatus.Failed ? "triangle-alert" : "download", 18).Res(Controls.Icon.ForegroundProperty, Updater.State == UpdateStatus.Failed ? "Bad" : "AccentText"),
+            Ui.V(1, Ui.Txt(title, "strong"), Ui.Txt(text, "muted small wrap")).Mid(),
+            action is null ? new ProgressBar { Maximum = 100, Value = Updater.Percent, Width = 180, Height = 6, MinHeight = 6, CornerRadius = new CornerRadius(3) }.Mid() : later,
+            action is null ? null : Ui.Btn(action, run!, null, "primary").Id("update-now"));
+        _updateBar.Child = _updateHidden ? null : Updater.State switch
+        {
+            UpdateStatus.Available => Bar("Update available", $"{next} is out. You have {Updater.Current.ToString(3)}. Hexify restarts by itself when it's done.", "Update now", () => _ = UpdateNow()),
+            UpdateStatus.Downloading => Bar($"Updating to {next}", Updater.Percent < 100 ? $"Downloading… {Updater.Percent}%" : "Getting ready to restart…"),
+            UpdateStatus.Ready => Bar($"{next} is ready", "It installs when you close the app.", "Restart now", RestartToUpdate),
+            UpdateStatus.Manual => Bar("Update available", $"{next} is out, but this copy can't replace itself. Download it and install it by hand.", "Download", () => OpenWeb(Updater.Update!.Page)),
+            UpdateStatus.Failed when _updateAccepted => Bar("The update didn't work", Updater.Problem ?? "", "Try again", () => _ = UpdateNow()),
+            _ => null,
+        };
+        _updateBar.IsVisible = _updateBar.Child is not null;
+        if (OperatingSystem.IsMacOS()) // the window buttons sit on the bar instead of the sidebar
+            _side.Padding = new Thickness(12, _updateBar.IsVisible ? 14 : 44, 12, 12);
+    }
+
     private void OnUpdateChanged()
     {
+        if (Updater.State != UpdateStatus.Checking)
+            ShowUpdateBar();
         if (Updater.State == _updateShown)
             return; // only the progress changed
         _updateShown = Updater.State;
         BuildNav();
-        if (Updater.State == UpdateStatus.Ready)
-            Dialogs.Toast($"Hexify {Updater.Update!.Version.ToString(3)} is ready. It installs when you close the app.", "download", "Restart now", RestartToUpdate);
-        else if (Updater.State == UpdateStatus.Manual)
-            Dialogs.Toast($"Hexify {Updater.Update!.Version.ToString(3)} is available.", "download", "Download", () => OpenWeb(Updater.Update.Page));
     }
 
     public void RestartToUpdate()
     {
+        if (Updater.OtherCopyRunning())
+        {
+            Dialogs.Toast("Close the other Hexify window first, then press Restart now.", "triangle-alert", bad: true);
+            return;
+        }
         Updater.RestartAfterInstall = true;
         Close();
     }
@@ -246,11 +299,15 @@ public sealed class Shell : Window
             Add(_nav, "batch", Loc.T("Main.Menu_BatchEditor", "Batch editor"), "wand-sparkles");
             Add(_nav, "report", Loc.T("Main.Menu_Report", "Box report"), "table-2");
         }
-        if (Updater.State is UpdateStatus.Ready or UpdateStatus.Manual)
+        if (_updateHidden && Updater.State is (UpdateStatus.Available or UpdateStatus.Ready or UpdateStatus.Manual)) // "Not now" leaves a way back
         {
-            bool ready = Updater.State == UpdateStatus.Ready;
-            var text = ready ? "Restart to update" : "Download update";
-            var update = Ui.Btn(text, () => { if (ready) RestartToUpdate(); else OpenWeb(Updater.Update!.Page); }, "download", "primary").Stretch().Named(text)
+            var (text, run) = Updater.State switch
+            {
+                UpdateStatus.Available => ("Update now", () => _ = UpdateNow()),
+                UpdateStatus.Ready => ("Restart to update", RestartToUpdate),
+                _ => ("Download update", (Action)(() => OpenWeb(Updater.Update!.Page))),
+            };
+            var update = Ui.Btn(text, run, "download", "primary").Stretch().Named(text)
                 .Tip($"{text}: Hexify {Updater.Update!.Version.ToString(3)}").Id("update");
             if (_compact)
             {
