@@ -47,7 +47,7 @@ public sealed class EntityEditor : UserControl, IEntityEditor
 
     public EntityEditor()
     {
-        _legalityTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(70), DispatcherPriority.Background, (_, _) => { _legalityTimer!.Stop(); _ = AnalyzeAsync(); }) { IsEnabled = false };
+        _legalityTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(70), DispatcherPriority.Background, (_, _) => { _legalityTimer!.Stop(); AnalyzeAsync().Forget(); }) { IsEnabled = false };
         F.Edited += OnEdited;
         F.ReadOnly = () => IsReadOnly;
         FontSize = 15;
@@ -266,7 +266,7 @@ public sealed class EntityEditor : UserControl, IEntityEditor
     {
         if (!skipConversion && !EntityConverter.TryMakePKMCompatible(pk, Pk, out var c, out pk))
         {
-            _ = Dialogs.Error("This Pokémon can't move to this game", c.GetDisplayString(pk, Pk.GetType()));
+            Dialogs.Error("This Pokémon can't move to this game", c.GetDisplayString(pk, Pk.GetType())).Forget();
             return;
         }
         Pk = pk.Species == 0 ? S.Sav.BlankPKM : pk.Clone();

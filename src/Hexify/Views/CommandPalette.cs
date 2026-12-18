@@ -22,10 +22,10 @@ public static class CommandPalette
         var s = Session.Current;
         var commands = new List<Entry>
         {
-            new("Open file", "Action", "folder-open", () => _ = Files.OpenDialog()), new("Save", "Action", "save", () => _ = Files.Save()), new("Save a copy as", "Action", "save-all", () => _ = Files.SaveAs()),
-            new("Undo", "Action", "undo-2", s.History.Undo), new("Redo", "Action", "redo-2", s.History.Redo), new("Check every Pokémon", "Action", "shield-check", () => _ = HomePage.CheckAll()),
-            new("Import Showdown set", "Action", "clipboard-paste", () => _ = Files.ImportShowdown()), new("Copy as Showdown set", "Action", "clipboard-copy", () => _ = Files.CopyShowdown([shell.Editor.PreparePKM()])),
-            new("Read QR code", "Action", "scan-line", () => _ = QrView.Import()), new("Overview", "Page", "house", () => shell.Navigate("home")), new("Boxes", "Page", "boxes", () => shell.Navigate("boxes")), new("All tools", "Page", "layout-grid", () => shell.Navigate("tools")),
+            new("Open file", "Action", "folder-open", () => Files.OpenDialog().Forget()), new("Save", "Action", "save", () => Files.Save().Forget()), new("Save a copy as", "Action", "save-all", () => Files.SaveAs().Forget()),
+            new("Undo", "Action", "undo-2", s.History.Undo), new("Redo", "Action", "redo-2", s.History.Redo), new("Check every Pokémon", "Action", "shield-check", () => HomePage.CheckAll().Forget()),
+            new("Import Showdown set", "Action", "clipboard-paste", () => Files.ImportShowdown().Forget()), new("Copy as Showdown set", "Action", "clipboard-copy", () => Files.CopyShowdown([shell.Editor.PreparePKM()]).Forget()),
+            new("Read QR code", "Action", "scan-line", () => QrView.Import().Forget()), new("Overview", "Page", "house", () => shell.Navigate("home")), new("Boxes", "Page", "boxes", () => shell.Navigate("boxes")), new("All tools", "Page", "layout-grid", () => shell.Navigate("tools")),
             new("Pokémon database", "Page", "database", () => shell.Navigate("db")), new("Encounters", "Page", "map-pin", () => shell.Navigate("encounters")), new("Mystery Gift database", "Page", "gift", () => shell.Navigate("giftdb")),
             new("Batch editor", "Page", "wand-sparkles", () => shell.Navigate("batch")), new("Box report", "Page", "table-2", () => shell.Navigate("report")), new("Settings", "Page", "settings", () => shell.Navigate("settings")), new("About and licenses", "Page", "info", () => shell.Navigate("about")),
         };
@@ -52,7 +52,7 @@ public static class CommandPalette
                 var q = box.Text ?? "";
                 var items = Picker.Find([.. commands.Select((c, i) => new ComboItem(c.Text, i))], q).Select(c => commands[c.Value]).Take(40).ToList();
                 if (PkmSearch.Parse(q) is { } filter && q.Trim().Length >= 2)
-                    items.AddRange(stored.Where(c => filter(c.Entity)).Take(40).Select(c => new Entry($"{(c.Entity.IsNicknamed ? c.Entity.Nickname + " · " : "")}{GameInfo.Strings.Species[c.Entity.Species]}  Lv {c.Entity.CurrentLevel}", s.Describe(c.Source), "box", () => { if (c.Source is SlotInfoBox b) { shell.Navigate("boxes"); (shell.CurrentPage as BoxesPage)?.ShowBox(b.Box); } else shell.Navigate("boxes"); _ = SlotActions.View(c.Source); }, Sprite.Pokemon(c.Entity, 2))));
+                    items.AddRange(stored.Where(c => filter(c.Entity)).Take(40).Select(c => new Entry($"{(c.Entity.IsNicknamed ? c.Entity.Nickname + " · " : "")}{GameInfo.Strings.Species[c.Entity.Species]}  Lv {c.Entity.CurrentLevel}", s.Describe(c.Source), "box", () => { if (c.Source is SlotInfoBox b) { shell.Navigate("boxes"); (shell.CurrentPage as BoxesPage)?.ShowBox(b.Box); } else shell.Navigate("boxes"); SlotActions.View(c.Source).Forget(); }, Sprite.Pokemon(c.Entity, 2))));
                 list.ItemsSource = items;
                 list.SelectedIndex = items.Count == 0 ? -1 : 0;
             }

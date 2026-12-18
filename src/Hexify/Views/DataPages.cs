@@ -33,7 +33,7 @@ public sealed class ReportPage : TablePage
     private readonly TextBox _search = new() { PlaceholderText = "Search, e.g. shiny, pikachu, lv50" };
     private int _sort;
     public override string Title => "Box report";
-    public override IEnumerable<Control> Actions => [Ui.Btn("Export CSV…", () => _ = Export(), "file-down", "small")];
+    public override IEnumerable<Control> Actions => [Ui.Btn("Export CSV…", () => Export().Forget(), "file-down", "small")];
 
     public ReportPage()
     {
@@ -44,7 +44,7 @@ public sealed class ReportPage : TablePage
             new("", "40", (rf, r) => Parts.Mini(r.Entity.Species, r.Entity.Form, r.Entity.Context, r.Entity.IsShiny)), new("Where", "110", (rf, r) => Cell(r.Position, "muted")), new("Nickname", "*", (rf, r) => Cell(r.Nickname)), new("Species", "*", (rf, r) => Cell(r.Species)),
             new("Lv.", "40", (rf, r) => Cell(r.Level.ToString(), "num")), new("Nature", "80", (rf, r) => Cell(r.Nature)), new("Ability", "*", (rf, r) => Cell(r.Ability)), new("IVs", "130", (rf, r) => Cell($"{r.IV_HP}/{r.IV_ATK}/{r.IV_DEF}/{r.IV_SPA}/{r.IV_SPD}/{r.IV_SPE}", "num small")),
             new("Moves", "2*", (rf, r) => Cell(Where(r.Entity), "small")), new("OT", "80", (rf, r) => Cell(r.OT)), new("Notes", "60", (rf, r) => Ui.Ico(r.Legal == "True" ? "circle-check" : "info", 16).Res(Icon.ForegroundProperty, r.Legal == "True" ? "Ok" : "AccentText")),
-            new("", "32", (rf, r) => Ui.IconBtn("pencil", "Open", () => _ = Files.OpenPokemon(r.Entity.Clone()), "ghost small"))), F.Label(() => _all.Count == 0 ? "There are no Pokémon in this save." : $"{_shown.Count:N0} of {_all.Count:N0} Pokémon", "muted"));
+            new("", "32", (rf, r) => Ui.IconBtn("pencil", "Open", () => Files.OpenPokemon(r.Entity.Clone()).Forget(), "ghost small"))), F.Label(() => _all.Count == 0 ? "There are no Pokémon in this save." : $"{_shown.Count:N0} of {_all.Count:N0} Pokémon", "muted"));
         AttachedToVisualTree += (_, _) => S.Reloaded += Load;
         DetachedFromVisualTree += (_, _) => S.Reloaded -= Load;
     }
@@ -87,12 +87,12 @@ public sealed class EncountersPage : TablePage
     public EncountersPage()
     {
         _species = S.Sav.HasParty && S.Sav.PartyCount > 0 ? S.Sav.GetPartySlotAtIndex(0).Species : 25;
-        var pick = Parts.Species(F, () => _species, v => { _species = v; _ = Find(); }, S.Sav.Context, 260).Id("enc-species");
+        var pick = Parts.Species(F, () => _species, v => { _species = v; Find().Forget(); }, S.Sav.Context, 260).Id("enc-species");
         Layout(Ui.Hz(10, Ui.Txt("Pokémon", "muted"), pick), Lists.Table<IEncounterable>(F, () => _found, double.NaN,
             new("", "40", (rf, e) => Parts.Mini(e.Species, e.Form, e.Context, e.IsShiny)), new("Type", "*", (rf, e) => Cell(e.LongName)), new("Game", "110", (rf, e) => Cell(Loc.Game(e.Version))),
             new("Level", "80", (rf, e) => Cell(e.LevelMin == e.LevelMax ? $"{e.LevelMin}" : $"{e.LevelMin}–{e.LevelMax}", "num")), new("Place", "*", (rf, e) => Cell(e is ILocation l ? l.GetEncounterLocation(e.Generation, e.Version) ?? "" : "")),
-            new("", "110", (rf, e) => Ui.Btn("Create", () => _ = Create(e), "plus", "small"))), F.Label(() => _status, "muted"));
-        _ = Find();
+            new("", "110", (rf, e) => Ui.Btn("Create", () => Create(e).Forget(), "plus", "small"))), F.Label(() => _status, "muted"));
+        Find().Forget();
     }
 
     private static async Task Create(IEncounterable e)
@@ -144,7 +144,7 @@ public sealed class GiftDatabasePage : TablePage
         Update();
         Layout(Ui.Row("*,Auto", 14, _search, F.Toggle("Only for this save's games", () => _mine, v => { _mine = v; Update(); })), Lists.Table<MysteryGift>(F, () => _shown, double.NaN,
             new("", "44", (rf, g) => Ui.Img(Sprite.Gift(g), 40, 33)), new("Card", "2*", (rf, g) => Cell(g.CardHeader)), new("Contents", "*", (rf, g) => Cell(Contents(g))), new("Level", "50", (rf, g) => Cell(g.IsEntity ? g.Level.ToString() : "", "num")), new("OT", "100", (rf, g) => Cell(g.OriginalTrainerName)),
-            new("", "230", (rf, g) => Ui.Hz(6, g.IsEntity ? Ui.Btn("Create", () => _ = Files.OpenPokemon(g.ConvertToPKM(S.Sav)), "plus", "small") : null,
+            new("", "230", (rf, g) => Ui.Hz(6, g.IsEntity ? Ui.Btn("Create", () => Files.OpenPokemon(g.ConvertToPKM(S.Sav)).Forget(), "plus", "small") : null,
                 g is DataMysteryGift d && S.Sav is IMysteryGiftStorageProvider && S.HasRealSave && d.Generation == S.Sav.Generation ? Ui.Btn("Add card", () => GiftsEditor.AddToSave(d), "gift", "small") : null))), F.Label(() => $"{_shown.Count:N0} gifts", "muted"));
     }
 
@@ -171,7 +171,7 @@ public sealed class DatabasePage : TablePage
     private readonly TextBox _search = new() { PlaceholderText = "Search, e.g. shiny, pikachu, lv50" };
     private static string Folder => AppPaths.Ensure(S.Settings.LocalResources.GetDatabasePath());
     public override string Title => "Pokémon database";
-    public override IEnumerable<Control> Actions => [Ui.Btn("Add files…", () => _ = Add(), "file-up", "small"), Ui.Btn("Add my boxes", AddBoxes, "box", "small")];
+    public override IEnumerable<Control> Actions => [Ui.Btn("Add files…", () => Add().Forget(), "file-up", "small"), Ui.Btn("Add my boxes", AddBoxes, "box", "small")];
 
     public DatabasePage()
     {
@@ -180,7 +180,7 @@ public sealed class DatabasePage : TablePage
         Layout(_search, Lists.Table<Entry>(F, () => _shown, double.NaN,
             new("", "40", (rf, r) => Parts.Mini(r.Pk.Species, r.Pk.Form, r.Pk.Context, r.Pk.IsShiny)), new("Nickname", "*", (rf, r) => Cell(r.Pk.Nickname)), new("Species", "*", (rf, r) => Cell(GameInfo.Strings.Species[r.Pk.Species])), new("Lv.", "40", (rf, r) => Cell(r.Pk.CurrentLevel.ToString(), "num")),
             new("Format", "70", (rf, r) => Cell(r.Pk.GetType().Name, "muted")), new("Moves", "2*", (rf, r) => Cell(Where(r.Pk), "small")), new("OT", "90", (rf, r) => Cell(r.Pk.OriginalTrainerName)),
-            new("", "76", (rf, r) => Ui.Hz(4, Ui.IconBtn("pencil", "Open", () => _ = Files.OpenPokemon(r.Pk.Clone()), "ghost small"), Ui.IconBtn("trash-2", "Delete", () => _ = Delete(r), "ghost small")))),
+            new("", "76", (rf, r) => Ui.Hz(4, Ui.IconBtn("pencil", "Open", () => Files.OpenPokemon(r.Pk.Clone()).Forget(), "ghost small"), Ui.IconBtn("trash-2", "Delete", () => Delete(r).Forget(), "ghost small")))),
             F.Label(() => _all.Count == 0 ? "Nothing here yet. Add .pk files, or copy everyone from your boxes." : $"{_shown.Count:N0} of {_all.Count:N0} Pokémon", "muted"));
     }
 

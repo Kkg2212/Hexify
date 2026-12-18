@@ -96,7 +96,7 @@ public sealed class StadiumTeams : SaveEditor<SAV_STADIUM>
             : Ui.Card(Ui.Row("Auto,*", 12, new SpriteView(SpriteArt.Of(pk.Species, pk.Form, pk.Gender, pk.IsShiny, context), 80, 64) { Zoom = 2.4 },
                 Ui.V(4, Ui.Txt(pk.Nickname, "strong"), Ui.Txt($"{GameInfo.Strings.Species[pk.Species]} · level {pk.CurrentLevel}", "muted small"),
                     Ui.Txt(string.Join(", ", pk.Moves.Where(m => m != 0).Select(m => GameInfo.Strings.Move[m])), "faint small wrap"),
-                    Ui.Btn("Open", () => _ = Files.OpenPokemon(pk.Clone()), "pencil", "small").Left().Named($"Open {pk.Nickname} {i + 1}")).Mid()));
+                    Ui.Btn("Open", () => Files.OpenPokemon(pk.Clone()).Forget(), "pencil", "small").Left().Named($"Open {pk.Nickname} {i + 1}")).Mid()));
         return Page(Ui.Section("Registered teams",
             Ui.Txt("Teams saved in Stadium's own lists. Open a Pokémon to look at it in the editor or copy it into a box.", "muted wrap"),
             Lists.MasterDetail(F, () => list,

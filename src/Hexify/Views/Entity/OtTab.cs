@@ -17,7 +17,7 @@ public static class OtTab
         var format = pk.Format;
 
         var ot = f.Text(() => ed.Pk.OriginalTrainerName, v => ed.Pk.OriginalTrainerName = v, pk.MaxStringLengthTrainer).Id("ot-name");
-        var otBytes = Ui.IconBtn("type", "Special characters and raw bytes", () => _ = TextBytesSheet.Show(ed, TextBytesSheet.Target.OT), "ghost small");
+        var otBytes = Ui.IconBtn("type", "Special characters and raw bytes", () => TextBytesSheet.Show(ed, TextBytesSheet.Target.OT).Forget(), "ghost small");
         var otGender = MainTab.GenderPicker(f, () => ed.Pk.OriginalTrainerGender, v => ed.Pk.OriginalTrainerGender = v);
         var mine = Ui.Btn("Use mine", () => ed.Change(p => ApplyTrainer(p, S.Sav)), "user", "small").Tip("Copy the trainer from this save file").Id("ot-use-mine");
 
@@ -28,7 +28,7 @@ public static class OtTab
                 f.Row("ID", IdRow(f, () => ed.Pk, format)),
                 pk is IRegionOrigin ? RegionRows(ed) : null),
             handler,
-            format >= 6 && pk is not PB7 ? EntityEditor.Group(Loc.T("Main.BTN_History", "Memories"), Ui.Btn("Edit", () => _ = MemorySheets.Memories(ed), "heart", "small").Id("edit-memories"),
+            format >= 6 && pk is not PB7 ? EntityEditor.Group(Loc.T("Main.BTN_History", "Memories"), Ui.Btn("Edit", () => MemorySheets.Memories(ed).Forget(), "heart", "small").Id("edit-memories"),
                 f.Label(() => MemorySheets.Summary(ed.Pk), "muted small wrap")) : null,
             S.Settings.Privacy.HideSecretDetails ? null : EntityEditor.Group("Identifiers",
                 format >= 6 ? ed.Row("Label_EncryptionConstant", "Encryption constant", Ui.Hz(6, f.Hex(() => ed.Pk.EncryptionConstant, v => ed.Pk.EncryptionConstant = (uint)v, 8, 104), Ui.IconBtn("shuffle", "New encryption constant", () => ed.Change(p => p.SetRandomEC()), "small"))) : null,
@@ -95,7 +95,7 @@ public static class OtTab
         }), "user", "small").Tip("Make this save's trainer the current owner");
         IReadOnlyList<ComboItem> languages = [new("None", 0), .. GameInfo.FilteredSources.Languages];
         return EntityEditor.Group(Loc.T("Main.GB_nOT", "Latest other trainer"), mine,
-            ed.Row("Label_PrevOT", "Name", Ui.Row("*,Auto,Auto", 6, name, Ui.IconBtn("type", "Special characters and raw bytes", () => _ = TextBytesSheet.Show(ed, TextBytesSheet.Target.HT), "ghost small"), f.When(gender, Has))),
+            ed.Row("Label_PrevOT", "Name", Ui.Row("*,Auto,Auto", 6, name, Ui.IconBtn("type", "Special characters and raw bytes", () => TextBytesSheet.Show(ed, TextBytesSheet.Target.HT).Forget(), "ghost small"), f.When(gender, Has))),
             ed.Pk is IHandlerLanguage ? f.When(ed.Row("L_LanguageHT", "Language", f.Pick(languages, () => ((IHandlerLanguage)ed.Pk).HandlingTrainerLanguage, v => ((IHandlerLanguage)ed.Pk).HandlingTrainerLanguage = (byte)v)), Has) : null,
             f.When(ed.Row("L_FriendshipHT", "Friendship", friendship.Left()), Has),
             f.When(ed.Row("L_CurrentHandler", "Held by", f.Pick(["Original trainer", "Other trainer"], () => ed.Pk.CurrentHandler & 1, v => ed.Pk.CurrentHandler = (byte)v)), Has));

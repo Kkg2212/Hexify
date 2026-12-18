@@ -99,7 +99,7 @@ public sealed class HallOfFame6Editor : SaveEditor<SAV6>
             Ui.Hz(8, Ui.Txt("Clear number", "muted"), f.Num(() => (decimal)Index(entry).ClearIndex, v => Touch(e => { var x = Index(e); x.ClearIndex = (uint)v; x.HasData = true; }), 0, HallOfFame6.MaxComplete, 70).Named("Clear number")),
             Ui.Hz(8, Ui.Txt("Date", "muted"), f.Date(() => { var x = Index(entry); return Date(x.Year, x.Month, x.Day); }, v => { if (v is { } d) Touch(e => { var x = Index(e); (x.Year, x.Month, x.Day, x.HasData) = ((uint)d.Year - 2000, (uint)d.Month, (uint)d.Day, true); }); }).W(140).Named("Date")),
             Ui.Btn("Use my party", () => f.Set(() => FromParty(entry)), "copy", "small"),
-            Ui.Btn("Copy as text", () => _ = Files.Copy(Text(entry), "Copied the team"), "clipboard-copy", "small"),
+            Ui.Btn("Copy as text", () => Files.Copy(Text(entry), "Copied the team").Forget(), "clipboard-copy", "small"),
             entry == 0 ? null : Ui.Btn("Delete", () => f.Set(() => Fame.ClearEntry(entry)), "trash-2", "small danger"));
         return Ui.V(14, head, f.When(Ui.Txt("This slot is empty. Copy your party here, or choose a Pokémon below.", "muted wrap"), () => !Index(entry).HasData),
             Ui.V(12, Enumerable.Range(0, HallOfFame6.PokeCount).Select(i => Card(f, entry, i))));

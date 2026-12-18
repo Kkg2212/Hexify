@@ -69,9 +69,9 @@ public sealed class Shell : Window
         // Top bar
         _undo = Ui.IconBtn("undo-2", "Undo", () => S.History.Undo()).Id("undo");
         _redo = Ui.IconBtn("redo-2", "Redo", () => S.History.Redo()).Id("redo");
-        _save = Ui.Btn("Save", () => _ = Files.Save(), "save", "primary").Id("save");
+        _save = Ui.Btn("Save", () => Files.Save().Forget(), "save", "primary").Id("save");
         _toggleEntity = Ui.IconBtn("panel-right", "Show or hide the Pokémon editor", () => { _entityHidden = !_entityHidden; UpdateEntityPanel(); });
-        var find = Ui.IconBtn("search", $"Find anything ({(mac ? "⌘" : "Ctrl+")}K)", () => _ = CommandPalette.Show(this)).Id("palette");
+        var find = Ui.IconBtn("search", $"Find anything ({(mac ? "⌘" : "Ctrl+")}K)", () => CommandPalette.Show(this).Forget()).Id("palette");
         var bar = new Border
         {
             Height = 60, Padding = new Thickness(20, 0, 16, 0),
@@ -178,7 +178,7 @@ public sealed class Shell : Window
         await Task.Run(Updater.CleanUp);
         // A release can come out while the app is open, so keep looking.
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(30) };
-        timer.Tick += (_, _) => { if (s.UpdateAutomatically && Updater.State is not (UpdateStatus.Available or UpdateStatus.Manual)) _ = Updater.Run(); };
+        timer.Tick += (_, _) => { if (s.UpdateAutomatically && Updater.State is not (UpdateStatus.Available or UpdateStatus.Manual)) Updater.Run().Forget(); };
         timer.Start();
         Closed += (_, _) => timer.Stop();
         if (s.UpdateAutomatically)
@@ -215,11 +215,11 @@ public sealed class Shell : Window
             action is null ? null : Ui.Btn(action, run!, null, "primary").Id("update-now"));
         _updateBar.Child = _updateHidden ? null : Updater.State switch
         {
-            UpdateStatus.Available => Bar("Update available", $"{next} is out. You have {Updater.Current.ToString(3)}. Hexify restarts by itself when it's done.", "Update now", () => _ = UpdateNow()),
+            UpdateStatus.Available => Bar("Update available", $"{next} is out. You have {Updater.Current.ToString(3)}. Hexify restarts by itself when it's done.", "Update now", () => UpdateNow().Forget()),
             UpdateStatus.Downloading => Bar($"Updating to {next}", Updater.Percent < 100 ? $"Downloading… {Updater.Percent}%" : "Getting ready to restart…"),
             UpdateStatus.Ready => Bar($"{next} is ready", "It installs when you close the app.", "Restart now", RestartToUpdate),
             UpdateStatus.Manual => Bar("Update available", $"{next} is out, but this copy can't replace itself. Download it and install it by hand.", "Download", () => OpenWeb(Updater.Update!.Page)),
-            UpdateStatus.Failed when _updateAccepted => Bar("The update didn't work", Updater.Problem ?? "", "Try again", () => _ = UpdateNow()),
+            UpdateStatus.Failed when _updateAccepted => Bar("The update didn't work", Updater.Problem ?? "", "Try again", () => UpdateNow().Forget()),
             _ => null,
         };
         _updateBar.IsVisible = _updateBar.Child is not null;
@@ -303,7 +303,7 @@ public sealed class Shell : Window
         {
             var (text, run) = Updater.State switch
             {
-                UpdateStatus.Available => ("Update now", () => _ = UpdateNow()),
+                UpdateStatus.Available => ("Update now", () => UpdateNow().Forget()),
                 UpdateStatus.Ready => ("Restart to update", RestartToUpdate),
                 _ => ("Download update", (Action)(() => OpenWeb(Updater.Update!.Page))),
             };
@@ -422,19 +422,19 @@ public sealed class Shell : Window
 
     private static IEnumerable<Control> SaveMenu()
     {
-        yield return Ui.Item("Open…", () => _ = Files.OpenDialog(), "folder-open", new KeyGesture(Key.O, Cmd));
+        yield return Ui.Item("Open…", () => Files.OpenDialog().Forget(), "folder-open", new KeyGesture(Key.O, Cmd));
         var recent = S.Settings.Startup.RecentlyLoaded.Where(File.Exists).Take(8).ToList();
         if (recent.Count != 0)
-            yield return Ui.Sub("Open recent", "history", recent.Select(p => (Control)Ui.Item($"{Path.GetFileName(p)}   ({Path.GetFileName(Path.GetDirectoryName(p))})", () => _ = Files.OpenPath(p))));
+            yield return Ui.Sub("Open recent", "history", recent.Select(p => (Control)Ui.Item($"{Path.GetFileName(p)}   ({Path.GetFileName(Path.GetDirectoryName(p))})", () => Files.OpenPath(p).Forget())));
         yield return Ui.Sep();
-        yield return Ui.Item("Save", () => _ = Files.Save(), "save", new KeyGesture(Key.S, Cmd), S.HasRealSave);
-        yield return Ui.Item("Save a copy as…", () => _ = Files.SaveAs(), "save-all", new KeyGesture(Key.S, Cmd | KeyModifiers.Shift), S.HasRealSave);
-        yield return Ui.Item("Copy the original file…", () => _ = Files.ExportBackup(), "archive", enabled: S.HasRealSave);
+        yield return Ui.Item("Save", () => Files.Save().Forget(), "save", new KeyGesture(Key.S, Cmd), S.HasRealSave);
+        yield return Ui.Item("Save a copy as…", () => Files.SaveAs().Forget(), "save-all", new KeyGesture(Key.S, Cmd | KeyModifiers.Shift), S.HasRealSave);
+        yield return Ui.Item("Copy the original file…", () => Files.ExportBackup().Forget(), "archive", enabled: S.HasRealSave);
         yield return Ui.Sep();
-        yield return Ui.Item("Check every Pokémon", () => _ = HomePage.CheckAll(), "shield-check", enabled: S.HasRealSave);
+        yield return Ui.Item("Check every Pokémon", () => HomePage.CheckAll().Forget(), "shield-check", enabled: S.HasRealSave);
         yield return Ui.Item("Show in folder", () => Reveal(S.Sav.Metadata.FilePath), "folder", enabled: S.HasRealSave);
-        yield return Ui.Item("Open as another game…", () => _ = Troubleshoot.ForceLoad(), "wrench");
-        yield return Ui.Item("Open data from the clipboard (hex)", () => _ = Troubleshoot.HexImport(), "binary");
+        yield return Ui.Item("Open as another game…", () => Troubleshoot.ForceLoad().Forget(), "wrench");
+        yield return Ui.Item("Open data from the clipboard (hex)", () => Troubleshoot.HexImport().Forget(), "binary");
     }
 
     /// <summary>Opens Finder, Explorer or the file manager at a path.</summary>
@@ -487,17 +487,17 @@ public sealed class Shell : Window
         bool typing = FocusManager?.GetFocusedElement() is TextBox;
         Action? run = (e.Key, cmd, shift) switch
         {
-            (Key.O, true, false) => () => _ = Files.OpenDialog(),
-            (Key.S, true, false) => () => _ = Files.Save(),
-            (Key.S, true, true) => () => _ = Files.SaveAs(),
+            (Key.O, true, false) => () => Files.OpenDialog().Forget(),
+            (Key.S, true, false) => () => Files.Save().Forget(),
+            (Key.S, true, true) => () => Files.SaveAs().Forget(),
             (Key.Z, true, false) when !typing => S.History.Undo,
             (Key.Z, true, true) when !typing => S.History.Redo,
             (Key.Y, true, false) when !typing => S.History.Redo,
-            (Key.K, true, false) => () => _ = CommandPalette.Show(this),
-            (Key.P, true, false) => () => _ = CommandPalette.Show(this),
-            (Key.Enter, true, false) => () => _ = _editor.Apply(),
-            (Key.T, true, false) => () => _ = Files.ImportShowdown(),
-            (Key.T, true, true) => () => _ = Files.CopyShowdown([_editor.PreparePKM()]),
+            (Key.K, true, false) => () => CommandPalette.Show(this).Forget(),
+            (Key.P, true, false) => () => CommandPalette.Show(this).Forget(),
+            (Key.Enter, true, false) => () => _editor.Apply().Forget(),
+            (Key.T, true, false) => () => Files.ImportShowdown().Forget(),
+            (Key.T, true, true) => () => Files.CopyShowdown([_editor.PreparePKM()]).Forget(),
             (Key.OemComma, true, false) => () => Navigate("settings"),
             (Key.D1, true, false) => () => Navigate("home"),
             (Key.D2, true, false) => () => Navigate("boxes"),
@@ -540,13 +540,13 @@ public sealed class Shell : Window
         }
         return
         [
-            Top("File", I("Open…", () => _ = Files.OpenDialog(), Key.O), new NativeMenuItemSeparator(), I("Save", () => _ = Files.Save(), Key.S), I("Save a Copy As…", () => _ = Files.SaveAs(), Key.S, KeyModifiers.Meta | KeyModifiers.Shift), I("Copy the Original File…", () => _ = Files.ExportBackup()),
-                new NativeMenuItemSeparator(), I("Save Pokémon as File…", () => _ = Files.SavePokemon(_editor.PreparePKM()))),
-            Top("Edit", I("Undo", S.History.Undo), I("Redo", S.History.Redo), new NativeMenuItemSeparator(), I("Import Showdown Set", () => _ = Files.ImportShowdown(), Key.T), I("Copy as Showdown Set", () => _ = Files.CopyShowdown([_editor.PreparePKM()]), Key.T, KeyModifiers.Meta | KeyModifiers.Shift),
-                I("Copy Party as Showdown Sets", () => _ = Files.CopyShowdown([.. S.Sav.HasParty ? S.Sav.PartyData : []])), I("Copy Box as Showdown Sets", () => _ = Files.CopyShowdown(S.Sav.HasBox ? S.Sav.GetBoxData(S.Sav.CurrentBox) : []))),
-            Top("Data", I("Import Folder of Pokémon…", () => _ = Files.LoadBoxes()), I("Export Pokémon as Files…", () => { if (S.Sav.HasBox) _ = BoxExportSheet.Show(S.Sav.CurrentBox); }), new NativeMenuItemSeparator(), I("Pokémon Database", () => Navigate("db"), Key.D4), I("Encounters", () => Navigate("encounters"), Key.D5), I("Mystery Gifts", () => Navigate("giftdb")),
+            Top("File", I("Open…", () => Files.OpenDialog().Forget(), Key.O), new NativeMenuItemSeparator(), I("Save", () => Files.Save().Forget(), Key.S), I("Save a Copy As…", () => Files.SaveAs().Forget(), Key.S, KeyModifiers.Meta | KeyModifiers.Shift), I("Copy the Original File…", () => Files.ExportBackup().Forget()),
+                new NativeMenuItemSeparator(), I("Save Pokémon as File…", () => Files.SavePokemon(_editor.PreparePKM()).Forget())),
+            Top("Edit", I("Undo", S.History.Undo), I("Redo", S.History.Redo), new NativeMenuItemSeparator(), I("Import Showdown Set", () => Files.ImportShowdown().Forget(), Key.T), I("Copy as Showdown Set", () => Files.CopyShowdown([_editor.PreparePKM()]).Forget(), Key.T, KeyModifiers.Meta | KeyModifiers.Shift),
+                I("Copy Party as Showdown Sets", () => Files.CopyShowdown([.. S.Sav.HasParty ? S.Sav.PartyData : []]).Forget()), I("Copy Box as Showdown Sets", () => Files.CopyShowdown(S.Sav.HasBox ? S.Sav.GetBoxData(S.Sav.CurrentBox) : []).Forget())),
+            Top("Data", I("Import Folder of Pokémon…", () => Files.LoadBoxes().Forget()), I("Export Pokémon as Files…", () => { if (S.Sav.HasBox) BoxExportSheet.Show(S.Sav.CurrentBox).Forget(); }), new NativeMenuItemSeparator(), I("Pokémon Database", () => Navigate("db"), Key.D4), I("Encounters", () => Navigate("encounters"), Key.D5), I("Mystery Gifts", () => Navigate("giftdb")),
                 new NativeMenuItemSeparator(), I("Batch Editor", () => Navigate("batch")), I("Box Report", () => Navigate("report"))),
-            Top("View", I("Find Anything…", () => _ = CommandPalette.Show(this), Key.K), new NativeMenuItemSeparator(), I("Overview", () => Navigate("home"), Key.D1), I("Boxes", () => Navigate("boxes"), Key.D2), I("All Tools", () => Navigate("tools"), Key.D3), new NativeMenuItemSeparator(), I("Settings", () => Navigate("settings"), Key.OemComma)),
+            Top("View", I("Find Anything…", () => CommandPalette.Show(this).Forget(), Key.K), new NativeMenuItemSeparator(), I("Overview", () => Navigate("home"), Key.D1), I("Boxes", () => Navigate("boxes"), Key.D2), I("All Tools", () => Navigate("tools"), Key.D3), new NativeMenuItemSeparator(), I("Settings", () => Navigate("settings"), Key.OemComma)),
         ];
     }
 

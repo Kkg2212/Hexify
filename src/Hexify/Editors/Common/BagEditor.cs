@@ -202,7 +202,7 @@ public sealed class BagEditor : SaveEditor
         bool usual = pouch.Type is not (InventoryType.PCItems or InventoryType.FreeSpace) || Sav is SAV8LA || Session.HaX;
         if (usual)
         {
-            yield return Ui.Item($"Every item, {Math.Max(1, pouch.MaxCount - 4):N0} each", () => _ = GiveAll(pouch, Math.Max(1, pouch.MaxCount - 4)), "sparkles");
+            yield return Ui.Item($"Every item, {Math.Max(1, pouch.MaxCount - 4):N0} each", () => GiveAll(pouch, Math.Max(1, pouch.MaxCount - 4)).Forget(), "sparkles");
             yield return Ui.Item("Every item, choose how many…", async () => { if (int.TryParse(await Dialogs.Input("How many of each?", $"Up to {pouch.MaxCount:N0}.", "99"), out var n)) await GiveAll(pouch, n); }, "list-checks");
             yield return Ui.Item("Set the count of items you have…", async () => { if (int.TryParse(await Dialogs.Input("How many of each?", $"Up to {pouch.MaxCount:N0}.", "99"), out var n)) Do(() => { pouch.ModifyAllCount(_bag, n); Store(); }); }, "hash");
             yield return Ui.Sep();

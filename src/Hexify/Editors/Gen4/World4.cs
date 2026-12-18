@@ -333,10 +333,10 @@ public sealed class BattleVideos4 : SaveEditor<SAV4>
             var players = Enumerable.Range(0, BattleVideo4.TrainerCount).Where(t => teams[t].Length != 0 || t < 2).Select(t =>
                 (Control)Ui.Section(names[t] is { Length: > 0 } n ? n : teams[t].FirstOrDefault()?.OriginalTrainerName is { Length: > 0 } o ? o : $"Player {t + 1}",
                     teams[t].Length == 0 ? Ui.Txt("No Pokémon", "faint") : Ui.V(6, teams[t].Select(pk => (Control)Ui.Row("*,Auto", 8, Parts.Mon(pk.Species, pk.Form, pk.IsShiny, EntityContext.Gen4, pk.Nickname, $"Level {pk.CurrentLevel}"),
-                        Ui.Btn("Open", () => _ = Files.OpenPokemon(pk.Clone()), "pencil", "small"))))));
+                        Ui.Btn("Open", () => Files.OpenPokemon(pk.Clone()).Forget(), "pencil", "small"))))));
             return Ui.V(12,
                 Ui.Hz(8, Ui.Chip(video.ChecksumValid ? "Checksum valid" : "Checksum invalid", video.ChecksumValid ? "ok" : "bad"), Ui.Txt($"Block 0x{video.BlockID:X4}", "faint small").Mid()),
-                Ui.Hz(8, Ui.Btn("Import…", () => _ = Import(i), "file-up", "small"), Ui.Btn("Export…", () => _ = Files.SaveBytes("Export battle video", $"{PathUtil.CleanFileName(video.GetName())}.{BattleVideo4.Extension}", BattleVideo4.Extension, Data.GetBattleVideo(i)!.Data.ToArray()), "file-down", "small")),
+                Ui.Hz(8, Ui.Btn("Import…", () => Import(i).Forget(), "file-up", "small"), Ui.Btn("Export…", () => Files.SaveBytes("Export battle video", $"{PathUtil.CleanFileName(video.GetName())}.{BattleVideo4.Extension}", BattleVideo4.Extension, Data.GetBattleVideo(i)!.Data.ToArray()).Forget(), "file-down", "small")),
                 Ui.Cols(2, 10, players));
         }
         return Page(Ui.Section("Battle videos", Ui.Txt("Videos recorded at the Battle Frontier and in Wi-Fi battles.", "muted wrap"),
@@ -381,7 +381,7 @@ public sealed class Region4 : SaveEditor<SAV4>
         return Page(Ui.Section("Korean or international save",
             Ui.Txt("Korean copies of the game mark their saves differently. Switch this to move a save between a Korean cartridge and a Japanese, American or European one.", "muted wrap"),
             F.Row("This save is for", F.Label(() => Korean() ? "Korean games" : "Japanese, American and European games", "strong")),
-            Ui.Btn("Switch", () => _ = Switch(), "shuffle", "small").Left().Id("g4-korean")));
+            Ui.Btn("Switch", () => Switch().Forget(), "shuffle", "small").Left().Id("g4-korean")));
     }
 
     private async Task Switch()

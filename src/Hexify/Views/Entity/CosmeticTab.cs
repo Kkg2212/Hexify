@@ -19,7 +19,7 @@ public static class CosmeticTab
             MarkingRow(ed),
             RibbonSection(ed),
             pk is ISuperTrainRegimen && pk.Format is 6 or 7 && pk is not PB7
-                ? EntityEditor.Group(Loc.T("Main.BTN_Medals", "Super Training"), Ui.Btn("Edit", () => _ = MemorySheets.SuperTraining(ed), "medal", "small"),
+                ? EntityEditor.Group(Loc.T("Main.BTN_Medals", "Super Training"), Ui.Btn("Edit", () => MemorySheets.SuperTraining(ed).Forget(), "medal", "small"),
                     f.Label(() => ed.Pk is ISuperTrainRegimen s ? $"{Enumerable.Range(0, SuperTrainRegimenExtensions.CountRegimen).Count(s.GetRegimenState)} of {SuperTrainRegimenExtensions.CountRegimen} regimens completed" : "", "muted small"))
                 : null,
             pk is IContestStats ? ContestSection(ed) : null,
@@ -85,7 +85,7 @@ public static class CosmeticTab
             if (p.Children.Count == 0)
                 p.Children.Add(Ui.Txt("None", "faint small"));
         });
-        return EntityEditor.Group(Loc.T("Main.BTN_Ribbons", "Ribbons"), Ui.Btn("Edit", () => _ = RibbonSheet.Show(ed), "award", "small").Id("edit-ribbons"), shown);
+        return EntityEditor.Group(Loc.T("Main.BTN_Ribbons", "Ribbons"), Ui.Btn("Edit", () => RibbonSheet.Show(ed).Forget(), "award", "small").Id("edit-ribbons"), shown);
     }
 
     // Contest stats

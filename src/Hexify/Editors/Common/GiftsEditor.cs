@@ -64,7 +64,7 @@ public sealed class GiftsEditor : SaveEditor
     public override IEnumerable<Control> Actions =>
     [
         Ui.Btn("Add from database", () => Files.GoTo("giftdb"), "gift", "small"),
-        Ui.Btn("Import card…", () => _ = Import(), "file-up", "small").Id("gift-import"),
+        Ui.Btn("Import card…", () => Import().Forget(), "file-up", "small").Id("gift-import"),
     ];
 
     public override Control Build()
@@ -99,9 +99,9 @@ public sealed class GiftsEditor : SaveEditor
             return Ui.Section("Card", Ui.Txt("This slot is empty. Import a card, drop a file here, or pick one from the Mystery Gift database.", "muted wrap"));
         var lines = string.Join('\n', g.GetDescription());
         var buttons = Ui.Wrap(6,
-            g.IsEntity ? Ui.Btn("Open Pokémon", () => _ = Files.OpenPokemon(g.ConvertToPKM(Sav)), "pencil", "small") : null,
-            Ui.Btn("Save as file…", () => _ = Files.SaveBytes("Save card", g.FileName, g.Extension.TrimStart('.'), g.Write().ToArray()), "file-down", "small"),
-            Ui.Btn("QR code", () => _ = GiftQr.Show(g), "qr-code", "small"),
+            g.IsEntity ? Ui.Btn("Open Pokémon", () => Files.OpenPokemon(g.ConvertToPKM(Sav)).Forget(), "pencil", "small") : null,
+            Ui.Btn("Save as file…", () => Files.SaveBytes("Save card", g.FileName, g.Extension.TrimStart('.'), g.Write().ToArray()).Forget(), "file-down", "small"),
+            Ui.Btn("QR code", () => GiftQr.Show(g).Forget(), "qr-code", "small"),
             Ui.Btn("Remove", () => Remove(_selected), "trash-2", "small danger"));
         Control? used = g is WR7 ? null : Ui.Hz(8, Ui.Txt("Already collected", "muted"), Toggle(g));
         return Ui.Section(g.CardHeader, Ui.Hz(14, Ui.Img(Sprite.Gift(g), 108, 90), used), new SelectableTextBlock { Text = lines, TextWrapping = Avalonia.Media.TextWrapping.Wrap, LineHeight = 20 }, buttons);
@@ -163,7 +163,7 @@ public sealed class GiftsEditor : SaveEditor
     }
 
     /// <summary>Adds a card from outside this page, as one undo step.</summary>
-    public static void AddToSave(DataMysteryGift gift) => S.Edit($"Add {gift.CardTitle}", () => { var e = new GiftsEditor(); e._album = e.Load(); _ = e.Place(gift, 0); });
+    public static void AddToSave(DataMysteryGift gift) => S.Edit($"Add {gift.CardTitle}", () => { var e = new GiftsEditor(); e._album = e.Load(); e.Place(gift, 0).Forget(); });
 
     /// <summary>Checks and stores a gift. Follows PKHeX's slot rules, including Generation 4's separate card kinds.</summary>
     public async Task<bool> Place(DataMysteryGift gift, int index)
@@ -213,6 +213,6 @@ public static class GiftQr
         var size = Math.Min(360, bmp.PixelSize.Width / 2.0);
         var img = Ui.Img(bmp, size, size).Center().Named("QR code");
         Avalonia.Media.RenderOptions.SetBitmapInterpolationMode(img, Avalonia.Media.Imaging.BitmapInterpolationMode.None);
-        await Dialogs.Sheet("Mystery Gift QR code", Ui.V(12, img, Ui.Txt(g.CardTitle, "center muted").Center()), 460, "qr-code", Ui.Btn("Save PNG", () => _ = Files.SaveBytes("Save QR code", $"{g.CardTitle}.png", "png", png), "file-down"));
+        await Dialogs.Sheet("Mystery Gift QR code", Ui.V(12, img, Ui.Txt(g.CardTitle, "center muted").Center()), 460, "qr-code", Ui.Btn("Save PNG", () => Files.SaveBytes("Save QR code", $"{g.CardTitle}.png", "png", png).Forget(), "file-down"));
     }
 }

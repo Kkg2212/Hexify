@@ -99,6 +99,7 @@ public sealed class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        Services.Errors.Install();
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             Startup(desktop.Args ?? []);

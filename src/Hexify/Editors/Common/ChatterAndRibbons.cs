@@ -19,9 +19,9 @@ public sealed class ChatterEditor : SaveEditor
             F.Row("Confusion chance", F.Label(() => $"{Chatter.ConfusionChance}%", "strong num")),
             Ui.Wrap(8,
                 F.EnabledWhen(Ui.Btn("Play", Play, "play", "small"), HasSound),
-                Ui.Btn("Import PCM…", () => _ = Import(), "file-up", "small"),
-                Ui.Btn("Export PCM…", () => _ = Files.SaveBytes("Export recording", "Recording.pcm", "pcm", Chatter.Recording.ToArray()), "file-down", "small"),
-                Ui.Btn("Export WAV…", () => _ = Files.SaveBytes("Export recording", "Recording.wav", "wav", ToWav(Chatter.Recording)), "file-down", "small"))));
+                Ui.Btn("Import PCM…", () => Import().Forget(), "file-up", "small"),
+                Ui.Btn("Export PCM…", () => Files.SaveBytes("Export recording", "Recording.pcm", "pcm", Chatter.Recording.ToArray()).Forget(), "file-down", "small"),
+                Ui.Btn("Export WAV…", () => Files.SaveBytes("Export recording", "Recording.wav", "wav", ToWav(Chatter.Recording)).Forget(), "file-down", "small"))));
     }
 
     private void Play()

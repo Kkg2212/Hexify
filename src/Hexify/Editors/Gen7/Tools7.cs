@@ -196,7 +196,7 @@ public sealed class FestivalPlaza7 : SaveEditor<SAV7>
         PKM[] Team() => [Data.GetStoredSlot(Data.Data[0x6C200..]), Data.GetPartySlot(Data.Data[0x6C2E8..]), Data.GetPartySlot(Data.Data[0x6C420..])];
         var team = Ui.V(8, Enumerable.Range(0, 3).Select(n => (Control)Ui.Row("*,Auto", 8,
             F.Track(new ContentControl(), c => { var pk = Team()[n]; c.Content = pk.Species == 0 ? Ui.Txt("Empty", "faint") : Parts.Mon(pk.Species, pk.Form, pk.IsShiny, EntityContext.Gen7, pk.Nickname, $"Level {pk.CurrentLevel}"); }),
-            F.When(Ui.Btn("Open", () => _ = Files.OpenPokemon(Team()[n].Clone()), "pencil", "small").Named($"Open agency Pokémon {n + 1}"), () => Team()[n].Species != 0))));
+            F.When(Ui.Btn("Open", () => Files.OpenPokemon(Team()[n].Clone()).Forget(), "pencil", "small").Named($"Open agency Pokémon {n + 1}"), () => Team()[n].Species != 0))));
         return Ui.Section("Battle Agency",
             F.Row("Grade", F.Num(() => (U16(Grade) >> 6) & 0x3F, v => SetU16(Grade, (U16(Grade) & ~(0x3F << 6)) | ((v & 0x3F) << 6)), 0, 63, 80)),
             F.Row("Wins in a row", F.Num(() => (U16(Grade) >> 12) & 0xF, v => SetU16(Grade, (U16(Grade) & 0x0FFF) | ((v & 0xF) << 12)), 0, 15, 80)),

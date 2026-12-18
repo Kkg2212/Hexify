@@ -34,8 +34,28 @@ public static class Ux
 
     private static string FindRoot([CallerFilePath] string path = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path)!, "..", ".."));
 
-    public static Task Run(Func<Task> action) => Session.Dispatch(async () => { await action(); return true; }, CancellationToken.None);
-    public static Task Run(Action action) => Session.Dispatch(action, CancellationToken.None);
+    // Errors Hexify catches and shows (instead of closing or ignoring them) fail the test that caused them.
+    private static readonly List<Exception> Caught = Watch();
+    private static List<Exception> Watch()
+    {
+        // The app installs the catching itself, on the interface thread.
+        var list = new List<Exception>();
+        Services.Errors.Reported += list.Add;
+        return list;
+    }
+
+    private static void Check()
+    {
+        if (Caught.Count == 0)
+            return;
+        var all = string.Join("\n\n", Caught);
+        int n = Caught.Count;
+        Caught.Clear();
+        throw new Xunit.Sdk.XunitException($"Hexify reported {n} error(s):\n{all}");
+    }
+
+    public static Task Run(Func<Task> action) => Session.Dispatch(async () => { Caught.Clear(); await action(); Dispatcher.UIThread.RunJobs(); Check(); return true; }, CancellationToken.None);
+    public static Task Run(Action action) => Session.Dispatch(() => { Caught.Clear(); action(); Dispatcher.UIThread.RunJobs(); Check(); }, CancellationToken.None);
 
     /// <summary>Lets queued layout, data loading and rendering finish.</summary>
     public static async Task Settle(int rounds = 3)

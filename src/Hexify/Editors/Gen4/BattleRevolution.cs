@@ -36,17 +36,17 @@ public sealed class BattlePasses4 : SaveEditor<SAV4BR>
             return Ui.Row("*,Auto", 8,
                 mf.Track(new ContentControl(), c => { var pk = Mon(); c.Content = pk.Species == 0 ? Ui.Txt("Empty", "faint") : Parts.Mon(pk.Species, pk.Form, pk.IsShiny, EntityContext.Gen4, pk.Nickname, $"Level {pk.CurrentLevel}"); }),
                 Ui.Hz(6,
-                    mf.When(Ui.Btn("Open", () => _ = Files.OpenPokemon(Mon()), "pencil", "small").Named($"Open member {n + 1}"), () => Mon().Species != 0),
-                    Ui.Btn("Use the editor's", () => _ = SetMember(mf, i, n), "arrow-down", "small").Named($"Set member {n + 1}").Tip("Put the Pokémon open in the editor here"),
+                    mf.When(Ui.Btn("Open", () => Files.OpenPokemon(Mon()).Forget(), "pencil", "small").Named($"Open member {n + 1}"), () => Mon().Species != 0),
+                    Ui.Btn("Use the editor's", () => SetMember(mf, i, n).Forget(), "arrow-down", "small").Named($"Set member {n + 1}").Tip("Put the Pokémon open in the editor here"),
                     mf.When(Ui.Btn(null, () => mf.Set(() => P().DeletePartySlot(n)), "trash-2", "small").Named($"Remove member {n + 1}").Tip("Remove"), () => Mon().Species != 0)));
         }
         var team = Ui.Section("Team", Ui.V(8, Enumerable.Range(0, BattlePass.Count).Select(n => Member(f, n))));
         var actions = Ui.Wrap(6,
-            Ui.Btn("Import…", () => _ = Import(f, i), "file-up", "small"),
-            Ui.Btn("Export…", () => _ = Files.SaveBytes("Export Battle Pass", $"{PathUtil.CleanFileName(P().Name is { Length: > 0 } n ? n : "Trainer")}.bin", "bin", P().Data.ToArray()), "file-down", "small"),
+            Ui.Btn("Import…", () => Import(f, i).Forget(), "file-up", "small"),
+            Ui.Btn("Export…", () => Files.SaveBytes("Export Battle Pass", $"{PathUtil.CleanFileName(P().Name is { Length: > 0 } n ? n : "Trainer")}.bin", "bin", P().Data.ToArray()).Forget(), "file-down", "small"),
             i > 0 ? Ui.Btn("Move up", () => { f.Set(() => Data.BattlePasses.Swap(i, i - 1)); }, "arrow-up", "small") : null,
             i < count - 1 ? Ui.Btn("Move down", () => { f.Set(() => Data.BattlePasses.Swap(i, i + 1)); }, "arrow-down", "small") : null,
-            Ui.Btn("Delete", () => _ = Delete(f, i), "trash-2", "small danger"));
+            Ui.Btn("Delete", () => Delete(f, i).Forget(), "trash-2", "small danger"));
         return Ui.V(14, actions, team, Ui.Section("Pass details", PropertyPanel.Build(f, () => P(), null, 0, "", 190)));
     }
 
@@ -60,8 +60,7 @@ public sealed class BattlePasses4 : SaveEditor<SAV4BR>
 
     private async Task SetMember(Form f, int pass, int n)
     {
-        var pk = SlotActions.Editor.PreparePKM();
-        if (pk.Species == 0)
+        if (SlotActions.Editor?.PreparePKM() is not { Species: > 0 } pk)
         {
             await Dialogs.Alert("Open a Pokémon in the editor first");
             return;

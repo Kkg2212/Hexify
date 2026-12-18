@@ -28,7 +28,7 @@ public static class MainTab
         // Name
         var nick = f.Text(() => ed.Pk.Nickname, v => Rename(ed, v), ed.Pk.MaxStringLengthNickname).Id("nickname");
         var isNick = f.Toggle(null, () => ed.Pk.IsNicknamed, v => SetNicknamed(ed, v)).Tip("On when the name is a nickname rather than the species name");
-        var special = Ui.IconBtn("type", "Special characters and raw bytes", () => _ = TextBytesSheet.Show(ed, TextBytesSheet.Target.Nickname), "ghost small");
+        var special = Ui.IconBtn("type", "Special characters and raw bytes", () => TextBytesSheet.Show(ed, TextBytesSheet.Target.Nickname).Forget(), "ghost small");
         var nickRow = Ui.Row("*,Auto,Auto", 6, nick, special, isNick);
         var glyphs = f.Track(Ui.Txt("", "warn small wrap"), t =>
         {
@@ -111,7 +111,7 @@ public static class MainTab
         var prompt = Ui.Card(Ui.Hz(8, Ui.Ico("plus", 18), Ui.Txt("Create a Pokémon", "h3")),
             Ui.Txt("Choose a species above and edit its details. Add places it in the selected slot. Save writes your changes to the file.", "muted wrap"),
             Ui.Txt("Already copied a Pokémon? Use Paste below or drop a Pokémon file onto the slot.", "muted small wrap"),
-            Ui.Btn("Import Showdown set", () => _ = Files.ImportShowdown(), "clipboard-paste").Left());
+            Ui.Btn("Import Showdown set", () => Files.ImportShowdown().Forget(), "clipboard-paste").Left());
         return Ui.V(10, ed.Row("Label_Species", "Species", species),
             f.When(prompt, () => ed.Pk.Species == 0), f.When(details, () => ed.Pk.Species != 0));
     }
