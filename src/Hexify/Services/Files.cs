@@ -198,22 +198,31 @@ public static class Files
     {
         var sav = S.Sav;
         var data = set.Data;
-        bool all = sav.GetPCBinary().Length == data.Length, one = !all && sav.GetBoxBinary(sav.CurrentBox).Length == data.Length;
-        if (!all && !one)
+        var box = sav.CurrentBox;
+        bool all = data.Length == sav.SlotCount * sav.SIZE_BOXSLOT;
+        if (!sav.HasBox || !all && (data.Length != sav.BoxSlotCount * sav.SIZE_BOXSLOT || (uint)box >= sav.BoxCount))
         {
             await Dialogs.Error("This box data is from a different game", string.Format(MsgSaveCurrentGeneration, sav.Generation));
             return true;
         }
-        var target = all ? "every box" : S.BoxName(sav.CurrentBox);
-        if (!await Dialogs.Confirm("Replace box contents?", $"This file replaces everything in {target}.", "Replace", danger: true))
+        var target = all ? "every box" : S.BoxName(box);
+        if (!await Dialogs.Confirm("Replace box contents?", $"This file replaces everything in {target}.", "Replace", danger: true)
+            || !ReferenceEquals(sav, S.Sav))
             return true;
-        if (all ? sav.IsAnySlotLockedInBox(0, sav.BoxCount - 1) : sav.IsAnySlotLockedInBox(sav.CurrentBox, sav.CurrentBox))
+        var boxes = Enumerable.Range(all ? 0 : box, all ? sav.BoxCount : 1);
+        if (boxes.Any(b => SlotActions.IsProtectedBox(sav, b)))
         {
-            await Dialogs.Error("Some slots are locked", all ? MsgSaveBoxImportPCFailBattle : MsgSaveBoxImportBoxFailBattle);
+            await Dialogs.Error("Some slots are protected", "The import would replace a protected Pokémon. No boxes were changed.");
             return true;
         }
-        S.Edit($"Replace {target}", () => { if (all) sav.SetPCBinary(data.Span); else sav.SetBoxBinary(data.Span, sav.CurrentBox); });
-        Dialogs.Toast($"Replaced {target}", "check", "Undo", S.History.UndoCurrent());
+        bool accepted = false;
+        bool changed = S.Edit($"Replace {target}", () => accepted = all ? sav.SetPCBinary(data.Span) : sav.SetBoxBinary(data.Span, box));
+        if (!accepted)
+            await Dialogs.Error("Couldn't replace box contents", "The game rejected this box data.");
+        else if (changed)
+            Dialogs.Toast($"Replaced {target}", "check", "Undo", S.History.UndoCurrent());
+        else
+            Dialogs.Toast("Box contents are unchanged.", "info");
         return true;
     }
 
@@ -399,9 +408,38 @@ public static class Files
             }
         }
         S.FlushPage?.Invoke();
-        if (S.Sav is IStorageCleanup b && b.FixStoragePreWrite())
-            S.ReloadAll();
         return true;
+    }
+
+    // Packing storage moves Pokémon out from under the editor, drafts and slot undo records.
+    // Only pack the exported bytes, even if the write is cancelled or fails.
+    private static byte[] ExportData(SaveFile sav, BinaryExportSetting flags, out int? packedCount)
+    {
+        packedCount = null;
+        if (sav is SAV7b letsGo)
+        {
+            var copy = (SAV7b)letsGo.Clone();
+            // An already packed list needs only its length updated, with no change to slot indices.
+            if (!copy.FixStoragePreWrite())
+                packedCount = copy.Storage.Count;
+            return copy.Write(flags).ToArray();
+        }
+        if (sav is not IStorageCleanup storage)
+            return sav.Write(flags).ToArray();
+
+        // Stadium's original byte order is known only to the loaded instance.
+        var before = sav.Data.ToArray();
+        bool edited = sav.State.Edited;
+        try
+        {
+            storage.FixStoragePreWrite();
+            return sav.Write(flags).ToArray();
+        }
+        finally
+        {
+            before.CopyTo(sav.Data);
+            sav.State.Edited = edited;
+        }
     }
 
     internal static async Task<bool> Write(string path)
@@ -416,7 +454,7 @@ public static class Files
                 && await Dialogs.Ask("This file changed outside Hexify", $"The game or another program wrote to {Path.GetFileName(path)} after you opened it. Replacing it loses those changes. To keep both, cancel and use Save a copy as.", ["Cancel", "Replace the file"], icon: "triangle-alert") != 1)
                 return false;
             var flags = sav.Metadata.GetSuggestedFlags(Path.GetExtension(path.AsSpan()));
-            var data = sav.Write(flags).ToArray();
+            var data = ExportData(sav, flags, out var packedCount);
             var source = sav.Metadata.FilePath;
             bool changed = false;
             void OnTouched() => changed = true;
@@ -431,6 +469,8 @@ public static class Files
                 Dialogs.Toast("Exported the earlier version. Newer changes are still unsaved.", "info");
                 return false;
             }
+            if (packedCount is int count && sav is SAV7b letsGo)
+                letsGo.Storage.Count = count;
             SetPath(sav, path);
             S.FileHash = written;
             S.MarkSaved();
@@ -540,7 +580,13 @@ public static class Files
             return;
         if (!ReferenceEquals(sav, S.Sav)) return;
         var pk = SlotActions.Editor.PreparePKM();
-        pk.ApplySetDetails(set);
+        try { pk.ApplySetDetails(set); }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentOutOfRangeException)
+        {
+            // Impossible requests, such as a shiny that can't keep the set's nature, used to loop forever.
+            await Dialogs.Error("Couldn't use this set", "Part of it isn't possible for this Pokémon in this game, such as being shiny with this nature, gender or form.");
+            return;
+        }
         SlotActions.Editor.PopulateFields(pk);
         Dialogs.Toast($"Loaded {GameInfo.Strings.Species[set.Species]}", "clipboard-paste");
     }

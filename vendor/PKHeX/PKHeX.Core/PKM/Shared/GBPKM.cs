@@ -162,6 +162,8 @@ public abstract class GBPKM : PKM
                 return;
             if (Form == value)
                 return;
+            // Hexify, 2026-12-18: batch edits can request an impossible Unown letter.
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(value, (byte)26);
             var rnd = Util.Rand;
             do DV16 = (ushort)rnd.Next();
             while (Form != value);

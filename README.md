@@ -68,7 +68,7 @@ Copyright (C) 2026 Hexify contributors. Hexify is free software under the [GNU G
 
 Hexify is an independent project built on the work of others:
 
-- **[PKHeX](https://github.com/kwsch/PKHeX)** by Kaphotics and contributors (GPL-3.0-or-later): the engine in `vendor/PKHeX`, unmodified, and the images and translations. Parts of Hexify's interface and image code are adapted from PKHeX's, and have been changed since December 2026.
+- **[PKHeX](https://github.com/kwsch/PKHeX)** by Kaphotics and contributors (GPL-3.0-or-later): the engine in `vendor/PKHeX` (local fixes listed in [UPSTREAM.txt](vendor/PKHeX/UPSTREAM.txt)) and the images and translations. Parts of Hexify's interface and image code are adapted from PKHeX's, and have been changed since December 2026.
 - **[xBRZ](https://sourceforge.net/projects/xbrz/)** by Zenju, through [XbrzSharp](https://github.com/tzinmein/xbrz-sharp) by Ho Tzin Mein (GPL-3.0): image scaling.
 - **[PokéSprite](https://github.com/msikma/pokesprite)** and the **National Pokédex Icon Dex** artists: sprites collected by PKHeX.
 - **Theme photos** by Arcimboldo (Eckhard Pecher), Yuriy Stolypin, I'm Priscilla (artographybyp), the U.S. Geological Survey, BeBo86 and reggiepen, under CC BY-SA, CC BY, CC0 or in the public domain: see [`licenses/Themes.md`](licenses/Themes.md).

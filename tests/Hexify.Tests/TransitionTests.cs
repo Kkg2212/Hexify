@@ -376,4 +376,156 @@ public class TransitionTests
         }
         finally { Finish(shell); }
     });
+
+    [Theory]
+    [InlineData("delete")]
+    [InlineData("box")]
+    [InlineData("append")]
+    [InlineData("overwrite")]
+    public Task UnrelatedPartyDraftFollowsShift(string operation) => Ux.Run(async () =>
+    {
+        var sav = Party(25, 4, 7);
+        var shell = await ScreenTests.Launch(sav);
+        try
+        {
+            shell.Navigate("boxes");
+            Dialogs.AutoAnswer = (_, _) => 0;
+            await SlotActions.View(new SlotInfoParty(1));
+            shell.Editor.Change(pk => pk.OriginalTrainerFriendship = 184);
+            var first = new SlotInfoParty(0);
+            switch (operation)
+            {
+                case "delete": await SlotActions.Delete(first); break;
+                case "box": await SlotActions.Drop(first, new SlotInfoBox(0, 0, sav), KeyModifiers.None); break;
+                case "append": await SlotActions.Drop(first, new SlotInfoParty(5), KeyModifiers.None); break;
+                case "overwrite": await SlotActions.Drop(first, new SlotInfoParty(2), KeyModifiers.Alt); break;
+            }
+            Assert.Equal(new SlotInfoParty(0), shell.Editor.Target);
+            Assert.True(shell.Editor.HasUnappliedChanges);
+            Session.Current.History.Undo();
+            Assert.Equal(new SlotInfoParty(1), shell.Editor.Target);
+            Session.Current.History.Redo();
+            Assert.Equal(new SlotInfoParty(0), shell.Editor.Target);
+            Assert.True(await shell.Editor.Apply());
+            var reopened = new SAV6XY(sav.Write().ToArray());
+            Assert.Equal(4, reopened.GetPartySlotAtIndex(0).Species);
+            Assert.Equal(184, reopened.GetPartySlotAtIndex(0).OriginalTrainerFriendship);
+            Assert.Equal(operation == "overwrite" ? 25 : 7, reopened.GetPartySlotAtIndex(1).Species);
+        }
+        finally { Finish(shell); }
+    });
+
+    [Fact]
+    public Task LetsGoExportCompactionPreservesUndoCoordinates() => Ux.Run(async () =>
+    {
+        var sample = (SAV7b)SampleSaves.Make(GameVersion.GP);
+        sample.SetBoxSlotAtIndex(new PB7 { Species = 25 }, 0, EntityImportSettings.Verbatim);
+        sample.SetBoxSlotAtIndex(new PB7 { Species = 7 }, 1, EntityImportSettings.Verbatim);
+        sample.FixStoragePreWrite();
+        var sav = new SAV7b(sample.Write().ToArray());
+        var path = Path.Combine(Directory.CreateTempSubdirectory().FullName, "main");
+        File.WriteAllBytes(path, sav.Write().ToArray());
+        Files.SetPath(sav, path);
+        var shell = await ScreenTests.Launch(sav);
+        try
+        {
+            shell.Navigate("boxes");
+            Dialogs.AutoAnswer = (_, _) => 0;
+            await SlotActions.Delete(new SlotInfoBox(0, 0, sav));
+            Assert.True(await Files.Save());
+            var reopened = new SAV7b(File.ReadAllBytes(path));
+            Assert.Equal(7, reopened.GetBoxSlotAtIndex(0).Species);
+            Assert.Equal(1, reopened.Storage.Count);
+            Session.Current.History.Undo();
+            Assert.Equal(25, sav.GetBoxSlotAtIndex(0).Species);
+            Assert.Equal(7, sav.GetBoxSlotAtIndex(1).Species);
+            Session.Current.History.Redo();
+            Assert.True(await Files.Save());
+            Assert.Equal(7, new SAV7b(File.ReadAllBytes(path)).GetBoxSlotAtIndex(0).Species);
+        }
+        finally { Finish(shell); }
+    });
+
+    [Fact]
+    public Task ImmediateFocusChangeKeepsTypedName() => Ux.Run(async () =>
+    {
+        var form = new Form();
+        string value = "Before";
+        var field = form.Text(() => value, s => value = s);
+        var other = new TextBox();
+        var window = Ux.Show(Ui.V(4, field, other));
+        try
+        {
+            await Ux.Settle();
+            field.Focus();
+            field.SelectAll();
+            window.KeyTextInput("After");
+            other.Focus();
+            await Ux.Settle();
+            Assert.Equal("After", value);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public Task ToolbarUndoesTheFirstLiveToolEdit() => Ux.Run(async () =>
+    {
+        var sav = Party(25);
+        var shell = await ScreenTests.Launch(sav);
+        try
+        {
+            shell.Navigate("tool:trainer");
+            await Ux.Settle();
+            Button Find(string id) => shell.GetVisualDescendants().OfType<Button>()
+                .First(b => AutomationProperties.GetAutomationId(b) == id);
+            void Edit(string amount) => shell.GetVisualDescendants().OfType<NumberBox>()
+                .First(n => n.IsEffectivelyVisible && n.Value == sav.Money && n.Max >= 4321).Text = amount;
+            var original = sav.Money;
+            Edit("1234");
+            Assert.True(Find("undo").IsEffectivelyEnabled);
+            Find("undo").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            await Ux.Settle();
+            Assert.Equal(original, sav.Money);
+            Assert.True(Find("redo").IsEffectivelyEnabled);
+            Edit("4321");
+            Assert.False(Find("redo").IsEffectivelyEnabled);
+            Find("tool-revert").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            await Ux.Settle();
+            Assert.Equal(original, sav.Money);
+            Assert.True(Find("redo").IsEffectivelyEnabled);
+        }
+        finally { Finish(shell); }
+    });
+
+    [Fact]
+    public Task LetsGoPartySurvivesSwapExportUndoAndRemovalAttempt() => Ux.Run(async () =>
+    {
+        var sample = (SAV7b)SampleSaves.Make(GameVersion.GP);
+        sample.SetBoxSlotAtIndex(new PB7 { Species = 25, Form = 1 }, 0, EntityImportSettings.Verbatim);
+        sample.SetBoxSlotAtIndex(new PB7 { Species = 7 }, 1, EntityImportSettings.Verbatim);
+        sample.FixStoragePreWrite();
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(sample.Storage.Data, 0);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(sample.Storage.Data[12..], 0);
+        var sav = new SAV7b(sample.Write().ToArray());
+        var shell = await ScreenTests.Launch(sav);
+        try
+        {
+            Dialogs.AutoAnswer = (_, _) => 0;
+            var first = new SlotInfoBox(0, 0, sav);
+            var second = new SlotInfoBox(0, 1, sav);
+            await SlotActions.Delete(first);
+            Assert.False(Session.Current.History.CanUndo);
+            await SlotActions.Drop(first, second, KeyModifiers.None);
+            var path = Path.Combine(Directory.CreateTempSubdirectory().FullName, "main");
+            Assert.True(await Files.Write(path));
+            var reopened = new SAV7b(File.ReadAllBytes(path));
+            Assert.Equal(1, reopened.Storage.StarterIndex);
+            Assert.Equal(0, reopened.GetBoxSlotFlags(1).IsParty());
+            Assert.Equal(25, reopened.GetBoxSlotAtIndex(1).Species);
+            Session.Current.History.Undo();
+            Assert.Equal(0, sav.Storage.StarterIndex);
+            Assert.Equal(25, sav.GetBoxSlotAtIndex(0).Species);
+        }
+        finally { Finish(shell); }
+    });
 }

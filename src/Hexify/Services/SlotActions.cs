@@ -147,10 +147,34 @@ public static class SlotActions
         }
     }
 
+    // Some games keep team membership outside the pointer list used by the
+    // engine's region checks. Inspect every destination before replacing a box.
+    internal static bool IsProtectedBox(SaveFile sav, int box)
+    {
+        for (int i = 0; i < sav.BoxSlotCount; i++)
+        {
+            var flags = sav.GetBoxSlotFlags(box, i);
+            if (flags.IsOverwriteProtected() || flags.IsParty() >= 0)
+                return true;
+        }
+        return false;
+    }
+
+    // Let's Go stores the party and partner as references into box storage.
+    // Swapping moves the references. Clearing the source would leave them dangling.
+    private static bool CanClear(ISlotInfo slot)
+    {
+        if (S.Sav is not SAV7b sav || slot is not SlotInfoBox box) return true;
+        var flags = sav.GetBoxSlotFlags(box.Box, box.Slot);
+        if (flags.IsParty() < 0 && !flags.HasFlag(StorageSlotSource.Starter)) return true;
+        Dialogs.Toast("This Pokémon is in the party or is your partner. Swap slots to move it.", "lock", bad: true);
+        return false;
+    }
+
     public static async Task Delete(ISlotInfo slot)
     {
         var pk = slot.Read(S.Sav);
-        if (pk.Species == 0 || !await CheckWritable(slot, S.Sav.BlankPKM)) return;
+        if (pk.Species == 0 || !CanClear(slot) || !await CheckWritable(slot, S.Sav.BlankPKM)) return;
         if (slot is SlotInfoParty party && S.Sav.IsPartyAllEggs(party.Slot))
         {
             await Dialogs.Alert("Keep one party member", "The party needs at least one Pokémon that isn't an egg.");
@@ -160,9 +184,22 @@ public static class SlotActions
         if (await Dialogs.Ask($"Remove {Name(pk)}?", $"Remove this Pokémon from {where}?" +
             (Selected(slot) && Editor.HasUnappliedChanges ? " Its unapplied edits will be discarded." : ""), ["Remove", "Cancel"], primary: 1) != 0) return;
         bool selected = Selected(slot);
+        var shifted = ShiftedPartyDraft(slot);
         if (!S.Delete(CopyPartySlot(slot))) return;
         if (selected) Editor.ReloadTarget();
+        else if (shifted is not null) Editor.SetTarget(shifted);
         Dialogs.Toast($"Removed {Name(pk)} from {where}", "trash-2", "Undo", S.History.UndoCurrent());
+    }
+
+    // Removing a member also moves every later member left. Only carry a draft
+    // along if it still belongs to the original occupant before the move.
+    private static SlotInfoParty? ShiftedPartyDraft(ISlotInfo from)
+    {
+        if (from is SlotInfoParty source && Editor.Target is SlotInfoParty target &&
+            target.Slot > source.Slot && target.Slot < S.Sav.PartyCount &&
+            Editor.HasUnappliedChanges && Editor.MatchesOriginal(target))
+            return new SlotInfoParty(target.Slot - 1);
+        return null;
     }
 
     /// <summary>Drag and drop between two slots: swap by default, Shift copies, Alt replaces, Ctrl/Cmd skips automatic fixes.</summary>
@@ -177,6 +214,7 @@ public static class SlotActions
         }
         bool verbatim = (keys & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
         bool copy = keys.HasFlag(KeyModifiers.Shift), replace = keys.HasFlag(KeyModifiers.Alt);
+        if (replace && !copy && !CanClear(from)) return;
         // A cross-storage move can clear the party slot even though the engine allows writing blanks.
         if (!copy && from is SlotInfoParty member && to is not SlotInfoParty &&
             (replace || to.Read(S.Sav).Species == 0) && S.Sav.IsPartyAllEggs(member.Slot))
@@ -187,6 +225,8 @@ public static class SlotActions
         bool sourceSelected = Selected(from), targetSelected = Selected(to);
         if ((copy || replace) && !await ConfirmReplacement(to, from.Read(S.Sav))) return;
         var keepDraft = Editor.HasUnappliedChanges;
+        var shifted = !copy && from is SlotInfoParty && (replace || to.Read(S.Sav).Species == 0)
+            ? ShiftedPartyDraft(from) : null;
         from = CopyPartySlot(from);
         to = CopyPartySlot(to);
         var ok = copy ? S.Clone(from, to, verbatim)
@@ -211,7 +251,13 @@ public static class SlotActions
             if (!keepDraft) Editor.ReloadTarget();
         }
         else if (targetSelected)
+        {
+            if (!copy && replace && from is SlotInfoParty a && to is SlotInfoParty b && a.Slot < b.Slot)
+                Editor.SetTarget(new SlotInfoParty(Math.Min(b.Slot - 1, S.Sav.PartyCount - 1)));
             Editor.ReloadTarget();
+        }
+        else if (shifted is not null)
+            Editor.SetTarget(shifted);
     }
 
     /// <summary>Files dropped from outside the app onto a slot.</summary>

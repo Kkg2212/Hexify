@@ -3,3 +3,9 @@ Commit:   95a9d43196354e62679eab04b0ae37ea67dfb9be
 Date:     2026-12-13
 Version:  26.12.02
 License:  GPL-3.0-or-later (see LICENSE)
+
+Hexify local changes, 2026-12-18
+- PKM, EntityPID and CommonEdits use a bounded shiny PID search, reject
+  impossible inputs, and remove shininess through DVs in Generations 1 and 2.
+- GBPKM and G3PKM reject impossible Unown form numbers in batch edits.
+- SAV7b clones include the live party and starter indices for export.

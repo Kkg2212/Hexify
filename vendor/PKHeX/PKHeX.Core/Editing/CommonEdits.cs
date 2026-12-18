@@ -114,8 +114,9 @@ public static class CommonEdits
                 return true;
             }
 
-            do pk.SetShiny();
-            while (!type.IsValid(pk));
+            // Hexify, 2026-12-18: an incompatible shiny type must fail without changing the PID.
+            if (!pk.TrySetShinyPID(type))
+                throw new InvalidOperationException("No PID matches the requested shiny type.");
 
             return true;
         }
@@ -129,7 +130,10 @@ public static class CommonEdits
             if (!pk.IsShiny)
                 return false;
 
-            pk.SetPIDGender(pk.Gender);
+            if (pk is GBPKM)
+                pk.IV_DEF ^= 1; // Shininess depends on DVs, changing the PID has no effect.
+            else
+                pk.SetPIDGender(pk.Gender);
             return true;
         }
 

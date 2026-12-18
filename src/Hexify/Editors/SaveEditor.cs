@@ -46,6 +46,7 @@ public sealed class ToolPage : AppPage
     private bool _edited, _flushing;
     private readonly Button _revert;
 
+    internal bool HasPendingEdits => _edited && ReferenceEquals(_editor.Sav, S.Sav);
     public override string Title => _info.DisplayTitle;
     public override bool ShowsEntity => false;
 
@@ -100,7 +101,7 @@ public sealed class ToolPage : AppPage
     private void Flush()
     {
         // Opening another file replaces the session save before navigation detaches this page.
-        if (!_edited || _flushing || !ReferenceEquals(_editor.Sav, S.Sav))
+        if (!HasPendingEdits || _flushing)
             return;
         _flushing = true;
         _edited = false;
