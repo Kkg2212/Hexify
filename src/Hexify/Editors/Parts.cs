@@ -135,7 +135,7 @@ public static class Parts
 
     /// <summary>Species picker with pictures.</summary>
     public static Picker Species(Form f, Func<int> get, Action<int> set, EntityContext context, double width = double.NaN, IReadOnlyList<ComboItem>? items = null)
-        => f.Pick(items ?? GameInfo.FilteredSources.Species, get, set, v => v <= 0 ? null : SpriteArt.Of((ushort)v, context: context, scale: 2)?.Image, true, width);
+        => f.Pick(items ?? GameInfo.FilteredSources.Species, get, set, v => v <= 0 ? null : SpriteArt.Of((ushort)v, context: context, scale: 2)?.Image, true, width).Also(p => p.Chooser = Views.SpeciesChooser.Show);
 
     public static Picker Item(Form f, Func<int> get, Action<int> set, EntityContext context, double width = double.NaN, IReadOnlyList<ComboItem>? items = null)
         => f.Pick(items ?? GameInfo.FilteredSources.Items, get, set, v => Sprite.Item(v, context), false, width);

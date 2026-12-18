@@ -10,6 +10,8 @@ using Avalonia.Threading;
 using Hexify.Controls;
 using Hexify.Editors;
 using Hexify.Services;
+using Hexify.Sprites;
+using Hexify.Theme;
 using Hexify.Views.Entity;
 using PKHeX.Core;
 
@@ -32,6 +34,9 @@ public sealed class Shell : Window
     private readonly Border _updateBar = new Border { IsVisible = false, MinHeight = 52, BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(OperatingSystem.IsMacOS() ? 92 : 20, 8, 16, 8) }
         .Res(Border.BackgroundProperty, "AccentSoft").Res(Border.BorderBrushProperty, "Line").Id("update-bar");
     private readonly LayoutTransformControl _zoom = new();
+    private readonly BackdropView _backdrop = new();
+    private readonly ScrollViewer _navScroll;
+    private readonly Image _partner = new Image { Width = 136, Height = 112, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false, IsVisible = false }.Id("partner");
     private readonly EntityEditor _editor = new();
     private bool _entityHidden, _compact;
     private readonly Border _side;
@@ -57,12 +62,14 @@ public sealed class Shell : Window
         SlotActions.Editor = _editor;
         Files.Top = this;
 
-        // Sidebar
-        _side = new Border
+        // Sidebar. A picture theme's Pokémon stands under the navigation when there is room for it.
+        _navScroll = Ui.Scroll(_nav);
+        RenderOptions.SetBitmapInterpolationMode(_partner, Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality);
+        _side = Glass.Pane(new Border
         {
             Width = 226, BorderThickness = new Thickness(0, 0, 1, 0), Padding = new Thickness(12, mac ? 44 : 14, 12, 12),
-            Child = Ui.G("*", "Auto,*,Auto", _saveCard.At(0), Ui.Scroll(_nav).Pad(0, 12, 0, 8).At(1), _navBottom.At(2)),
-        }.Res(Border.BackgroundProperty, "SidebarBg").Res(Border.BorderBrushProperty, "Line");
+            Child = Ui.G("*", "Auto,*,Auto", _saveCard.At(0), new Panel { Children = { _navScroll, _partner } }.Pad(0, 12, 0, 8).At(1), _navBottom.At(2)),
+        }.Res(Border.BackgroundProperty, "SidebarBg").Res(Border.BorderBrushProperty, "Line"), "SidebarBg");
         MakeDraggable(_side);
         MakeDraggable(_updateBar);
 
@@ -79,7 +86,7 @@ public sealed class Shell : Window
         };
         MakeDraggable(bar);
 
-        _entityPanel = new Border { Width = 486, BorderThickness = new Thickness(1, 0, 0, 0), Child = _editor }.Res(Border.BackgroundProperty, "Surface").Res(Border.BorderBrushProperty, "Line");
+        _entityPanel = Glass.Pane(new Border { Width = 486, BorderThickness = new Thickness(1, 0, 0, 0), Child = _editor }.Res(Border.BackgroundProperty, "Surface").Res(Border.BorderBrushProperty, "Line"), "Surface");
         var layout = Ui.G("Auto,*,Auto", "Auto,*", _side.At(0, 0, 2), bar.At(0, 1), _page.At(1, 1), _entityPanel.At(0, 2, 2));
         var dialogs = new Panel();
         var toasts = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 24) };
@@ -96,7 +103,13 @@ public sealed class Shell : Window
             latest = current;
         };
         S.SaveLoaded += toasts.Children.Clear;
-        Content = _zoom;
+        // The theme picture lies behind everything and isn't zoomed with the interface.
+        var root = new Panel { Children = { _backdrop, _zoom } };
+        RenderOptions.SetBitmapInterpolationMode(root, Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality);
+        Content = root;
+        // After every layout pass (the window itself never raises this; its content does).
+        root.LayoutUpdated += (_, _) => { Glass.Align(); UpdatePartnerRoom(); };
+        AddHandler(ScrollViewer.ScrollChangedEvent, (_, _) => Glass.Align(), RoutingStrategies.Bubble, handledEventsToo: true);
         layout.SizeChanged += (_, _) =>
         {
             bool compact = layout.Bounds.Width < 1260;
@@ -104,6 +117,7 @@ public sealed class Shell : Window
             if (compact == _compact) return;
             _compact = compact;
             _side.Width = compact ? 68 : 226;
+            UpdatePartnerRoom();
             BuildNav();
             UpdateState();
         };
@@ -138,6 +152,15 @@ public sealed class Shell : Window
     {
         Files.NavigateRequested -= Navigate;
         Updater.Changed -= OnUpdateChanged;
+        _appearanceGeneration++;
+        Glass.Leave(_backdrop);
+        _images?.Dispose();
+        (_images, _imagesKey) = (null, null);
+        if (Application.Current is App { GlassOn: true } app)
+        {
+            app.SetGlass(false);
+            app.SetAccent(S.Settings.Appearance.Accent);
+        }
         base.OnClosed(e);
     }
 
@@ -456,13 +479,88 @@ public sealed class Shell : Window
     }
 
     // Appearance
+    private BackdropImages? _images;
+    private string? _imagesKey;
+    private int _appearanceGeneration;
+    private Backdrop? _theme;
+
+    /// <summary>Finishes when the picture theme asked for last is on screen. For tests.</summary>
+    public Task AppearanceReady { get; private set; } = Task.CompletedTask;
+
     public void ApplyAppearance()
     {
         var a = S.Settings.Appearance;
-        Application.Current!.RequestedThemeVariant = a.Theme switch { AppTheme.Light => ThemeVariant.Light, AppTheme.Dark => ThemeVariant.Dark, _ => ThemeVariant.Default };
+        _theme = Backdrops.Find(a, a.Backdrop);
+        // Picture themes are dark: the glass darkens the picture so light text stays readable on it.
+        Application.Current!.RequestedThemeVariant = _theme is not null ? ThemeVariant.Dark
+            : a.Theme switch { AppTheme.Light => ThemeVariant.Light, AppTheme.Dark => ThemeVariant.Dark, _ => ThemeVariant.Default };
         (Application.Current as App)?.SetAccent(a.Accent);
         MinWidth = Math.Max(1000, 1000 * a.Scale / 100.0);
         _zoom.LayoutTransform = a.Scale == 100 ? null : new ScaleTransform(a.Scale / 100.0, a.Scale / 100.0);
+        UpdatePartner();
+        AppearanceReady = ShowBackdrop(_theme, a);
+        AppearanceReady.Forget();
+    }
+
+    private async Task ShowBackdrop(Backdrop? theme, AppearanceSettings a)
+    {
+        int generation = ++_appearanceGeneration;
+        var key = theme is null ? null : $"{theme.Id}|{a.BackdropDim}|{a.Glass}";
+        if (key == _imagesKey)
+            return;
+        BackdropImages? images = null;
+        if (theme is not null)
+        {
+            int dim = a.BackdropDim;
+            var glass = a.Glass;
+            try
+            {
+                images = await Task.Run(() => Backdrops.Load(theme, dim, glass));
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                if (generation != _appearanceGeneration)
+                    return;
+                Dialogs.Toast($"The picture for {theme.Name} couldn't be opened, so the plain look is back. {ex.Message}", "triangle-alert", bad: true);
+                if (a.Backdrop == theme.Id)
+                {
+                    a.Backdrop = "";
+                    S.Settings.Save();
+                }
+                ApplyAppearance();
+                return;
+            }
+            if (generation != _appearanceGeneration)
+            {
+                images.Dispose();
+                return;
+            }
+        }
+        if (Application.Current is App app)
+        {
+            app.SetGlass(images is not null);
+            app.SetAccent(a.Accent);
+        }
+        var old = _images;
+        (_images, _imagesKey) = (images, key);
+        Glass.Show(_backdrop, images);
+        old?.Dispose();
+    }
+
+    private void UpdatePartner()
+    {
+        var a = S.Settings.Appearance;
+        _partner.Source = _theme?.Partner is { } name && a.ShowPartner ? Sprite.Poke(name, 4) : null;
+        UpdatePartnerRoom();
+    }
+
+    /// <summary>Shows the partner Pokémon only where it covers none of the navigation.</summary>
+    private void UpdatePartnerRoom()
+    {
+        // The list stretches to fill its area, so measure what it needs rather than how tall it is.
+        bool room = _partner.Source is not null && !_compact && _nav.DesiredSize.Height + _partner.Height + 12 <= _navScroll.Viewport.Height;
+        if (_partner.IsVisible != room)
+            _partner.IsVisible = room;
     }
 
     private void MakeDraggable(Control c)

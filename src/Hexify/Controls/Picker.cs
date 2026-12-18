@@ -34,6 +34,9 @@ public sealed class Picker : Button
     public Func<IReadOnlyList<ComboItem>>? ItemsOnOpen { get; set; }
     public bool ShowNumbers { get; set; }
     public double DropWidth { get; set; } = 300;
+    /// <summary>Opens a larger chooser instead of the drop-down, for long lists such as species. It gets what was typed and returns the choice, or null.</summary>
+    public Func<Picker, string, Task<int?>>? Chooser { get; set; }
+    private bool _choosing;
 
     public event Action<int>? Edited;
 
@@ -135,6 +138,11 @@ public sealed class Picker : Button
             return;
         if (ItemsOnOpen is not null)
             _items = ItemsOnOpen();
+        if (Chooser is { } chooser)
+        {
+            Services.Errors.Forget(OpenChooser(chooser, query));
+            return;
+        }
 
         var list = new ListBox { Background = Brushes.Transparent, SelectionMode = SelectionMode.Single };
         list.ItemTemplate = new FuncDataTemplate<ComboItem>((item, _) => item is null ? new Panel() : BuildRow(item));
@@ -214,6 +222,20 @@ public sealed class Picker : Button
             if (search.IsVisible) { search.Focus(); search.CaretIndex = search.Text?.Length ?? 0; }
             else list.Focus();
         }, DispatcherPriority.Input);
+    }
+
+    private async Task OpenChooser(Func<Picker, string, Task<int?>> chooser, string query)
+    {
+        if (_choosing)
+            return;
+        _choosing = true;
+        try
+        {
+            if (await chooser(this, query) is { } value)
+                Choose(value);
+            Focus();
+        }
+        finally { _choosing = false; }
     }
 
     private Control BuildRow(ComboItem item)

@@ -6,6 +6,8 @@
       <SolidColorBrush x:Key="SidebarBg" Color="#E9EBEF" />
       <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
       <SolidColorBrush x:Key="Raised" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Control" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="DialogBg" Color="#FFFFFF" />
       <SolidColorBrush x:Key="Field" Color="#F6F7F9" />
       <SolidColorBrush x:Key="Hover" Color="#EDEFF3" />
       <SolidColorBrush x:Key="Pressed" Color="#E2E5EB" />
@@ -37,6 +39,8 @@
       <SolidColorBrush x:Key="SidebarBg" Color="#121418" />
       <SolidColorBrush x:Key="Surface" Color="#16191E" />
       <SolidColorBrush x:Key="Raised" Color="#1D2127" />
+      <SolidColorBrush x:Key="Control" Color="#1D2127" />
+      <SolidColorBrush x:Key="DialogBg" Color="#16191E" />
       <SolidColorBrush x:Key="Field" Color="#101317" />
       <SolidColorBrush x:Key="Hover" Color="#242931" />
       <SolidColorBrush x:Key="Pressed" Color="#2C323C" />

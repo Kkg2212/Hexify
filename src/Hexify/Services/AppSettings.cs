@@ -8,6 +8,16 @@ namespace Hexify.Services;
 
 public enum AppTheme { System, Light, Dark }
 public enum StripeMode { None, BottomStripe, FullBackground, TopStripe }
+/// <summary>How much the glass panels blur the picture behind them.</summary>
+public enum GlassBlur { Off, Light, Medium, Strong }
+
+/// <summary>A picture the user added as a theme. The file is kept in the themes folder next to the settings.</summary>
+public sealed class CustomBackdrop
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Accent { get; set; } = "Cobalt";
+}
 
 /// <summary>Look and behaviour that only exists in Hexify.</summary>
 public sealed class AppearanceSettings
@@ -20,6 +30,13 @@ public sealed class AppearanceSettings
     [Description("Save edits to the selected slot as soon as you make them, instead of waiting for Apply.")] public bool AutoApply { get; set; }
     [Browsable(false)] public double WindowWidth { get; set; } = 1440;
     [Browsable(false)] public double WindowHeight { get; set; } = 900;
+    /// <summary>The picture theme: empty for none, a built-in theme's id, or the id of one in <see cref="CustomBackdrops"/>.</summary>
+    [Browsable(false)] public string Backdrop { get; set; } = "";
+    /// <summary>How much the picture is darkened, in percent. Bright pictures are darkened more when needed to keep text readable.</summary>
+    [Browsable(false)] public int BackdropDim { get => field; set => field = Math.Clamp(value, 0, 85); } = 40;
+    [Browsable(false)] public GlassBlur Glass { get; set; } = GlassBlur.Medium;
+    [Browsable(false)] public bool ShowPartner { get; set; } = true;
+    [Browsable(false)] public List<CustomBackdrop> CustomBackdrops { get; set; } = [];
 }
 
 public sealed class StartupSettings : IStartupSettings

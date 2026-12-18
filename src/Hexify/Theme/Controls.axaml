@@ -1,7 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="using:Hexify.Controls">
   <!-- Button: secondary by default; classes primary, ghost, danger, icon, small, link, tile change its look. -->
   <ControlTheme x:Key="{x:Type Button}" TargetType="Button">
-    <Setter Property="Background" Value="{DynamicResource Raised}" />
+    <Setter Property="Background" Value="{DynamicResource Control}" />
     <Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="6" />

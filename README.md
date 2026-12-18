@@ -25,12 +25,20 @@ Always keep a copy of your save file before editing.
 
 ## Editing a save
 
-1. Open a save and choose **Boxes**. Select an empty slot, choose a species, and use **Add to** to place it. Select an existing Pokémon and choose **Apply** to update its slot.
+1. Open a save and choose **Boxes**, or press **+** on an empty slot. Choosing the species opens a large list of every Pokémon that you can search by name or Pokédex number (such as `25`, `1-151` or `1, 4, 7`) and narrow down by generation and type. Use **Add to** to place it. Select an existing Pokémon and choose **Apply** to update its slot.
 2. Use **Copy** and **Paste** to duplicate a Pokémon in the open save. With a slot focused, Ctrl+C and Ctrl+V also work. On macOS use Command. Paste asks before replacing a Pokémon. **Remove** asks for confirmation and can be undone.
 3. **Notes** explains differences from known encounters. You can keep editing and saving with notes present. **Full report** includes an option to show the original PKHeX checks.
 4. Use **Save** or Ctrl+S (Command+S on macOS) to write the changes to disk. Applying an edit to a slot is separate from saving the file.
 
 On the **Pokédex** page, **Complete Pokédex** updates all entries and supported completion flags for the current game, including entries hidden by filters. Undo restores your previous progress. In Legends: Arceus, completion means research level 10. Perfect research and story progress are separate.
+
+## Themes
+
+**Settings › Themes** puts a picture behind the whole window. The panels turn to frosted glass over it, and the picture is darkened (more for bright pictures) so that text stays easy to read. **Darken picture**, **Glass** and **Show Pokémon** adjust the look. Picture themes are always dark.
+
+Six themes are built in, each with a partner Pokémon in the sidebar: Ash-Greninja (a floating torii at night), Pikachu (a thunderstorm), Rayquaza (northern lights), Charizard (a volcanic eruption), Xerneas (Mont-Saint-Michel at dusk) and Sylveon (Mount Fuji in spring). Their photos are freely licensed and credited in [`licenses/Themes.md`](licenses/Themes.md); none of them is official Pokémon art, which has no open licence.
+
+**Add your own…** uses any JPEG, PNG, WebP, GIF or BMP picture on your computer, including official art you have. It is copied into Hexify's settings folder, stays on your computer and can be removed again.
 
 ## What works
 
@@ -63,6 +71,7 @@ Hexify is an independent project built on the work of others:
 - **[PKHeX](https://github.com/kwsch/PKHeX)** by Kaphotics and contributors (GPL-3.0-or-later): the engine in `vendor/PKHeX`, unmodified, and the images and translations. Parts of Hexify's interface and image code are adapted from PKHeX's, and have been changed since December 2026.
 - **[xBRZ](https://sourceforge.net/projects/xbrz/)** by Zenju, through [XbrzSharp](https://github.com/tzinmein/xbrz-sharp) by Ho Tzin Mein (GPL-3.0): image scaling.
 - **[PokéSprite](https://github.com/msikma/pokesprite)** and the **National Pokédex Icon Dex** artists: sprites collected by PKHeX.
+- **Theme photos** by Arcimboldo (Eckhard Pecher), Yuriy Stolypin, I'm Priscilla (artographybyp), the U.S. Geological Survey, BeBo86 and reggiepen, under CC BY-SA, CC BY, CC0 or in the public domain: see [`licenses/Themes.md`](licenses/Themes.md).
 
 Everything else, with the full license texts, is listed in [`licenses/`](licenses/README.md) and in the app under **About and licenses**.
 

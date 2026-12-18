@@ -14,7 +14,7 @@ sparkles star heart shield shield-check shield-alert shield-x triangle-alert cir
 database hard-drive table-2 list list-checks layout-grid grid-2x2 grid-3x3 panel-left panel-right panel-right-close panel-left-close
 sun moon monitor palette languages keyboard command history clock calendar map-pin map globe egg gift mail trophy medal award crown swords sword dumbbell
 gamepad-2 cpu binary hash link unlink lock lock-open eye eye-off pencil pen-line sliders-horizontal filter arrow-up-down arrow-down-up arrow-left arrow-right arrow-up arrow-down
-arrow-down-a-z arrow-up-narrow-wide arrow-down-wide-narrow zap flame droplet leaf mountain shirt image camera music volume-2 bean cookie cake candy cherry apple trees tree-pine tent
+arrow-down-a-z arrow-up-narrow-wide arrow-down-wide-narrow zap flame droplet leaf mountain shirt image image-plus camera music volume-2 bean cookie cake candy cherry apple trees tree-pine tent
 fish bug bird paw-print circle-dot circle target radio rss ticket coins wallet banknote gem diamond puzzle flask-conical pickaxe hammer wrench toggle-left
 square-check square-dashed scissors log-in log-out power terminal code scroll-text notebook-text file-json file-text file-up file-down file-search folder-search hard-drive-download
 hard-drive-upload archive archive-restore loader-circle maximize-2 minimize-2 move grip-vertical mouse-pointer-click pin bookmark tag tags type hexagon component layers
