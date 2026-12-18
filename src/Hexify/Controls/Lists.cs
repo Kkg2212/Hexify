@@ -103,7 +103,8 @@ public static class Lists
     {
         var widths = string.Join(',', cols.Select(c => c.Width));
         var head = Ui.Row(widths, 8, cols.Select(c => Ui.Txt(c.Header, "muted small strong"))).Pad(10, 6, 18, 6);
-        var list = Virtual(f, rows, (rf, item) => Ui.Row(widths, 8, cols.Select(c => c.Cell(rf, item))).Also(r => r.MinHeight = 36));
+        // Rows stop short of the scroll bar by as much as the header does, so cells line up under their headings.
+        var list = Virtual(f, rows, (rf, item) => Ui.Row(widths, 8, cols.Select(c => c.Cell(rf, item))).Also(r => { r.MinHeight = 36; r.Margin = new Thickness(0, 0, 14, 0); }));
         return new Border { Child = Ui.G("*", "Auto,Auto,*", head.At(0), Ui.Line().At(1), list.Pad(10, 4, 4, 4).At(2)), Height = height }.Cls("inset");
     }
 

@@ -137,6 +137,9 @@ public class EditorTests
                 {
                     if (!tool.Available(Make(game)) || tool.Id == "blocks")
                         continue;
+                    int tabs = 1;
+                    for (int t = 0; t < tabs; t++)
+                    {
                     List<string>? labels = null;
                     for (int k = 0; labels is null || k < labels.Count; k++)
                     {
@@ -150,6 +153,18 @@ public class EditorTests
                         await Ux.Settle(1);
                         try
                         {
+                            // Each tab of the page in turn.
+                            if (page.GetVisualDescendants().OfType<TabStrip>().FirstOrDefault(x => x.IsEffectivelyVisible) is { } strip)
+                            {
+                                tabs = strip.ItemCount;
+                                strip.SelectedIndex = t;
+                                await Ux.Settle(1);
+                            }
+                            else if (t > 0)
+                            {
+                                labels = [];
+                                continue;
+                            }
                             var buttons = page.GetVisualDescendants().OfType<Button>().Where(b => b is not (Picker or ToggleButton) && b.TemplatedParent is null && b.IsEffectivelyVisible && b.IsEffectivelyEnabled).ToList();
                             static string Label(Button b) => AutomationProperties.GetName(b) is { Length: > 0 } n ? n : b.Content as string ?? ToolTip.GetTip(b) as string ?? b.GetType().Name;
                             labels ??= [.. buttons.Select(Label)];
@@ -163,17 +178,18 @@ public class EditorTests
                             }
                             catch (Exception ex)
                             {
-                                lines.Add($"ERROR    \t{game}\t{tool.Id}\t{labels[k]}\t{Short(ex)}");
+                                lines.Add($"ERROR    \t{game}\t{tool.Id}\t{labels[k]}\ttab {t + 1}\t{Short(ex)}");
                                 continue;
                             }
                             Dialogs.CloseAll();
-                            lines.Add($"{(before.Differs(sav) ? "changed  " : "NO CHANGE")}\t{game}\t{tool.Id}\t{labels[k]}");
+                            lines.Add($"{(before.Differs(sav) ? "changed  " : "NO CHANGE")}\t{game}\t{tool.Id}\t{labels[k]}\ttab {t + 1}");
                         }
                         finally
                         {
                             Session.Current.FlushPage = null;
                             window.Close();
                         }
+                    }
                     }
                 }
             }
