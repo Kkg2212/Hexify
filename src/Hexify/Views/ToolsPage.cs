@@ -25,7 +25,7 @@ public sealed class ToolsPage : AppPage
         var tools = EditorRegistry.For(Session.Current.Sav).Where(t => q.Length == 0 || Picker.Fold(t.DisplayTitle + " " + t.About).Contains(q)).ToList();
         if (tools.Count == 0)
         {
-            Content = Ui.Empty("wrench", q.Length == 0 ? "No save file is open" : "No matching tool", q.Length == 0 ? "Open a save to edit its trainer, bag, Pokédex and more." : "Try another word.", q.Length == 0 ? Ui.Btn("Open file", () => _ = Files.OpenDialog(), "folder-open", "primary") : null);
+            Content = Ui.Empty("wrench", q.Length == 0 ? "No save file is open" : "No matching tool", q.Length == 0 ? "Open a save to edit its trainer, bag, Pokédex and more." : "Try another word.", q.Length == 0 ? Ui.Btn("Open file", () => Files.OpenDialog().Forget(), "folder-open", "primary") : null);
             return;
         }
         Content = Ui.Scroll(Ui.V(20, EditorRegistry.Groups.Select(g =>

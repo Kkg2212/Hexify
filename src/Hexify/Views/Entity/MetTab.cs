@@ -32,7 +32,7 @@ public static class MetTab
         var eggDate = f.Date(() => ed.Pk.EggMetDate?.ToDateTime(default), v => ed.Pk.EggMetDate = v is { } d ? DateOnly.FromDateTime(d) : null);
         bool WasEgg() => EncounterStateUtil.IsMetAsEgg(ed.Pk);
 
-        var suggest = Ui.Btn("Suggest", () => _ = Suggest(ed), "wand-sparkles", "small").Tip("Fill in a met location and level that match a standard encounter");
+        var suggest = Ui.Btn("Suggest", () => Suggest(ed).Forget(), "wand-sparkles", "small").Tip("Fill in a met location and level that match a standard encounter");
         return Ui.V(8,
             format >= 3 ? ed.Row("Label_OriginGame", "Origin game", game) : null,
             battle is null ? null : ed.Row("L_BattleVersion", "Battle version", battle),
@@ -160,7 +160,7 @@ public static class MetTab
         var name = f.Label(() => GameInfo.FilteredSources.Balls.FirstOrDefault(b => b.Value == ed.Pk.Ball)?.Text ?? $"Ball {ed.Pk.Ball}");
         var b = new Button { Content = Ui.Row("Auto,*,Auto", 8, img, name, Ui.Ico("layout-grid", 14).Res(Icon.ForegroundProperty, "Faint")), HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, Padding = new Avalonia.Thickness(8, 0) }
             .Cls("field").Id("ball");
-        b.Click += (_, _) => _ = PickBall(ed);
+        b.Click += (_, _) => PickBall(ed).Forget();
         return b;
     }
 

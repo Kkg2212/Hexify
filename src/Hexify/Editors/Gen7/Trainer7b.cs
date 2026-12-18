@@ -45,8 +45,8 @@ public sealed class Trainer7b : SaveEditor<SAV7b>
         }, Detail, 240, 420);
         return Ui.Section("GO Park", Ui.MenuBtn("Everyone", "ellipsis", () =>
         [
-            Ui.Item("Copy a summary", () => _ = Files.Copy(string.Join('\n', park.DumpAll(GameInfo.Strings.Species)), "Copied the summary"), "clipboard-copy"),
-            Ui.Item("Export all files…", () => _ = ExportAll(), "folder-open"), Ui.Item("Import a folder…", () => _ = ImportFolder(), "file-up"), Ui.Sep(),
+            Ui.Item("Copy a summary", () => Files.Copy(string.Join('\n', park.DumpAll(GameInfo.Strings.Species)), "Copied the summary").Forget(), "clipboard-copy"),
+            Ui.Item("Export all files…", () => ExportAll().Forget(), "folder-open"), Ui.Item("Import a folder…", () => ImportFolder().Forget(), "file-up"), Ui.Sep(),
             Ui.Item("Delete everyone", async () => { if (await Dialogs.Confirm("Empty the GO Park?", "", "Delete", danger: true)) Do(park.DeleteAll); }, "trash-2"),
         ], "small"), list);
 
@@ -54,7 +54,7 @@ public sealed class Trainer7b : SaveEditor<SAV7b>
             f.When(Parts.Mini(park[i].Species, park[i].Form, EntityContext.Gen7b), () => park[i].Species != 0),
             f.Label(() => park[i].Species == 0 ? "This slot is empty." : park[i].Dump(GameInfo.Strings.Species, i), "wrap"),
             Ui.Hz(6, Ui.Btn("Import…", async () => { if (await Files.PickFile("Import a GO Park Pokémon (.gp1)") is { } p) await Import(p, i, f); }, "file-up", "small"),
-                f.When(Ui.Btn("Export…", () => _ = Files.SaveBytes("Export GO Park Pokémon", park[i].FileName, "gp1", park[i].Data.ToArray()), "file-down", "small"), () => park[i].Species != 0),
+                f.When(Ui.Btn("Export…", () => Files.SaveBytes("Export GO Park Pokémon", park[i].FileName, "gp1", park[i].Data.ToArray()).Forget(), "file-down", "small"), () => park[i].Species != 0),
                 f.When(Ui.Btn("Delete", () => f.Set(() => park[i] = new GP1()), "trash-2", "small danger"), () => park[i].Species != 0)));
     }
 

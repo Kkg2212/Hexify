@@ -175,7 +175,7 @@ public sealed class MailBoxEditor : SaveEditor
             Context < EntityContext.Gen4 ? null : f.Row("Game", f.Pick(GameInfo.Sources.VersionDataSource.Where(v => ((GameVersion)v.Value).Context == Context).ToList(), () => M().AuthorVersion, v => Edit(i, m => m.AuthorVersion = (byte)v), width: 200)));
         var written = f.When(Ui.V(14, author, Message(f, i), Appear(f, i)), () => M().IsEmpty != true);
         return Ui.V(14,
-            Ui.SectionWith(Where(i), f.When(Ui.Btn("Delete letter", () => _ = Delete(f, i), "trash-2", "small danger").Id("mail-delete"), () => M().IsEmpty != true),
+            Ui.SectionWith(Where(i), f.When(Ui.Btn("Delete letter", () => Delete(f, i).Forget(), "trash-2", "small danger").Id("mail-delete"), () => M().IsEmpty != true),
                 f.Row("Letter", type),
                 f.When(Ui.Txt("No letter here. Choose a kind of letter to write one; it starts out signed with your name.", "muted wrap"), () => M().IsEmpty == true),
                 f.When(Ui.Txt("This letter has a type the game doesn't know. Choose a type, or delete it.", "warn wrap"), () => M().IsEmpty is null)),

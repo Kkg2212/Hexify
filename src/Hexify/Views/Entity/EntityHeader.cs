@@ -124,10 +124,10 @@ public static class EntityHeader
     public static Control BuildFooter(EntityEditor ed)
     {
         var f = ed.F;
-        var apply = Ui.Btn("Apply", () => _ = ed.Apply(), "check", "primary").Id("entity-apply").Stretch();
+        var apply = Ui.Btn("Apply", () => ed.Apply().Forget(), "check", "primary").Id("entity-apply").Stretch();
         var copy = Ui.Btn("Copy", () => SlotActions.Copy(ed.PreparePKM()), "copy", "ghost").Id("entity-copy").Stretch();
-        var paste = Ui.Btn("Paste", () => { if (ed.Target is { } t) _ = SlotActions.Paste(t); }, "clipboard-paste", "ghost").Id("entity-paste").Stretch();
-        var remove = Ui.Btn("Remove", () => { if (ed.Target is { } t) _ = SlotActions.Delete(t); }, "trash-2", "ghost danger").Id("entity-remove").Stretch();
+        var paste = Ui.Btn("Paste", () => { if (ed.Target is { } t) SlotActions.Paste(t).Forget(); }, "clipboard-paste", "ghost").Id("entity-paste").Stretch();
+        var remove = Ui.Btn("Remove", () => { if (ed.Target is { } t) SlotActions.Delete(t).Forget(); }, "trash-2", "ghost danger").Id("entity-remove").Stretch();
         var save = Ui.Btn("Apply & save", async () =>
         {
             var sav = S.Sav;
@@ -159,14 +159,14 @@ public static class EntityHeader
 
         var more = Ui.MenuBtn(null, "ellipsis", () =>
         [
-            Ui.Item("Import Showdown set", () => _ = Files.ImportShowdown(), "clipboard-paste"),
-            Ui.Item("Copy as Showdown set", () => _ = Files.CopyShowdown([ed.PreparePKM()]), "clipboard-copy"),
+            Ui.Item("Import Showdown set", () => Files.ImportShowdown().Forget(), "clipboard-paste"),
+            Ui.Item("Copy as Showdown set", () => Files.CopyShowdown([ed.PreparePKM()]).Forget(), "clipboard-copy"),
             Ui.Sep(),
-            Ui.Item("Save as file…", () => _ = Files.SavePokemon(ed.PreparePKM()), "file-down"),
-            Ui.Item("Show QR code", () => _ = QrView.Show(ed.PreparePKM()), "qr-code"),
-            Ui.Item("Read QR code…", () => _ = QrView.Import(), "scan-line"),
+            Ui.Item("Save as file…", () => Files.SavePokemon(ed.PreparePKM()).Forget(), "file-down"),
+            Ui.Item("Show QR code", () => QrView.Show(ed.PreparePKM()).Forget(), "qr-code"),
+            Ui.Item("Read QR code…", () => QrView.Import().Forget(), "scan-line"),
             Ui.Sep(),
-            Ui.Item("Fill this box with copies", () => _ = CloneToBox(ed), "copy", enabled: S.Sav.HasBox),
+            Ui.Item("Fill this box with copies", () => CloneToBox(ed).Forget(), "copy", enabled: S.Sav.HasBox),
             Ui.Item("Undo edits", ed.ReloadTarget, "rotate-ccw", enabled: ed.Target is not null && !ed.IsReadOnly),
             Ui.Item("Start from scratch", () => ed.Replace(Template()), "file-plus"),
         ], "", "More actions").Id("entity-more");

@@ -142,7 +142,7 @@ public sealed class Islands3 : SaveEditor<SAV3>
             Flag("Southern Island", 0x8B3), Flag("Birth Island", 0x8D5), Flag("Faraway Island", 0x8D6), Flag("Navel Rock", 0x8E0), Flag("Battle Frontier", 0x1D0),
             Ui.Txt("Island events still waiting", "muted"),
             Flag("Southern Island", 0x1AE), Flag("Birth Island", 0x1AF), Flag("Faraway Island", 0x1B0), Flag("Navel Rock", 0x1DB),
-            Ui.Btn("Get the event tickets", () => _ = GiveTickets(), "ticket", "small").Left().Id("g3-tickets"));
+            Ui.Btn("Get the event tickets", () => GiveTickets().Forget(), "ticket", "small").Left().Id("g3-tickets"));
         Control? mirage = s.SmallBlock is not ISaveBlock3SmallHoenn ? null : Ui.Section("Mirage Island",
             Ui.Txt("The island appears on Route 130 on days when its number matches a Pokémon in your party. This matches it to the first Pokémon in your party for today.", "muted wrap"),
             s.PartyCount == 0 ? Ui.Txt("Put a Pokémon in your party first.", "warn wrap")

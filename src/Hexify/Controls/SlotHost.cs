@@ -168,29 +168,29 @@ public static class SlotHost
         var items = new List<Control>();
         if (full)
         {
-            items.Add(Ui.Item(write ? "Open in editor" : "View details", () => _ = SlotActions.View(slot), write ? "pencil" : "eye"));
+            items.Add(Ui.Item(write ? "Open in editor" : "View details", () => SlotActions.View(slot).Forget(), write ? "pencil" : "eye"));
             items.Add(Ui.Item("Copy Pokémon", () => SlotActions.Copy(v.Entity!), "copy", new KeyGesture(Key.C, Command)));
         }
         else if (write)
-            items.Add(Ui.Item("Add Pokémon", () => _ = SlotActions.View(slot), "plus"));
+            items.Add(Ui.Item("Add Pokémon", () => SlotActions.View(slot).Forget(), "plus"));
         if (write)
         {
-            items.Add(Ui.Item("Paste Pokémon", () => _ = SlotActions.Paste(slot), "clipboard-paste", new KeyGesture(Key.V, Command), SlotActions.CanPaste));
-            items.Add(Ui.Item("Put editor Pokémon here", () => _ = SlotActions.Set(slot), "log-in", new KeyGesture(Key.Enter, KeyModifiers.Shift)));
-            items.Add(Ui.Item("Put here without automatic fixes", () => _ = SlotActions.Set(slot, true), "binary"));
+            items.Add(Ui.Item("Paste Pokémon", () => SlotActions.Paste(slot).Forget(), "clipboard-paste", new KeyGesture(Key.V, Command), SlotActions.CanPaste));
+            items.Add(Ui.Item("Put editor Pokémon here", () => SlotActions.Set(slot).Forget(), "log-in", new KeyGesture(Key.Enter, KeyModifiers.Shift)));
+            items.Add(Ui.Item("Put here without automatic fixes", () => SlotActions.Set(slot, true).Forget(), "binary"));
         }
         if (full)
         {
             items.Add(Ui.Sep());
-            items.Add(Ui.Item("View notes", () => _ = LegalityView.ShowReport(v.Entity!, slot.Type), "info"));
-            items.Add(Ui.Item("Copy as Showdown set", () => _ = Files.CopyShowdown([v.Entity!]), "clipboard-copy"));
-            items.Add(Ui.Item("Show QR code", () => _ = QrView.Show(v.Entity!), "qr-code"));
-            items.Add(Ui.Item("Save as file…", () => _ = Files.SavePokemon(v.Entity!), "file-down"));
+            items.Add(Ui.Item("View notes", () => LegalityView.ShowReport(v.Entity!, slot.Type).Forget(), "info"));
+            items.Add(Ui.Item("Copy as Showdown set", () => Files.CopyShowdown([v.Entity!]).Forget(), "clipboard-copy"));
+            items.Add(Ui.Item("Show QR code", () => QrView.Show(v.Entity!).Forget(), "qr-code"));
+            items.Add(Ui.Item("Save as file…", () => Files.SavePokemon(v.Entity!).Forget(), "file-down"));
         }
         if (full && write)
         {
             items.Add(Ui.Sep());
-            items.Add(Ui.Item("Remove", () => _ = SlotActions.Delete(slot), "trash-2", new KeyGesture(Key.Delete)));
+            items.Add(Ui.Item("Remove", () => SlotActions.Delete(slot).Forget(), "trash-2", new KeyGesture(Key.Delete)));
         }
         if (items.Count != 0)
             Ui.OpenMenu(v, items, PlacementMode.Pointer);

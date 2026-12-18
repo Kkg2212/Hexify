@@ -94,7 +94,7 @@ public sealed class Trainer9a : SaveEditor<SAV9ZA>
             Ui.Section("Collect", Ui.Wrap(8,
                 Ui.Btn("All TMs", () => { int n = 0; Do(() => n = TechnicalMachine9a.SetAllTechnicalMachines(A, true)); Dialogs.Toast(n == 0 ? "You already have every TM" : $"Collected {n} TMs", "check"); }, "circle-dot", "small"),
                 Ui.Btn($"All of {screw}", () => { int n = 0; Do(() => n = ColorfulScrew9a.CollectScrews(A)); Dialogs.Toast(n == 0 ? "You already have all of them" : $"Collected {n}", "check"); }, "bolt", "small"),
-                Ui.Btn("Copy the missing locations", () => _ = Files.Copy(string.Join('\n', ColorfulScrew9a.GetScrewLocations(A.Blocks.FieldItems).Select(s => $"{s.FieldItem} at ({s.Point.X}, {s.Point.Y}, {s.Point.Z})")), $"Copied where the remaining {screw} are"), "map-pin", "small"))),
+                Ui.Btn("Copy the missing locations", () => Files.Copy(string.Join('\n', ColorfulScrew9a.GetScrewLocations(A.Blocks.FieldItems).Select(s => $"{s.FieldItem} at ({s.Point.X}, {s.Point.Y}, {s.Point.Z})")), $"Copied where the remaining {screw} are").Forget(), "map-pin", "small"))),
             Ui.Section("Position", F.Row("Map", F.Text(() => c.Map, v => c.Map = v, 32, 240)), F.Row("X", Parts.Coordinate(F, () => c.X, v => c.SetCoordinates(v, c.Y, c.Z))), F.Row("Y", Parts.Coordinate(F, () => c.Y, v => c.SetCoordinates(c.X, v, c.Z))), F.Row("Z", Parts.Coordinate(F, () => c.Z, v => c.SetCoordinates(c.X, c.Y, v))), F.Row("Facing", F.Dec(() => (float)c.Rotation, v => c.SetPlayerRotation(v), -360, 360, 2, 150))),
         ]), pictures.All(p => p is null) ? null : Ui.Section("Pictures", Ui.Wrap(24, pictures)));
     }

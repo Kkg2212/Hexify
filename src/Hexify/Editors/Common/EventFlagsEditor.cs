@@ -124,7 +124,7 @@ public sealed class EventFlagsEditor<TSave, TWork>(TSave source, GameVersion ver
                 return;
             }
             string List(IEnumerable<int> l) { var s = string.Join(", ", l.Select(z => $"{z:0000}")); return s.Length == 0 ? "None" : s; }
-            void Part(string title, string text) => result.Children.Add(Ui.V(4, Ui.Row("*,Auto", 8, Ui.Txt(title, "strong"), Ui.Btn("Copy", () => _ = Files.Copy(text, "Copied"), null, "small")), new SelectableTextBlock { Text = text, TextWrapping = Avalonia.Media.TextWrapping.Wrap }));
+            void Part(string title, string text) => result.Children.Add(Ui.V(4, Ui.Row("*,Auto", 8, Ui.Txt(title, "strong"), Ui.Btn("Copy", () => Files.Copy(text, "Copied").Forget(), null, "small")), new SelectableTextBlock { Text = text, TextWrapping = Avalonia.Media.TextWrapping.Wrap }));
             Part("Flags turned on", List(diff.SetFlags));
             Part("Flags turned off", List(diff.ClearedFlags));
             Part("Values changed", diff.WorkDiff.Count == 0 ? "None" : string.Join('\n', diff.WorkDiff));

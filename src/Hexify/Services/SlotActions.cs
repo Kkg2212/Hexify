@@ -220,7 +220,7 @@ public static class SlotActions
         if (encrypt) pk.WriteEncryptedDataParty(data);
         else pk.WriteDecryptedDataParty(data);
         File.WriteAllBytes(path, data);
-        _ = CleanUp(path);
+        CleanUp(path).Forget();
         return path;
 
         static async Task CleanUp(string path)

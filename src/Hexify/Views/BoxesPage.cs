@@ -104,7 +104,7 @@ public sealed class BoxesPage : AppPage
         }
         empty.Focus(NavigationMethod.Tab);
         empty.BringIntoView();
-        _ = SlotActions.View(empty.Slot!);
+        SlotActions.View(empty.Slot!).Forget();
     }
 
     protected override Size MeasureOverride(Size availableSize)
@@ -329,19 +329,19 @@ public sealed class BoxesPage : AppPage
     // Menus
     private static Control PartyMenu() => Ui.MenuBtn(null, "ellipsis", () =>
     [
-        Ui.Item("Copy team as Showdown sets", () => _ = Files.CopyShowdown([.. S.Sav.PartyData]), "clipboard-copy"),
+        Ui.Item("Copy team as Showdown sets", () => Files.CopyShowdown([.. S.Sav.PartyData]).Forget(), "clipboard-copy"),
     ], "ghost small", "Party options");
 
     private IEnumerable<Control> DataMenu() =>
     [
-        Ui.Item("Copy box as Showdown sets", () => _ = Files.CopyShowdown(S.Sav.GetBoxData(CurrentBox)), "clipboard-copy"),
-        Ui.Item("Copy every box as Showdown sets", () => _ = Files.CopyShowdown([.. S.Sav.BoxData]), "clipboard-copy"),
+        Ui.Item("Copy box as Showdown sets", () => Files.CopyShowdown(S.Sav.GetBoxData(CurrentBox)).Forget(), "clipboard-copy"),
+        Ui.Item("Copy every box as Showdown sets", () => Files.CopyShowdown([.. S.Sav.BoxData]).Forget(), "clipboard-copy"),
         Ui.Sep(),
-        Ui.Item("Import a folder of Pokémon…", () => _ = Files.LoadBoxes(), "folder-open"),
-        Ui.Item("Export Pokémon as files…", () => _ = BoxExportSheet.Show(CurrentBox), "folder"),
+        Ui.Item("Import a folder of Pokémon…", () => Files.LoadBoxes().Forget(), "folder-open"),
+        Ui.Item("Export Pokémon as files…", () => BoxExportSheet.Show(CurrentBox).Forget(), "folder"),
         Ui.Sep(),
-        Ui.Item("Save this box as data…", () => _ = Files.SaveBoxData(false), "file-down"),
-        Ui.Item("Save every box as data…", () => _ = Files.SaveBoxData(true), "hard-drive-download"),
+        Ui.Item("Save this box as data…", () => Files.SaveBoxData(false).Forget(), "file-down"),
+        Ui.Item("Save every box as data…", () => Files.SaveBoxData(true).Forget(), "hard-drive-download"),
     ];
 
     private IEnumerable<Control> OrganizeMenu()
@@ -356,7 +356,7 @@ public sealed class BoxesPage : AppPage
             yield return Ui.Sub(Loc.Raw($"Main.mnu_{name}") ?? Loc.Words(name), icons[Math.Min(i, 3)], usable.Select(m =>
             {
                 var label = Loc.Raw($"Main.mnu_{m.Type}") ?? Loc.Words(m.Type.ToString());
-                return (Control)Ui.Sub(label, null, Ui.Item("This box", () => _ = Organize(m, label, false)), Ui.Item("Every box", () => _ = Organize(m, label, true)));
+                return (Control)Ui.Sub(label, null, Ui.Item("This box", () => Organize(m, label, false).Forget()), Ui.Item("Every box", () => Organize(m, label, true).Forget()));
             }));
         }
         if (S.Sav is IBoxDetailName)

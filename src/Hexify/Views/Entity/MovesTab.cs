@@ -22,10 +22,10 @@ public static class MovesTab
 
         var tools = Ui.Hz(6,
             Ui.Btn("Fill PP", () => ed.Change(Heal), "heart", "small"),
-            Ui.Btn("Suggest", () => _ = SuggestMoves(ed, false), "wand-sparkles", "small").Id("suggest-moves"),
+            Ui.Btn("Suggest", () => SuggestMoves(ed, false).Forget(), "wand-sparkles", "small").Id("suggest-moves"),
             Ui.MenuBtn(null, "ellipsis", () =>
             [
-                Ui.Item("Random suggested moves", () => _ = SuggestMoves(ed, true), "shuffle"),
+                Ui.Item("Random suggested moves", () => SuggestMoves(ed, true).Forget(), "shuffle"),
                 Ui.Item("Fill all PP", () => ed.Change(Heal), "heart"),
                 Ui.Item("Use the most PP Ups", () => ed.Change(p => { for (int i = 0; i < 4; i++) SetPpUps(p, i, Legal.IsPPUpAvailable(p) && Legal.IsPPUpAvailable(p.GetMove(i)) ? 3 : 0); }), "arrow-up"),
                 Ui.Item("Remove all PP Ups", () => ed.Change(p => { for (int i = 0; i < 4; i++) SetPpUps(p, i, 0); }), "arrow-down"),
@@ -37,13 +37,13 @@ public static class MovesTab
             var list = Ui.V(7);
             for (int i = 0; i < 4; i++)
                 list.Children.Add(RelearnRow(ed, i));
-            relearn = EntityEditor.Group(Loc.T("Main.GB_RelearnMoves", "Relearn moves"), Ui.Btn("Suggest", () => _ = SuggestRelearn(ed), "wand-sparkles", "small"), list);
+            relearn = EntityEditor.Group(Loc.T("Main.GB_RelearnMoves", "Relearn moves"), Ui.Btn("Suggest", () => SuggestRelearn(ed).Forget(), "wand-sparkles", "small"), list);
         }
 
         var records = Ui.Wrap(8,
-            pk is ITechRecord ? Ui.Btn(Loc.T("Main.B_RelearnFlags", "Move records"), () => _ = RecordSheets.TechRecords(ed), "list-checks") : null,
-            pk is IMoveShop8Mastery ? Ui.Btn(Loc.T("Main.B_MoveShop", "Move shop"), () => _ = RecordSheets.MoveShop(ed), "store") : null,
-            pk is IPlusRecord ? Ui.Btn(Loc.T("Main.B_PlusRecord", "Plus moves"), () => _ = RecordSheets.PlusRecords(ed), "plus") : null);
+            pk is ITechRecord ? Ui.Btn(Loc.T("Main.B_RelearnFlags", "Move records"), () => RecordSheets.TechRecords(ed).Forget(), "list-checks") : null,
+            pk is IMoveShop8Mastery ? Ui.Btn(Loc.T("Main.B_MoveShop", "Move shop"), () => RecordSheets.MoveShop(ed).Forget(), "store") : null,
+            pk is IPlusRecord ? Ui.Btn(Loc.T("Main.B_PlusRecord", "Plus moves"), () => RecordSheets.PlusRecords(ed).Forget(), "plus") : null);
 
         Control? alpha = null;
         if (pk is PA8)

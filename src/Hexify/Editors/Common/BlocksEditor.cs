@@ -85,7 +85,7 @@ public sealed class BlocksEditor : SaveEditor
                 editor,
                 block.Data.Length == 0 ? null : HexView(f, () => block.Data.ToArray()));
         }
-        var exportAll = Ui.Btn("Export every block…", () => _ = ExportAll(a), "file-down", "small");
+        var exportAll = Ui.Btn("Export every block…", () => ExportAll(a).Forget(), "file-down", "small");
         return Page(Ui.SectionWith("Blocks", exportAll, Warning(), search,
             Lists.MasterDetail(F, () => shown, (f, b) => Row(b.Text), Detail, 360, 640, null, _open, b => _open = all.IndexOf(b))));
     }

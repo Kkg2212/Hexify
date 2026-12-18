@@ -121,7 +121,7 @@ public static class Parts
     {
         var bmp = SpriteStore.FromBgra(bgra, width, height);
         return Ui.V(8, Ui.Txt(title, "muted"), new Border { Child = Ui.Img(bmp, Math.Min(width, 320), Math.Min(height, 240)) }.Cls("inset").Left(),
-            Ui.Btn("Save PNG", () => { using var ms = new MemoryStream(); bmp.Save(ms, new Avalonia.Media.Imaging.PngBitmapEncoderOptions()); _ = Files.SaveBytes("Save picture", file + ".png", "png", ms.ToArray()); }, "file-down", "small"));
+            Ui.Btn("Save PNG", () => { using var ms = new MemoryStream(); bmp.Save(ms, new Avalonia.Media.Imaging.PngBitmapEncoderOptions()); Files.SaveBytes("Save picture", file + ".png", "png", ms.ToArray()).Forget(); }, "file-down", "small"));
     }
 
     public static Control Money(Form f, SaveFile sav) => MaxNum(f, () => sav.Money, v => sav.Money = (uint)v, sav.MaxMoney);
@@ -186,5 +186,5 @@ public static class Parts
             f.Set(() => { });
             Dialogs.Toast($"Imported {name}", "file-up");
         }, "file-up", "small"),
-        Ui.Btn("Export…", () => _ = Files.SaveBytes($"Export {name}", $"{name}.{extension}", extension, read()), "file-down", "small"));
+        Ui.Btn("Export…", () => Files.SaveBytes($"Export {name}", $"{name}.{extension}", extension, read()).Forget(), "file-down", "small"));
 }

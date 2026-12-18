@@ -248,7 +248,7 @@ public sealed class Downloads5 : SaveEditor<SAV5>
         var s = Data;
         var cgear = Ui.Section("C-Gear skin",
             F.Track(new ContentControl(), c => c.Content = CGearPicture()),
-            Ui.Wrap(6, Ui.Btn("Import picture…", () => _ = ImportCGearPng(), "image", "small"), F.EnabledWhen(Ui.Btn("Export picture…", () => _ = ExportCGearPng(), "file-down", "small"), () => Data.CGearSkinData.Span.ContainsAnyExcept<byte>(0)),
+            Ui.Wrap(6, Ui.Btn("Import picture…", () => ImportCGearPng().Forget(), "image", "small"), F.EnabledWhen(Ui.Btn("Export picture…", () => ExportCGearPng().Forget(), "file-down", "small"), () => Data.CGearSkinData.Span.ContainsAnyExcept<byte>(0)),
                 Parts.Transfer(F, "C-Gear skin", s is SAV5BW ? CGearBackgroundBW.Extension : CGearBackgroundB2W2.Extension, () => s.CGearSkinData.ToArray(), ImportCGearFile)),
             Ui.Txt($"Pictures must be {CGearBackground.Width} by {CGearBackground.Height} pixels and use few enough colours to fit the skin's tiles.", "faint small wrap"));
         var dex = Ui.Section("Pokédex skin", F.Row("In use", F.Label(() => s.IsAvailablePokedexSkin ? "Yes" : "No")),

@@ -123,8 +123,8 @@ public sealed class HomePage : AppPage
         var drop = Banner(Ui.V(12, Ui.Hz(10, Ui.Ico("folder-open", 26).Also(i => i.Foreground = Brushes.White), Light("Open a save file", 26, true)),
             Light("Drop a save, Pokémon, box or gift file anywhere in the window.", 15),
             Light("Supports Pokémon Red and Blue through Legends: Z-A.", 14),
-            Ui.Wrap(8, Ui.Btn("Open file", () => _ = Files.OpenDialog(), "folder-open").Id("start-open"),
-                Ui.Btn("Find saves on this computer", () => _ = FindSaves(), "search")).Pad(0, 8, 0, 0)));
+            Ui.Wrap(8, Ui.Btn("Open file", () => Files.OpenDialog().Forget(), "folder-open").Id("start-open"),
+                Ui.Btn("Find saves on this computer", () => FindSaves().Forget(), "search")).Pad(0, 8, 0, 0)));
 
         var recent = S.Settings.Startup.RecentlyLoaded.Where(File.Exists).Take(8).ToList();
         var recents = Ui.Section("Recent files", recent.Count == 0 ? [Ui.Txt("Files you open will be listed here.", "muted")] : recent.Select(p =>
@@ -132,14 +132,14 @@ public sealed class HomePage : AppPage
             var info = new FileInfo(p);
             var b = new Button { Content = Ui.Row("Auto,*,Auto", 10, Ui.Ico("save", 16).Res(Icon.ForegroundProperty, "Faint"), Ui.V(1, Ui.Txt(info.Name, "strong"), Ui.Txt(info.DirectoryName, "faint small").Also(t => t.TextTrimming = TextTrimming.PrefixCharacterEllipsis)), Ui.Txt(info.LastWriteTime.ToString("d MMM yyyy, HH:mm"), "muted small")) }.Cls("nav");
             b.Height = 46;
-            b.Click += (_, _) => _ = Files.OpenPath(p);
+            b.Click += (_, _) => Files.OpenPath(p).Forget();
             return (Control)b.Tip(p);
         }));
 
         var games = GameInfo.Sources.VersionDataSource.Where(v => ((GameVersion)v.Value).IsValidSavedVersion()).ToList();
         var pick = new Picker { Items = games, Value = (int)S.Settings.Startup.DefaultSaveVersion, Width = 220 };
         var blank = Ui.Section("Make Pokémon without a save", Ui.Txt("Start from an empty save of any game, then export Pokémon as files or Showdown sets.", "muted wrap"),
-            Ui.Hz(8, pick, Ui.Btn("Start", () => _ = Files.NewBlank((GameVersion)pick.Value), "sparkles").Id("start-blank")));
+            Ui.Hz(8, pick, Ui.Btn("Start", () => Files.NewBlank((GameVersion)pick.Value).Forget(), "sparkles").Id("start-blank")));
         return Ui.V(16, drop, AdaptiveGrid.Create(424, 2, [recents, blank], 16)).MaxW(1160);
     }
 
@@ -222,7 +222,7 @@ public sealed class HomePage : AppPage
         cards.Add(Ui.Card(Heading("Save file", "save", "AccentText"),
             Ui.Hz(7, Ui.Ico(pending ? "clock" : ok ? "shield-check" : "shield-alert", 16).Res(Icon.ForegroundProperty, pending ? "Muted" : ok ? "Ok" : "Bad"), Ui.Txt(status, "strong")),
             file, sav is SAV6 s6 && s6.Played.LastSavedDate is not null ? Ui.Txt($"Last saved  {s6.Played.LastSavedTime.Replace('ː', ':')}", "muted small") : null,
-            Ui.Wrap(6, Ui.Btn("Review all Pokémon", () => _ = CheckAll(), "info", "small").Id("check-all").Tip("Review every Pokémon in this save"),
+            Ui.Wrap(6, Ui.Btn("Review all Pokémon", () => CheckAll().Forget(), "info", "small").Id("check-all").Tip("Review every Pokémon in this save"),
                 string.IsNullOrEmpty(path) ? null : Ui.IconBtn("folder", "Show in folder", () => Shell.Reveal(path), "small"),
                 Ui.Btn("Backups", () => Shell.Reveal(S.Settings.LocalResources.GetBackupPath()), "archive", "small"))));
 

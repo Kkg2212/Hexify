@@ -34,10 +34,10 @@ public sealed class SettingsPage : AppPage
         };
         var button = Updater.State switch
         {
-            UpdateStatus.Available => Ui.Btn("Update now", () => _ = shell.UpdateNow(), "download", "primary"),
+            UpdateStatus.Available => Ui.Btn("Update now", () => shell.UpdateNow().Forget(), "download", "primary"),
             UpdateStatus.Ready => Ui.Btn("Restart to update", shell.RestartToUpdate, "download", "primary"),
             UpdateStatus.Manual => Ui.Btn("Download", () => Shell.OpenWeb(Updater.Update!.Page), "download", "primary"),
-            _ => Ui.Btn("Check for updates", () => _ = shell.CheckForUpdates(), "refresh-cw").Also(b => b.IsEnabled = Updater.State is not (UpdateStatus.Checking or UpdateStatus.Downloading)),
+            _ => Ui.Btn("Check for updates", () => shell.CheckForUpdates().Forget(), "refresh-cw").Also(b => b.IsEnabled = Updater.State is not (UpdateStatus.Checking or UpdateStatus.Downloading)),
         };
         _updates.Content = Ui.Row("*,Auto", 12, Ui.V(3, Ui.Txt($"Version {Updater.Current.ToString(3)}", "strong"), Ui.Txt(status, "muted wrap")), button.Id("check-updates"));
     }

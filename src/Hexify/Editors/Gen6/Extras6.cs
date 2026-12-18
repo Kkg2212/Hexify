@@ -110,7 +110,7 @@ public sealed class Link6 : SaveEditor<SAV6>
         ],
         [
             Ui.Section("Pokémon", mons.Select(m => (Control)Ui.Row("Auto,*,Auto", 12, Parts.Live(F, () => (m().Species, m().Form, 0, m().IsShiny), EntityContext.Gen6, 48, 40),
-                F.Label(() => m().Species == 0 ? "Empty" : $"{GameInfo.Strings.Species[m().Species]}, level {m().Level}"), F.When(Ui.Btn("Open", () => _ = Files.OpenPokemon(m().ConvertToPKM(Data)), "pencil", "small"), () => m().Species != 0)))),
+                F.Label(() => m().Species == 0 ? "Empty" : $"{GameInfo.Strings.Species[m().Species]}, level {m().Level}"), F.When(Ui.Btn("Open", () => Files.OpenPokemon(m().ConvertToPKM(Data)).Forget(), "pencil", "small"), () => m().Species != 0)))),
         ]));
     }
 }
@@ -143,7 +143,7 @@ public sealed class SuperTraining : SaveEditor<SAV6>
         var names = GameInfo.Strings.trainingstage;
         return Page(
             Ui.Section("Regimens", Ui.Wrap(8, Ui.Btn("Unlock every regimen", () => { Do(() => Training.UnlockAllStages(false)); Dialogs.Toast("Unlocked every regimen", "check"); }, "lock-open", "small"),
-                    Ui.Btn("Also unlock distribution regimens", () => { Do(() => Training.UnlockAllStages(true)); Dialogs.Toast("Unlocked everything", "check"); }, "lock-open", "small"), Ui.Btn("Clear all progress", () => _ = Clear(), "trash-2", "small danger")),
+                    Ui.Btn("Also unlock distribution regimens", () => { Do(() => Training.UnlockAllStages(true)); Dialogs.Toast("Unlocked everything", "check"); }, "lock-open", "small"), Ui.Btn("Clear all progress", () => Clear().Forget(), "trash-2", "small danger")),
                 Lists.MasterDetail(F, () => stages, (f, i) => Ui.Row("*,Auto", 8, Ui.Txt(names[i]), f.When(Ui.Ico("check", 14).Res(Icon.ForegroundProperty, "Ok"), () => Training.GetIsRegimenUnlocked(i))), Stage, 270, 430)),
             Ui.Section("Training bags", Ui.Cols(3, 10, Enumerable.Range(0, 12).Select(i => F.Row($"Bag {i + 1}", F.Pick(bags, () => Math.Min(Training.GetBag(i), (byte)(bags.Length - 1)), v => Training.SetBag(i, (byte)v)), labelWidth: 56)))));
     }
@@ -176,12 +176,12 @@ public sealed class Passerby : SaveEditor<SAV6>
             {
                 using var ms = new MemoryStream(jpeg);
                 var bmp = new Avalonia.Media.Imaging.Bitmap(ms);
-                picture = Ui.Section($"Picture: {Data.JPEGTitle}", Ui.Img(bmp, Math.Min(480, bmp.Size.Width), double.NaN).Left(), Ui.Btn("Save JPEG", () => _ = Files.SaveBytes("Save picture", PathUtil.CleanFileName(Data.JPEGTitle) + ".jpeg", "jpeg", jpeg), "file-down", "small").Left());
+                picture = Ui.Section($"Picture: {Data.JPEGTitle}", Ui.Img(bmp, Math.Min(480, bmp.Size.Width), double.NaN).Left(), Ui.Btn("Save JPEG", () => Files.SaveBytes("Save picture", PathUtil.CleanFileName(Data.JPEGTitle) + ".jpeg", "jpeg", jpeg).Forget(), "file-down", "small").Left());
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException) { picture = null; } // not a complete picture
         }
         return Page(picture, text.Split('\n').Length <= 10 ? Ui.Section("Player Search System", Ui.Txt("This save hasn't met anyone online or nearby.", "muted"))
-            : Ui.Section("Player Search System", Ui.Btn("Copy", () => _ = Files.Copy(text, "Copied the list"), "clipboard-copy", "small"), new SelectableTextBlock { Text = text, TextWrapping = Avalonia.Media.TextWrapping.Wrap, LineHeight = 20 }));
+            : Ui.Section("Player Search System", Ui.Btn("Copy", () => Files.Copy(text, "Copied the list").Forget(), "clipboard-copy", "small"), new SelectableTextBlock { Text = text, TextWrapping = Avalonia.Media.TextWrapping.Wrap, LineHeight = 20 }));
     }
 }
 
