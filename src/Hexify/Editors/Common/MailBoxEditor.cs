@@ -45,17 +45,21 @@ public sealed class MailBoxEditor : SaveEditor
                 (_held, _types) = (6, Types3);
                 break;
             case SAV4 s:
-                _mail = [.. _party.Select(p => (MailDetail)new Mail4(((PK4)p).HeldMail.ToArray())), .. Enumerable.Range(0, 20).Select(i => (MailDetail)s.GetMail(i))];
+            {
+                var box = Enumerable.Range(0, 20).Select(i => (MailDetail)s.GetMail(i)).ToList();
+                (_blankVersion, _blankLanguage) = (((Mail4)box[^1]).AuthorVersion, ((Mail4)box[^1]).AuthorLanguage);
+                _mail = [.. _party.Select(p => PartyLetter(((PK4)p).HeldMail, d => new Mail4(d))), .. box];
                 (_held, _types) = (_party.Count, Types45);
-                var last4 = (Mail4)_mail[^1];
-                (_blankVersion, _blankLanguage) = (last4.AuthorVersion, last4.AuthorLanguage);
                 break;
+            }
             case SAV5 s:
-                _mail = [.. _party.Select(p => (MailDetail)new Mail5(((PK5)p).HeldMail.ToArray())), .. Enumerable.Range(0, 20).Select(i => (MailDetail)s.GetMail(i))];
+            {
+                var box = Enumerable.Range(0, 20).Select(i => (MailDetail)s.GetMail(i)).ToList();
+                (_blankVersion, _blankLanguage) = (((Mail5)box[^1]).AuthorVersion, ((Mail5)box[^1]).AuthorLanguage);
+                _mail = [.. _party.Select(p => PartyLetter(((PK5)p).HeldMail, d => new Mail5(d))), .. box];
                 (_held, _types) = (_party.Count, Types45);
-                var last5 = (Mail5)_mail[^1];
-                (_blankVersion, _blankLanguage) = (last5.AuthorVersion, last5.AuthorLanguage);
                 break;
+            }
         }
 
         var entries = Enumerable.Range(0, _mail.Length).ToList();
@@ -82,6 +86,7 @@ public sealed class MailBoxEditor : SaveEditor
                 mail.CopyTo(s2);
                 MirrorGen2(s2);
                 break;
+            // Party letters sit after the checksummed part of the Pokémon, so it stays valid.
             case SAV4 when i < _held:
                 mail.CopyTo((PK4)_party[i]);
                 Sav.SetPartySlotAtIndex(_party[i], i, EntityImportSettings.Verbatim);
@@ -118,6 +123,45 @@ public sealed class MailBoxEditor : SaveEditor
     }
 
     private void Edit(int i, Action<MailDetail> change) { change(_mail[i]); Commit(i); }
+
+    /// <summary>
+    /// A party Pokémon's letter. Pokémon made outside the games carry zeros there, which would read as a Grass Mail
+    /// with nothing written; that is shown as no letter (and only written back if you write one).
+    /// </summary>
+    private MailDetail PartyLetter(Span<byte> held, Func<byte[], MailDetail> make)
+    {
+        var mail = make(held.ToArray());
+        if (!held.ContainsAnyExcept((byte)0))
+            Blank(mail);
+        return mail;
+    }
+
+    /// <summary>Empties a letter the way the game does.</summary>
+    private void Blank(MailDetail m)
+    {
+        switch (m)
+        {
+            case Mail4 m4:
+                // The engine's own blank leaves zeros, which the game reads as a Grass Mail; this matches the game's.
+                m4.SetBlank(_blankLanguage, _blankVersion);
+                m4.MailType = 0xFF;
+                m4.AuthorName = string.Empty;
+                for (int k = 0; k < 3; k++)
+                    m4.SetAppearSpecies(k, ushort.MaxValue);
+                for (int y = 0; y < 3; y++)
+                {
+                    for (int x = 0; x < 4; x++)
+                        m4.SetMessage(y, x, x == 1 ? (ushort)0 : ushort.MaxValue);
+                }
+                break;
+            case Mail5 m5:
+                m5.SetBlank(_blankLanguage, _blankVersion);
+                break;
+            default:
+                m.SetBlank();
+                break;
+        }
+    }
 
     // Pieces
 
@@ -165,7 +209,7 @@ public sealed class MailBoxEditor : SaveEditor
         MailDetail M() => _mail[i];
         var languages = GameInfo.LanguageDataSource(Sav.Generation, Context);
         var types = TypeItems();
-        var type = f.Pick(types, () => types.Any(t => t.Value == M().MailType) ? M().MailType : -1, v => Edit(i, m => { bool was = m.IsEmpty == true; m.MailType = v; if (was && m.IsEmpty == false) FromPlayer(m); }), v => Sprite.Item(NationalItem(Context <= EntityContext.Gen3 ? v : v is >= 0 and < 12 ? _types[v] : 0), EntityContext.Gen4));
+        var type = f.Pick(types, () => types.Any(t => t.Value == M().MailType) ? M().MailType : -1, v => Edit(i, m => { bool was = m.IsEmpty == true; if (was) Blank(m); m.MailType = v; if (was && m.IsEmpty == false) FromPlayer(m); }), v => Sprite.Item(NationalItem(Context <= EntityContext.Gen3 ? v : v is >= 0 and < 12 ? _types[v] : 0), EntityContext.Gen4));
         var author = Ui.Section("Written by",
             f.Row("Name", f.Text(() => M().AuthorName, v => Edit(i, m => m.AuthorName = v), Context == EntityContext.Gen2 && Sav.Language == (int)LanguageID.Japanese ? 5 : Context == EntityContext.Gen2 && Sav.Language == (int)LanguageID.Korean ? 10 : 7, 200)),
             f.Row("Trainer ID", f.Num(() => M().AuthorTID, v => Edit(i, m => m.AuthorTID = (ushort)v), 0, ushort.MaxValue, 100, 5)),
@@ -176,7 +220,7 @@ public sealed class MailBoxEditor : SaveEditor
         var written = f.When(Ui.V(14, author, Message(f, i), Appear(f, i)), () => M().IsEmpty != true);
         return Ui.V(14,
             Ui.SectionWith(Where(i), f.When(Ui.Btn("Delete letter", () => Delete(f, i).Forget(), "trash-2", "small danger").Id("mail-delete"), () => M().IsEmpty != true),
-                f.Row("Letter", type),
+                f.Row("Letter", type.Id("mail-type")),
                 f.When(Ui.Txt("No letter here. Choose a kind of letter to write one; it starts out signed with your name.", "muted wrap"), () => M().IsEmpty == true),
                 f.When(Ui.Txt("This letter has a type the game doesn't know. Choose a type, or delete it.", "warn wrap"), () => M().IsEmpty is null)),
             written);
@@ -185,7 +229,8 @@ public sealed class MailBoxEditor : SaveEditor
     /// <summary>A new letter is signed by the player, the way the game writes one.</summary>
     private void FromPlayer(MailDetail m)
     {
-        if (m.AuthorName.Length != 0)
+        // Generated saves can hold spaces where a blank letter has none.
+        if (!string.IsNullOrWhiteSpace(m.AuthorName))
             return;
         m.AuthorTID = Sav.TID16;
         if (Context != EntityContext.Gen2)
@@ -284,12 +329,7 @@ public sealed class MailBoxEditor : SaveEditor
         }
         f.Set(() =>
         {
-            switch (_mail[i])
-            {
-                case Mail4 m4: m4.SetBlank(_blankLanguage, _blankVersion); break;
-                case Mail5 m5: m5.SetBlank(_blankLanguage, _blankVersion); break;
-                default: _mail[i].SetBlank(); break;
-            }
+            Blank(_mail[i]);
             Commit(i);
             if (!clearItem)
                 return;
@@ -301,6 +341,8 @@ public sealed class MailBoxEditor : SaveEditor
                     continue;
                 pk.HeldItem = 0;
                 if (pk is PK3 pk3) pk3.HeldMailID = -1;
+                // The held item is covered by the checksum; without a new one the game shows a Bad Egg.
+                pk.RefreshChecksum();
                 Sav.SetPartySlotAtIndex(pk, p, EntityImportSettings.Verbatim);
             }
         });

@@ -155,9 +155,12 @@ public sealed class Events9a : SaveEditor<SAV9ZA>
         IReadOnlyList<int> Rows() => [.. Enumerable.Range(0, s.CountUsed)];
         IReadOnlyList<int> shown = [];
         IReadOnlyList<int> Shown() { var now = Rows(); return shown = shown.SequenceEqual(now) ? shown : now; }
-        var add = new TextBox { PlaceholderText = "Flag name or hexadecimal key", Width = 300 };
+        var add = new TextBox { PlaceholderText = "Flag name or hexadecimal key", Width = 300 }.Id("za-add-name");
+        // The engine's add by key only makes room for it, so the value is set on the new entry.
+        void Add() => AddKey(add, s.CountUsed, s.Count, key => s.TryGetValue(key, out _), key => { s.SetValue(key, true); s.SetValue(s.GetIndex(key), true); }, "flag");
+        add.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) { Add(); e.Handled = true; } };
         return Page(Ui.Section("Flags", Ui.Txt("Flags are stored by a hash of their name. Unknown names are shown as numbers.", "muted wrap"),
-            Ui.Row("Auto,Auto,*", 8, add, Ui.Btn("Add and turn on", () => { var key = Key(add.Text); if (key != 0) Do(() => s.SetValue(key, true)); add.Text = ""; }, "plus", "small"), F.Label(() => $"{s.CountUsed} of {s.Count} spaces used", "muted small").Mid()),
+            Ui.Row("Auto,Auto,*", 8, add, Ui.Btn("Add and turn on", Add, "plus", "small").Id("za-add"), F.Label(() => $"{s.CountUsed} of {s.Count} spaces used", "muted small").Mid()),
             Lists.Table<int>(F, Shown, 520,
                 new("Key", "*", (_, i) => Ui.Txt(Name(s.GetKey(i)), "mono")),
                 new("On", "70", (rf, i) => rf.Check(null, () => s.GetValue(i), v => s.SetValue(i, v)).Named($"Flag {i + 1}").Center()),
@@ -168,13 +171,36 @@ public sealed class Events9a : SaveEditor<SAV9ZA>
     {
         IReadOnlyList<int> shown = [];
         IReadOnlyList<int> Shown() { var now = Enumerable.Range(0, s.CountUsed).ToList(); return shown = shown.SequenceEqual(now) ? shown : now; }
-        var add = new TextBox { PlaceholderText = "Value name or hexadecimal key", Width = 300 };
+        var add = new TextBox { PlaceholderText = "Value name or hexadecimal key", Width = 300 }.Id("za-add-name");
+        void Add() => AddKey(add, s.CountUsed, s.Count, key => s.TryGetValue(key, out _), key => { s.SetValue(key, 0UL); s.SetValue(s.GetIndex(key), 0UL); }, "value");
+        add.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) { Add(); e.Handled = true; } };
         return Page(Ui.Section("Values", Ui.Txt("Values are stored by a hash of their name. Unknown names are shown as numbers.", "muted wrap"),
-            Ui.Row("Auto,Auto,*", 8, add, Ui.Btn("Add", () => { var key = Key(add.Text); if (key != 0) Do(() => s.SetValue(key, 0UL)); add.Text = ""; }, "plus", "small"), F.Label(() => $"{s.CountUsed} of {s.Count} spaces used", "muted small").Mid()),
+            Ui.Row("Auto,Auto,*", 8, add, Ui.Btn("Add", Add, "plus", "small").Id("za-add"), F.Label(() => $"{s.CountUsed} of {s.Count} spaces used", "muted small").Mid()),
             Lists.Table<int>(F, Shown, 520,
                 new("Key", "*", (_, i) => Ui.Txt(Name(s.GetKey(i)), "mono")),
                 new("Value", "190", (rf, i) => rf.Num(() => (decimal)s.GetValue(i), v => s.SetValue(i, (ulong)v), 0, ulong.MaxValue).Cls("compact").Named($"Value {i + 1}")),
                 new("", "40", (rf, i) => Ui.IconBtn("trash-2", "Remove", () => rf.Set(() => { s.Clear(i); s.Compress(); }))))));
+    }
+
+    /// <summary>Adds the typed name or key, if there's room; Enter in the box does the same.</summary>
+    private void AddKey(TextBox box, int used, int count, Func<ulong, bool> has, Action<ulong> set, string what)
+    {
+        var key = Key(box.Text);
+        if (key == 0)
+            return;
+        if (has(key))
+        {
+            Dialogs.Toast($"That {what} is already in the list ({Name(key)})", "info");
+            return;
+        }
+        if (used >= count)
+        {
+            Dialogs.Error("There's no space left", $"All {count:N0} spaces are in use. Remove one you don't need first.").Forget();
+            return;
+        }
+        Do(() => set(key));
+        box.Text = "";
+        Dialogs.Toast($"Added {Name(key)}", "plus");
     }
 
     /// <summary>A hexadecimal key as typed, or the hash of a name.</summary>
