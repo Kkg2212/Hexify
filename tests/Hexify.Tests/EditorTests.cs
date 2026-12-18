@@ -127,6 +127,7 @@ public class EditorTests
             return;
         var games = spec == "all" ? All : [.. spec.Split(',').Select(Enum.Parse<GameVersion>)];
         var lines = new List<string>();
+        bool preserveStructure = Environment.GetEnvironmentVariable("HEXIFY_FUZZ_PAYLOAD") == "1";
         var errors = new List<Exception>();
         void Seen(Exception e) => errors.Add(e);
         Errors.Reported += Seen;
@@ -141,7 +142,7 @@ public class EditorTests
                     try
                     {
                         sav = Make(game);
-                        Scramble(sav, seed);
+                        Scramble(sav, seed, preserveStructure);
                         // Opened from its bytes, the way a damaged file is.
                         if (sav is not (ISCBlockArray or SAV3 or SAV_STADIUM or SAV3RSBox or SAV4BR or SAV3XD or SAV3Colosseum))
                             sav = JourneyTests.Load(sav.GetType(), sav.Data.ToArray(), sav);
@@ -199,13 +200,13 @@ public class EditorTests
             Dialogs.AutoAnswer = null;
             ((List<Exception>)typeof(Ux).GetField("Caught", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!).Clear();
         }
-        var file = Path.Combine(Ux.Root, "artifacts", $"fuzz-{spec.Replace(',', '-')}.txt");
+        var file = Path.Combine(Ux.Root, "artifacts", $"fuzz-{(preserveStructure ? "payload-" : "")}{spec.Replace(',', '-')}.txt");
         File.WriteAllLines(file, lines);
         TestContext.Current.SendDiagnosticMessage($"{lines.Count} problems: {file}");
     });
 
     /// <summary>Random bytes everywhere a game keeps its data, leaving the save's own structure alone.</summary>
-    private static void Scramble(SaveFile sav, int seed)
+    private static void Scramble(SaveFile sav, int seed, bool preserveStructure)
     {
         var rng = new Random(seed);
         if (sav is ISCBlockArray blocks)
@@ -225,7 +226,31 @@ public class EditorTests
             rng.NextBytes(s3.Storage);
             return;
         }
+        // A second pass can keep the structural fields that prevent some randomized
+        // files from reaching any tools. Keep the original whole-file pass separate.
+        if (preserveStructure && sav is SAV3XD)
+        {
+            rng.NextBytes(sav.Data[0xA8..]); // leave the sub-block directory intact
+            return;
+        }
+        if (preserveStructure && sav is SAV3RSBox)
+        {
+            var raw = new byte[sav.SIZE_BOXSLOT];
+            for (int i = 0; i < sav.SlotCount; i++)
+            {
+                rng.NextBytes(raw);
+                sav.SetBoxSlotRaw(raw, i);
+            }
+            return;
+        }
         rng.NextBytes(sav.Data);
+        if (!preserveStructure) return;
+        if (sav is SAV7 seven)
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(seven.Zukan.Data, 0x2F120F17);
+        if (sav is SAV7b letsGo)
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(letsGo.Blocks.Zukan.Data, 0x2F120F17);
+        if (sav is SAV8BS bd)
+            bd.MyStatus.ROMCode = 0;
     }
 
     /// <summary>

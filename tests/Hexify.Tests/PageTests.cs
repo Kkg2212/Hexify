@@ -197,7 +197,7 @@ public class PageTests
         var shell = await ScreenTests.Launch(ScreenTests.LoadXY());
         var sav = (SAV6XY)Session.Current.Sav;
         var gift = EncounterEvent.MGDB_G6.First(g => g.IsEntity && g.IsCardCompatible(sav, out _));
-        GiftsEditor.AddToSave(gift);
+        Assert.True(await GiftsEditor.AddToSave(gift));
         Assert.Contains(Enumerable.Range(0, 24).Select(i => ((IMysteryGiftStorageProvider)sav).MysteryGiftStorage.GetMysteryGift(i)), g => g.CardID == gift.CardID);
         var pk = sav.BlankPKM;
         pk.Species = 25;

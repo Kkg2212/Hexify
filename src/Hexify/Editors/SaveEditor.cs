@@ -56,8 +56,18 @@ public sealed class ToolPage : AppPage
         FontSize = 15;
         _revert = Ui.Btn("Revert page", Revert, "rotate-ccw", "small").Id("tool-revert");
         Rebuild();
-        AttachedToVisualTree += (_, _) => { S.Reloaded += OnReloaded; S.FlushPage = Flush; };
-        DetachedFromVisualTree += (_, _) => { S.Reloaded -= OnReloaded; if (S.FlushPage == Flush) S.FlushPage = null; };
+        AttachedToVisualTree += (_, _) =>
+        {
+            S.Reloaded += OnReloaded;
+            S.SlotsChanged += OnSlotsChanged;
+            S.FlushPage = Flush;
+        };
+        DetachedFromVisualTree += (_, _) =>
+        {
+            S.Reloaded -= OnReloaded;
+            S.SlotsChanged -= OnSlotsChanged;
+            if (S.FlushPage == Flush) S.FlushPage = null;
+        };
     }
 
     public override IEnumerable<Control> Actions => [_revert, .. _editor.Actions];
@@ -89,7 +99,8 @@ public sealed class ToolPage : AppPage
     /// <summary>Turns this page's edits so far into one undo step.</summary>
     private void Flush()
     {
-        if (!_edited || _flushing)
+        // Opening another file replaces the session save before navigation detaches this page.
+        if (!_edited || _flushing || !ReferenceEquals(_editor.Sav, S.Sav))
             return;
         _flushing = true;
         _edited = false;
@@ -110,6 +121,10 @@ public sealed class ToolPage : AppPage
         S.ReloadAll();
         Dialogs.Toast("Restored this page", "rotate-ccw");
     }
+
+    // A Pokémon can be applied (or undone) while this tool is open. Rebase Revert and
+    // the next page edit on the new slot data, so neither can undo a separate action.
+    private void OnSlotsChanged(IReadOnlyList<ISlotInfo> slots, SlotTouchType type) => Rebuild();
 
     private void OnReloaded()
     {

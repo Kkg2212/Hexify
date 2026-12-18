@@ -105,19 +105,19 @@ public sealed class Session
     }
 
     public bool Write(ISlotInfo slot, PKM pk, EntityImportSettings settings = default, string? label = null)
-        => Commit(Slots.Set(slot, pk, settings), [slot], SlotTouchType.Set, label ?? $"Set {Describe(slot)}");
+        => Commit(() => Slots.Set(slot, pk, settings), [slot], SlotTouchType.Set, label ?? $"Set {Describe(slot)}");
 
     public bool Delete(ISlotInfo slot)
-        => Commit(Slots.Delete(slot), [slot], SlotTouchType.Delete, $"Delete {Describe(slot)}");
+        => Commit(() => Slots.Delete(slot), [slot], SlotTouchType.Delete, $"Delete {Describe(slot)}");
 
     public bool Swap(ISlotInfo from, ISlotInfo to, bool verbatim = false)
-        => !SameSlot(from, to) && Commit(Slots.Swap(from, to, verbatim), [from, to], SlotTouchType.Swap, $"Move to {Describe(to)}");
+        => !SameSlot(from, to) && Commit(() => Slots.Swap(from, to, verbatim), [from, to], SlotTouchType.Swap, $"Move to {Describe(to)}");
 
     public bool Clone(ISlotInfo from, ISlotInfo to, bool verbatim = false)
-        => !SameSlot(from, to) && Commit(Slots.Clone(from, to, verbatim), [from, to], SlotTouchType.Set, $"Copy to {Describe(to)}");
+        => !SameSlot(from, to) && Commit(() => Slots.Clone(from, to, verbatim), [from, to], SlotTouchType.Set, $"Copy to {Describe(to)}");
 
     public bool Overwrite(ISlotInfo from, ISlotInfo to, bool verbatim = false)
-        => !SameSlot(from, to) && Commit(Slots.MoveOverwrite(from, to, verbatim), [from, to], SlotTouchType.Set, $"Replace {Describe(to)}");
+        => !SameSlot(from, to) && Commit(() => Slots.MoveOverwrite(from, to, verbatim), [from, to], SlotTouchType.Set, $"Replace {Describe(to)}");
 
     // MoveOverwrite clears the source after copying. Two different UI controls can address the same slot.
     internal static bool SameSlot(ISlotInfo from, ISlotInfo to) => (from, to) switch
@@ -127,9 +127,10 @@ public sealed class Session
         _ => from.Equals(to),
     };
 
-    private bool Commit(SlotTouchResult result, IReadOnlyList<ISlotInfo> slots, SlotTouchType type, string label)
+    private bool Commit(Func<SlotTouchResult> apply, IReadOnlyList<ISlotInfo> slots, SlotTouchType type, string label)
     {
-        if (result != SlotTouchResult.Success)
+        FlushPage?.Invoke();
+        if (apply() != SlotTouchResult.Success)
             return false;
         History.PushSlots(label);
         SlotsChanged?.Invoke(slots, type);
@@ -146,6 +147,7 @@ public sealed class Session
     /// <summary>Runs a change that can touch anything in the save, as one undo step. Returns false if nothing changed.</summary>
     public bool Edit(string label, Action change)
     {
+        FlushPage?.Invoke();
         var wasEdited = Sav.State.Edited;
         var before = History.Capture();
         SaveSnapshot after;

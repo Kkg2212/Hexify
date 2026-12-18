@@ -15,20 +15,20 @@ public static class Dialogs
 {
     public static Panel? Layer { get; set; }
     public static Panel? ToastLayer { get; set; }
-    private static readonly Stack<Action> OpenDialogs = new();
+    private static readonly LinkedList<Action> OpenDialogs = new();
     public static bool AnyOpen => OpenDialogs.Count != 0;
     /// <summary>Lets tests answer dialogs without clicking. Receives title and message, returns the button index (or null to show normally).</summary>
     public static Func<string, string, int?>? AutoAnswer { get; set; }
 
     public static void CloseTop()
     {
-        if (OpenDialogs.TryPeek(out var close))
+        if (OpenDialogs.Last is { Value: var close })
             close();
     }
 
     public static void CloseAll()
     {
-        while (OpenDialogs.TryPeek(out var close))
+        while (OpenDialogs.Last is { Value: var close })
             close();
     }
 
@@ -43,6 +43,7 @@ public static class Dialogs
         }
 
         Grid root = null!;
+        LinkedListNode<Action> entry = null!;
         var previousFocus = TopLevel.GetTopLevel(layer)?.FocusManager?.GetFocusedElement();
         bool closed = false;
         void Close(T? result)
@@ -51,8 +52,9 @@ public static class Dialogs
                 return;
             closed = true;
             layer.Children.Remove(root);
-            OpenDialogs.Pop();
-            previousFocus?.Focus();
+            bool top = OpenDialogs.Last == entry;
+            OpenDialogs.Remove(entry);
+            if (top) previousFocus?.Focus();
             tcs.TrySetResult(result);
         }
 
@@ -73,7 +75,7 @@ public static class Dialogs
             e.Handled = true;
             Close(default);
         };
-        OpenDialogs.Push(() => Close(default));
+        entry = OpenDialogs.AddLast(() => Close(default));
         layer.Children.Add(root);
         Dispatcher.UIThread.Post(() =>
         {

@@ -284,7 +284,9 @@ public static class Files
 
     public static async Task<bool> OpenSave(SaveFile sav, string path, byte[]? hash, bool force = false)
     {
-        if (!sav.IsVersionValid() && !force)
+        // BD/SP throws from the version getter for an unknown ROM code.
+        // Reject the file before replacing the active save or its undo history.
+        if (sav is SAV8BS { MyStatus.ROMCode: > 1 } || (!force && !sav.IsVersionValid()))
         {
             await Dialogs.Error("This save can't be read", MsgFileLoadSaveLoadFail + "\n" + path);
             return true;
@@ -513,6 +515,20 @@ public static class Files
             if (set is null || set.Species == 0)
                 return;
         }
+        // ApplySetDetails clamps unsupported species to the last one in the format.
+        // Older formats can also retry forever when a form or gender is impossible.
+        var sav = S.Sav;
+        if (set.Species > sav.MaxSpeciesID || !sav.Personal.IsPresentInGame(set.Species, set.Form))
+        {
+            await Dialogs.Alert("This set doesn't fit this game", "The species or form isn't available in this save.");
+            return;
+        }
+        var info = sav.Personal.GetFormEntry(set.Species, set.Form);
+        if (sav.Generation <= 5 && set.Gender is byte gender && (info.IsDualGender ? gender > 1 : gender != info.FixedGender()))
+        {
+            await Dialogs.Alert("This set has an incompatible gender", "Remove the gender from the set or choose one this species can have.");
+            return;
+        }
         var preview = set.GetText(ShowdownSettings(set.Context));
         string? bad = null;
         if (set.InvalidLines.Count != 0)
@@ -522,6 +538,7 @@ public static class Files
         }
         if (await Dialogs.Ask("Use this set?", preview, ["Use set", "Cancel"], details: bad) != 0)
             return;
+        if (!ReferenceEquals(sav, S.Sav)) return;
         var pk = SlotActions.Editor.PreparePKM();
         pk.ApplySetDetails(set);
         SlotActions.Editor.PopulateFields(pk);

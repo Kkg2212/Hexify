@@ -163,21 +163,34 @@ public sealed class GiftsEditor : SaveEditor
     }
 
     /// <summary>Adds a card from outside this page, as one undo step.</summary>
-    public static void AddToSave(DataMysteryGift gift) => S.Edit($"Add {gift.CardTitle}", () => { var e = new GiftsEditor(); e._album = e.Load(); e.Place(gift, 0).Forget(); });
+    public static Task<bool> AddToSave(DataMysteryGift gift)
+    {
+        var editor = new GiftsEditor();
+        editor._album = editor.Load();
+        return editor.Place(gift, null);
+    }
 
     /// <summary>Checks and stores a gift. Follows PKHeX's slot rules, including Generation 4's separate card kinds.</summary>
-    public async Task<bool> Place(DataMysteryGift gift, int index)
+    private async Task<bool> Place(DataMysteryGift gift, int? requested)
     {
         if (!gift.IsCardCompatible(Sav, out var message))
         {
             await Dialogs.Error("This save can't hold that card", message);
             return false;
         }
-        var empty = Array.FindIndex(_album, g => g.IsEmpty && (g.Type == gift.Type || gift is PCD { CanConvertToPGT: true } && g is PGT));
-        if (empty >= 0 && (empty < index || !_album[index].IsEmpty && _album[index].Type != gift.Type))
-            index = empty;
-        if (gift is PCD { IsLockCapsule: true } && Sav is SAV4HGSS)
-            index = LockCapsule;
+        bool capsule = gift is PCD { IsLockCapsule: true } && Sav is SAV4HGSS;
+        bool Fits(int i) => (Sav is SAV4HGSS && i == LockCapsule) == capsule &&
+            (_album[i].Type == gift.Type || gift is PCD { CanConvertToPGT: true } && _album[i] is PGT);
+        int empty = Enumerable.Range(0, _album.Length).FirstOrDefault(i => _album[i].IsEmpty && Fits(i), -1);
+        int index = requested ?? empty;
+        // HG/SS has a single Lock Capsule slot; a second capsule can only replace it (with confirmation below).
+        if (capsule) index = LockCapsule;
+        if (index < 0)
+        {
+            await Dialogs.Alert("No free card slot", "Remove a compatible card in Mystery Gifts before adding another.");
+            return false;
+        }
+        if (empty >= 0 && (empty < index || !Fits(index))) index = empty;
         var other = _album[index];
         if (gift is PCD { CanConvertToPGT: true } pcd && other is PGT)
             gift = pcd.Gift;
@@ -186,7 +199,10 @@ public sealed class GiftsEditor : SaveEditor
             await Dialogs.Error("That slot holds a different kind of card", $"{gift.Type} ≠ {other.Type}");
             return false;
         }
-        Do(() =>
+        if (!other.IsEmpty && !await Dialogs.Confirm("Replace this card?", $"Card {index + 1} already contains {other.CardTitle}.", "Replace", danger: true))
+            return false;
+        if (!ReferenceEquals(Sav, S.Sav)) return false;
+        void SaveCard()
         {
             _album[index] = gift.Clone();
             Store();
@@ -194,7 +210,9 @@ public sealed class GiftsEditor : SaveEditor
                 SetReceived(Received().Append(gift.CardID).Distinct());
             _selected = index;
             _view = _album[index];
-        });
+        }
+        if (requested.HasValue) Do(SaveCard);
+        else S.Edit($"Add {gift.CardTitle}", SaveCard);
         Dialogs.Toast($"Added {gift.CardTitle}", "gift");
         return true;
     }

@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Hexify.Controls;
 using Hexify.Services;
 using PKHeX.Core;
@@ -34,8 +35,12 @@ public sealed class BoxesPage : AppPage
     public BoxesPage()
     {
         _searchTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(220), DispatcherPriority.Background, (_, _) => { _searchTimer!.Stop(); ApplySearch(); }) { IsEnabled = false };
-        _search.TextChanged += (_, _) => { _searchTimer.Stop(); _searchTimer.Start(); };
-        _search.KeyDown += (_, e) => { if (e.Key == Key.Enter) { ApplySearch(); Seek(e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1); e.Handled = true; } else if (e.Key == Key.Escape) { _search.Text = ""; e.Handled = true; } };
+        _search.TextChanged += (_, _) =>
+        {
+            _searchTimer.Stop();
+            if (this.IsAttachedToVisualTree()) _searchTimer.Start();
+        };
+        _search.KeyDown += (_, e) => { if (e.Key == Key.Enter) { _searchTimer.Stop(); ApplySearch(); Seek(e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1); e.Handled = true; } else if (e.Key == Key.Escape) { _search.Text = ""; e.Handled = true; } };
         _search.Id("box-search");
         _previous = Ui.IconBtn("chevron-up", "Previous match", () => Seek(-1), "ghost small");
         _next = Ui.IconBtn("chevron-down", "Next match", () => Seek(1), "ghost small");
@@ -274,8 +279,8 @@ public sealed class BoxesPage : AppPage
     // Search
     private void ApplySearch()
     {
-        S.SetFilter(PkmSearch.Parse(_search.Text));
-        CountMatches();
+        _hit = -1;
+        S.SetFilter(PkmSearch.Parse(_search.Text)); // Reload counts the matches.
     }
 
     private void UpdateSpace()
@@ -322,6 +327,7 @@ public sealed class BoxesPage : AppPage
 
     public override void Leaving()
     {
+        _searchTimer.Stop();
         if (S.Filter is not null)
             S.SetFilter(null);
     }
