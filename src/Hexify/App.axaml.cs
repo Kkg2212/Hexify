@@ -58,6 +58,30 @@ public sealed class App : Application
         ("ScrollBarTrackFill ScrollBarTrackFillPointerOver", "Bg"),
     ];
 
+    /// <summary>Dark colours that let a picture theme show through. Menus, tooltips and dialogs stay solid.</summary>
+    private static readonly (string Key, uint Color)[] GlassTokens =
+    [
+        ("Bg", 0x00000000), ("SidebarBg", 0x990E1013), ("Surface", 0xA816191E), ("Control", 0x1FFFFFFF), ("Field", 0x4D000000),
+        ("Hover", 0x1AFFFFFF), ("Pressed", 0x2BFFFFFF), ("Line", 0x24FFFFFF), ("LineStrong", 0x3DFFFFFF), ("Faint", 0xFF8C96A8),
+        ("SlotBg", 0x660B0D10), ("SlotLine", 0x33FFFFFF), ("DialogBg", 0xF5181B21),
+    ];
+
+    /// <summary>Whether the glass colours are in use. Picture themes are always dark.</summary>
+    public bool GlassOn { get; private set; }
+
+    /// <summary>Switches the dark colours to their see-through versions for a picture theme, or back. Call <see cref="SetAccent"/> after it.</summary>
+    public void SetGlass(bool on)
+    {
+        GlassOn = on;
+        var d = Resources.ThemeDictionaries.TryGetValue(ThemeVariant.Dark, out var existing) ? (Avalonia.Controls.ResourceDictionary)existing : [];
+        foreach (var (key, color) in GlassTokens)
+        {
+            if (on) d[key] = new SolidColorBrush(Color.FromUInt32(color));
+            else d.Remove(key);
+        }
+        Resources.ThemeDictionaries[ThemeVariant.Dark] = d;
+    }
+
     /// <summary>Applies an accent colour to every token and to the built-in control theme.</summary>
     public void SetAccent(string name)
     {

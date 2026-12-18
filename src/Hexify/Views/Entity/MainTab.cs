@@ -20,7 +20,7 @@ public static class MainTab
         var src = GameInfo.FilteredSources;
 
         // Species and form
-        var species = f.Pick(() => GameInfo.FilteredSources.Species, () => ed.Pk.Species == 0 ? int.MinValue : ed.Pk.Species, v => ChangeSpecies(ed, (ushort)v), v => v <= 0 ? null : SpriteArt.Of((ushort)v, context: ctx, scale: 2)?.Image, true).Id("species");
+        var species = f.Pick(() => GameInfo.FilteredSources.Species, () => ed.Pk.Species == 0 ? int.MinValue : ed.Pk.Species, v => ChangeSpecies(ed, (ushort)v), v => v <= 0 ? null : SpriteArt.Of((ushort)v, context: ctx, scale: 2)?.Image, true).Id("species").Also(p => p.Chooser = SpeciesChooser.Show);
         species.Placeholder = "Choose a species…";
         var form = f.Pick(() => FormItems(ed.Pk), () => ed.Pk.Form, v => ChangeForm(ed, (byte)v)).Id("form");
         bool HasForms() => FormItems(ed.Pk).Count > 1;

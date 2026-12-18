@@ -1,4 +1,4 @@
-<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="using:Hexify.Controls">
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="using:Hexify.Controls" xmlns:t="using:Hexify.Theme">
   <Style Selector="Window"><Setter Property="FontFamily" Value="{StaticResource AppFont}" /><Setter Property="FontSize" Value="14" /><Setter Property="Background" Value="{DynamicResource Bg}" /><Setter Property="Foreground" Value="{DynamicResource Text}" /></Style>
   <Style Selector="TextBlock.h1"><Setter Property="FontSize" Value="24" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="LetterSpacing" Value="-0.4" /></Style>
   <Style Selector="TextBlock.h2"><Setter Property="FontSize" Value="17" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="LetterSpacing" Value="-0.2" /></Style>
@@ -18,6 +18,16 @@
   <Style Selector="TextBlock.wrap"><Setter Property="TextWrapping" Value="Wrap" /></Style>
 
   <Style Selector="Border.card"><Setter Property="Background" Value="{DynamicResource Surface}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="10" /><Setter Property="Padding" Value="16" /><Setter Property="BoxShadow" Value="{DynamicResource ShadowCard}" /></Style>
+  <!-- Picture themes: cards and tool tiles show frosted glass. Theme/Glass.cs gives each its own brush, lined up with the picture. -->
+  <Style Selector="Border.card.glass"><Setter Property="Background" Value="{Binding $self.(t:Glass.Brush)}" /></Style>
+  <Style Selector="Button.tile.glass"><Setter Property="Background" Value="{Binding $self.(t:Glass.Brush)}" /></Style>
+  <!-- Settings › Themes: one card per theme, outlined in the accent colour when chosen. -->
+  <Style Selector="Button.theme-option"><Setter Property="Width" Value="208" /><Setter Property="Padding" Value="0" /><Setter Property="CornerRadius" Value="10" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="VerticalContentAlignment" Value="Top" /><Setter Property="FontWeight" Value="Normal" /></Style>
+  <Style Selector="Button.theme-option.on /template/ Border#PART_Root"><Setter Property="BorderBrush" Value="{DynamicResource Accent}" /><Setter Property="BorderThickness" Value="2" /></Style>
+  <!-- The large species chooser: the Pokémon already chosen has an accent outline, the one Enter picks is highlighted. -->
+  <Style Selector="Button.species-tile"><Setter Property="CornerRadius" Value="10" /><Setter Property="FontWeight" Value="Normal" /><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
+  <Style Selector="Button.species-tile.highlight /template/ Border#PART_Root"><Setter Property="Background" Value="{DynamicResource AccentSoft}" /></Style>
+  <Style Selector="Button.species-tile.current /template/ Border#PART_Root"><Setter Property="BorderBrush" Value="{DynamicResource Accent}" /><Setter Property="BorderThickness" Value="2" /></Style>
   <Style Selector="Border.inset"><Setter Property="Background" Value="{DynamicResource Field}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="8" /></Style>
   <Style Selector="Border.chip"><Setter Property="Background" Value="{DynamicResource Hover}" /><Setter Property="CornerRadius" Value="5" /><Setter Property="Padding" Value="7,2" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
   <Style Selector="Border.chip.ok"><Setter Property="Background" Value="{DynamicResource OkSoft}" /></Style>

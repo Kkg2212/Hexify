@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Image-only assembly: every sprite PKHeX ships, embedded once so the app project builds quickly. -->
+  <!-- Image-only assembly: every sprite PKHeX ships and the theme pictures, embedded once so the app project builds quickly. -->
   <PropertyGroup>
     <RootNamespace>Hexify.Assets</RootNamespace>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
@@ -8,5 +8,7 @@
     <EmbeddedResource Include="img/**/*.png" LogicalName="img/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
     <EmbeddedResource Include="text/**/*.txt" LogicalName="text/%(Filename)%(Extension)" />
     <EmbeddedResource Include="byte/**/*" LogicalName="byte/%(Filename)" />
+    <!-- Picture themes. Credits and licences: licenses/Themes.md. -->
+    <EmbeddedResource Include="themes/*.jpg" LogicalName="themes/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
