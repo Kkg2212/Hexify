@@ -73,7 +73,7 @@ public static class MainTab
 
         // PID
         var pid = f.Hex(() => ed.Pk.PID, v => { ed.Pk.PID = (uint)v; SyncTransferredConstant(ed.Pk); }, 8, 104).Id("pid");
-        var reroll = Ui.IconBtn("shuffle", "New PID with the same gender and nature", () => ed.Change(pk => { pk.SetPIDGender(pk.Gender); SyncTransferredConstant(pk); }), "small");
+        var reroll = Ui.IconBtn("shuffle", "New PID with the same gender and nature", () => ed.Change(pk => { if (CanRollPid(pk)) { pk.SetPIDGender(pk.Gender); SyncTransferredConstant(pk); } }), "small");
         var shinyBtn = Ui.MenuBtn("Options", "chevron-down", () => ShinyMenu(ed), "small").Id("make-shiny");
         var shiny = f.Toggle(null, () => ed.Pk.IsShiny, value => SetShiny(ed.Pk, value)).Named("Shiny").Id("shiny-toggle");
         var finish = f.Label(() => !ed.Pk.IsShiny ? "Normal" : format < 8 ? "Shiny"
@@ -161,11 +161,18 @@ public static class MainTab
         var level = pk.CurrentLevel;
         var ability = pk.Format >= 3 ? GetAbilityIndex(pk) : 0;
         if (pk.Species == (int)Species.Unown && pk.Format == 3)
-            pk.SetPIDUnown3(form);
-        else if (pk.Species == (int)Species.Unown && pk.Format == 2)
         {
-            while (pk.Form != form)
-                pk.SetRandomIVs(); // Unown's letter comes from its IVs
+            if (form >= 28) return;
+            pk.SetPIDUnown3(form);
+        }
+        else if (pk.Species == (int)Species.Unown && pk is GBPKM gb)
+        {
+            if (form >= 26 || form == gb.Form) return;
+            // Unown's letter is the middle two bits of each DV concatenated, divided by ten.
+            // Choose a value in that letter's range without rerolling unrelated bits.
+            int value = Util.Rand.Next(form * 10, Math.Min(256, form * 10 + 10));
+            gb.DV16 = (ushort)((gb.DV16 & 0x9999) | ((value & 192) << 7) | ((value & 48) << 5) |
+                ((value & 12) << 3) | ((value & 3) << 1));
         }
         else
             pk.Form = form;
@@ -267,7 +274,10 @@ public static class MainTab
     public static void SetNature(PKM pk, Nature nature)
     {
         if (pk.Format <= 4)
-            pk.SetPIDNature(nature); // stored only as part of the PID
+        {
+            if (!CanRollPid(pk, nature: nature)) return;
+            pk.SetPIDNature(nature);
+        }
         else
         {
             pk.Nature = nature;
@@ -320,6 +330,8 @@ public static class MainTab
             five.Ability = (int)Ability.Reckless;
             return;
         }
+        if (pk.Format <= 5 && index < 2 && pk.PIDAbility > -1 && pk.PIDAbility != index && !CanRollPid(pk))
+            return;
         if (pk is G3PKM g3)
         {
             if (pk.PIDAbility != index && pk.PIDAbility > -1)
@@ -345,9 +357,16 @@ public static class MainTab
     public static void SetGender(PKM pk, byte gender)
     {
         if (pk.Format <= 2)
+        {
+            // A fixed-gender species can never satisfy a different gender, even in HaX mode.
+            if (!pk.PersonalInfo.IsDualGender || gender > 1) return;
             pk.SetAttackIVFromGender(gender);
+        }
         else if (pk.Format <= 4)
+        {
+            if (!CanRollPid(pk, gender)) return;
             pk.SetPIDGender(gender);
+        }
         pk.Gender = gender;
         var forms = FormItems(pk);
         if (forms.Count == 2 && gender < 2 && EntityGender.GetFromString(forms[pk.Form < 2 ? pk.Form : 0].Text) < 2)
@@ -370,6 +389,21 @@ public static class MainTab
         return Ui.Hz(5, Make(0, "mars", "Male", "Male"), Make(1, "venus", "Female", "Female"), info is null ? null : Make(2, "minus", "Genderless", "Faint"));
     }
 
+    // The legacy PID generator retries until every constraint matches. Impossible values
+    // can arrive via HaX or a damaged Pokémon, including one transferred to a later game.
+    private static bool CanRollPid(PKM pk, byte? gender = null, Nature? nature = null)
+    {
+        if (pk.Format <= 2 || pk.Version is 0 or >= GameVersion.X) return true;
+        if ((gender ?? pk.Gender) > 1 && PersonalTable.B2W2[pk.Species].IsDualGender)
+            Dialogs.Toast("Choose male or female before generating a PID.", "triangle-alert", bad: true);
+        else if ((pk.Version.IsGen3() || pk.Version.IsGen4()) && (byte)(nature ?? pk.Nature) >= 25)
+            Dialogs.Toast("Choose a valid nature before generating a PID.", "triangle-alert", bad: true);
+        else if (pk.Version is GameVersion.FR or GameVersion.LG && pk.Species == (int)Species.Unown && pk.Form >= 28)
+            Dialogs.Toast("Choose a valid Unown form before generating a PID.", "triangle-alert", bad: true);
+        else return true;
+        return false;
+    }
+
     // PID and shininess
     public static void SyncTransferredConstant(PKM pk)
     {
@@ -379,6 +413,7 @@ public static class MainTab
 
     private static void SetShiny(PKM pk, bool value)
     {
+        if (!CanRollPid(pk)) return;
         if (value) pk.SetShiny();
         else if (pk.Format <= 2) pk.IV_DEF ^= 1;
         else pk.SetUnshiny();
@@ -387,7 +422,7 @@ public static class MainTab
 
     private static IEnumerable<Control> ShinyMenu(EntityEditor ed)
     {
-        void Make(Shiny type) => ed.Change(pk => { if (pk.Format > 2) { pk.SetShiny(type); SyncTransferredConstant(pk); } else pk.SetShiny(); });
+        void Make(Shiny type) => ed.Change(pk => { if (CanRollPid(pk)) { pk.SetShiny(type); SyncTransferredConstant(pk); } });
         if (ed.Pk.Format <= 2)
         {
             yield return Ui.Item("Make shiny (sets IVs)", () => Make(Shiny.Random), "sparkles");
@@ -400,7 +435,7 @@ public static class MainTab
             yield return Ui.Item("Square shiny", () => Make(Shiny.AlwaysSquare), "square");
         }
         yield return Ui.Item("Keep PID, change secret ID instead", () => ed.Change(pk => pk.SetShinySID()), "key-round");
-        yield return Ui.Item("Remove shininess", () => ed.Change(pk => { pk.SetUnshiny(); SyncTransferredConstant(pk); }), "rotate-ccw", enabled: ed.Pk.IsShiny);
+        yield return Ui.Item("Remove shininess", () => ed.Change(pk => SetShiny(pk, false)), "rotate-ccw", enabled: ed.Pk.IsShiny);
     }
 
     // Less common rows

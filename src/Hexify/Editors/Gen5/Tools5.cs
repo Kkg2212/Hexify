@@ -487,6 +487,6 @@ public sealed class Medals5Editor : SaveEditor<SAV5B2W2>
                 new("Medal", "*", (_, i) => Ui.Txt(names[i]).Also(t => t.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis)),
                 new("State", "190", (rf, i) => rf.Pick(states, () => (int)M(i).State, v => { var m = M(i); m.State = (MedalState5)v; if (!m.CanHaveDate) m.RawDate = 0; else if (!m.HasDate) m.Date = today; })),
                 new("New", "60", (rf, i) => rf.Check(null, () => M(i).IsUnread, v => { var m = M(i); m.IsUnread = v; }).Center()),
-                new("Date", "170", (rf, i) => rf.EnabledWhen(rf.Date(() => M(i).HasDate ? M(i).Date.ToDateTime(TimeOnly.MinValue) : null, v => { var m = M(i); if (v is { } d) m.Date = DateOnly.FromDateTime(d); }, new DateTime(2000, 1, 1)), () => M(i).CanHaveDate)))));
+                new("Date", "170", (rf, i) => rf.EnabledWhen(rf.Date(() => Parts.TryRead<DateTime>(() => M(i).HasDate ? M(i).Date.ToDateTime(TimeOnly.MinValue) : null), v => { var m = M(i); if (v is { } d) m.Date = DateOnly.FromDateTime(d); }, new DateTime(2000, 1, 1)), () => M(i).CanHaveDate)))));
     }
 }

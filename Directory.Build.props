@@ -4,7 +4,7 @@
     <LangVersion>14</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>1.6.1</Version>
+    <Version>1.6.2</Version>
     <Product>Hexify</Product>
     <Company>Hexify contributors</Company>
     <Copyright>Copyright (C) 2026 Hexify contributors. Engine (C) Kaphotics and PKHeX contributors. GNU GPL version 3.</Copyright>

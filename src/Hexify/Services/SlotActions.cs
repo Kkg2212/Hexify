@@ -51,13 +51,17 @@ public static class SlotActions
             Dialogs.Toast("This slot is read-only.", "lock");
             return;
         }
-        // The engine adjusts party indices when it compacts the party. Keep the view's slot stable.
-        await Editor.Open(slot.Read(S.Sav), slot is SlotInfoParty p ? new SlotInfoParty(p.Slot) : slot);
+        await Editor.Open(slot.Read(S.Sav), CopyPartySlot(slot));
     }
+
+    // SlotInfoParty.WriteTo rewrites its own index when the party is compacted.
+    // Hand the engine a private destination, never the one bound to a visible control.
+    private static ISlotInfo CopyPartySlot(ISlotInfo slot) => slot is SlotInfoParty p ? new SlotInfoParty(p.Slot) : slot;
 
     public static async Task<bool> Paste(ISlotInfo slot)
     {
         if (_copy is null) return false;
+        slot = CopyPartySlot(slot);
         var pk = _copy.Clone();
         if (!await Store(slot, pk)) return false;
         Dialogs.Toast($"Pasted {Name(pk)} into {S.Describe(slot)}", "clipboard-paste", "Undo", S.History.UndoCurrent());
@@ -74,6 +78,7 @@ public static class SlotActions
         }
         if (!verbatim && !Editor.HasUnappliedChanges && Editor.MatchesOriginal(slot) && slot.Read(S.Sav).Species != 0)
             return true;
+        slot = CopyPartySlot(slot);
         var pk = Editor.PreparePKM();
         if (!await Store(slot, pk, verbatim, fromEditor: true))
             return false;
@@ -155,7 +160,7 @@ public static class SlotActions
         if (await Dialogs.Ask($"Remove {Name(pk)}?", $"Remove this Pokémon from {where}?" +
             (Selected(slot) && Editor.HasUnappliedChanges ? " Its unapplied edits will be discarded." : ""), ["Remove", "Cancel"], primary: 1) != 0) return;
         bool selected = Selected(slot);
-        if (!S.Delete(slot is SlotInfoParty p ? new SlotInfoParty(p.Slot) : slot)) return;
+        if (!S.Delete(CopyPartySlot(slot))) return;
         if (selected) Editor.ReloadTarget();
         Dialogs.Toast($"Removed {Name(pk)} from {where}", "trash-2", "Undo", S.History.UndoCurrent());
     }
@@ -172,13 +177,20 @@ public static class SlotActions
         }
         bool verbatim = (keys & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
         bool copy = keys.HasFlag(KeyModifiers.Shift), replace = keys.HasFlag(KeyModifiers.Alt);
+        // A cross-storage move can clear the party slot even though the engine allows writing blanks.
+        if (!copy && from is SlotInfoParty member && to is not SlotInfoParty &&
+            (replace || to.Read(S.Sav).Species == 0) && S.Sav.IsPartyAllEggs(member.Slot))
+        {
+            await Dialogs.Alert("Keep one party member", "The party needs at least one Pokémon that isn't an egg.");
+            return;
+        }
         bool sourceSelected = Selected(from), targetSelected = Selected(to);
         if ((copy || replace) && !await ConfirmReplacement(to, from.Read(S.Sav))) return;
         var keepDraft = Editor.HasUnappliedChanges;
-        if (from is SlotInfoParty a) from = new SlotInfoParty(a.Slot);
-        if (to is SlotInfoParty b) to = new SlotInfoParty(b.Slot);
-        var ok = keys.HasFlag(KeyModifiers.Shift) ? S.Clone(from, to, verbatim)
-            : keys.HasFlag(KeyModifiers.Alt) ? S.Overwrite(from, to, verbatim)
+        from = CopyPartySlot(from);
+        to = CopyPartySlot(to);
+        var ok = copy ? S.Clone(from, to, verbatim)
+            : replace ? S.Overwrite(from, to, verbatim)
             : S.Swap(from, to, verbatim);
         if (!ok)
         {
@@ -188,6 +200,13 @@ public static class SlotActions
         if (!copy && (sourceSelected || (targetSelected && !replace)))
         {
             // Slot notifications can refresh the old selection before the drag finishes.
+            // Moving to an empty party position appends. Overwriting a later member
+            // removes the source first, shifting the destination one place left.
+            if (from is SlotInfoParty src && to is SlotInfoParty dst)
+            {
+                int index = replace && src.Slot < dst.Slot ? dst.Slot - 1 : dst.Slot;
+                to = new SlotInfoParty(Math.Min(index, S.Sav.PartyCount - 1));
+            }
             Editor.SetTarget(sourceSelected ? to : from);
             if (!keepDraft) Editor.ReloadTarget();
         }
@@ -206,8 +225,9 @@ public static class SlotActions
             await Files.OpenPath(paths[0]);
             return;
         }
-        if (await Store(to!, pk, (keys & (KeyModifiers.Control | KeyModifiers.Meta)) != 0))
-            Dialogs.Toast($"Added {GameInfo.Strings.Species[pk.Species]} to {S.Describe(to!)}", "check", "Undo", S.History.UndoCurrent());
+        to = CopyPartySlot(to!);
+        if (await Store(to, pk, (keys & (KeyModifiers.Control | KeyModifiers.Meta)) != 0))
+            Dialogs.Toast($"Added {GameInfo.Strings.Species[pk.Species]} to {S.Describe(to)}", "check", "Undo", S.History.UndoCurrent());
     }
 
     /// <summary>Writes a Pokémon to a temporary file so it can be dragged to Finder, Explorer or another app.</summary>

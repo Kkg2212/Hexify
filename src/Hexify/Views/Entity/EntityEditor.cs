@@ -180,8 +180,10 @@ public sealed class EntityEditor : UserControl, IEntityEditor
         // The slot can become locked while a draft is open. Never offer to apply what can't be written.
         if (IsReadOnly)
             return await Dialogs.Confirm($"Discard changes to {GameInfo.Strings.Species[Pk.Species]}?", $"{S.Describe(Target!)} is read-only, so your changes can't be applied.", "Discard", danger: true);
-        if (S.Settings.Appearance.AutoApply && Target is not null && MatchesOriginal(Target) && !IsNew)
-            return await Apply();
+        // Auto-apply must not trap the user when the party would become all eggs,
+        // or when they decline a replacement or compatibility prompt.
+        if (CanAutoApply() && await Apply())
+            return true;
         var name = GameInfo.Strings.Species[Pk.Species];
         if (Target is null)
             return await Dialogs.Confirm($"Discard changes to {name}?", "This Pokémon has not been placed in a slot.", "Discard", danger: true);
@@ -306,13 +308,17 @@ public sealed class EntityEditor : UserControl, IEntityEditor
             AutoApplySoon();
     }
 
+    private bool CanAutoApply() => S.Settings.Appearance.AutoApply && Target is { } slot &&
+        EditsComplete && !IsReadOnly && MatchesOriginal(slot) && slot.Read(S.Sav).Species == Pk.Species &&
+        slot.CanWriteTo(S.Sav, Pk) == WriteBlockedMessage.None;
+
     private DispatcherTimer? _autoTimer;
     private void AutoApplySoon()
     {
         _autoTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(450), DispatcherPriority.Background, async (_, _) =>
         {
             _autoTimer!.Stop();
-            if (Target is { } slot && !Dialogs.AnyOpen && HasUnappliedChanges && EditsComplete && MatchesOriginal(slot) && slot.Read(S.Sav).Species == Pk.Species)
+            if (Target is { } slot && !Dialogs.AnyOpen && HasUnappliedChanges && CanAutoApply())
                 await SlotActions.Set(slot);
         });
         _autoTimer.Stop();

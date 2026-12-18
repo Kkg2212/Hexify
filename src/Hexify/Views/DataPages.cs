@@ -145,7 +145,7 @@ public sealed class GiftDatabasePage : TablePage
         Layout(Ui.Row("*,Auto", 14, _search, F.Toggle("Only for this save's games", () => _mine, v => { _mine = v; Update(); })), Lists.Table<MysteryGift>(F, () => _shown, double.NaN,
             new("", "44", (rf, g) => Ui.Img(Sprite.Gift(g), 40, 33)), new("Card", "2*", (rf, g) => Cell(g.CardHeader)), new("Contents", "*", (rf, g) => Cell(Contents(g))), new("Level", "50", (rf, g) => Cell(g.IsEntity ? g.Level.ToString() : "", "num")), new("OT", "100", (rf, g) => Cell(g.OriginalTrainerName)),
             new("", "230", (rf, g) => Ui.Hz(6, g.IsEntity ? Ui.Btn("Create", () => Files.OpenPokemon(g.ConvertToPKM(S.Sav)).Forget(), "plus", "small") : null,
-                g is DataMysteryGift d && S.Sav is IMysteryGiftStorageProvider && S.HasRealSave && d.Generation == S.Sav.Generation ? Ui.Btn("Add card", () => GiftsEditor.AddToSave(d), "gift", "small") : null))), F.Label(() => $"{_shown.Count:N0} gifts", "muted"));
+                g is DataMysteryGift d && S.Sav is IMysteryGiftStorageProvider && S.HasRealSave && d.Generation == S.Sav.Generation ? Ui.Btn("Add card", () => GiftsEditor.AddToSave(d).Forget(), "gift", "small") : null))), F.Label(() => $"{_shown.Count:N0} gifts", "muted"));
     }
 
     private static string Contents(MysteryGift g)

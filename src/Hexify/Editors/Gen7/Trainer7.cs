@@ -29,7 +29,7 @@ public sealed class Trainer7 : SaveEditor<SAV7>
         return Ui.Section("Dates",
             F.Row("Adventure started", Parts.Since2000(F, () => A.SecondsToStart, v => A.SecondsToStart = v)),
             F.Row("Hall of Fame", Parts.Since2000(F, () => A.SecondsToFame, v => A.SecondsToFame = v)),
-            A.Played.LastSavedDate is null ? null : F.Row("Last saved", Parts.When(F, () => A.Played.LastSavedDate ?? new DateTime(2000, 1, 1), v => A.Played.LastSavedDate = v, false)),
+            Parts.TryRead(() => A.Played.LastSavedDate) is null ? null : F.Row("Last saved", Parts.When(F, () => A.Played.LastSavedDate ?? new DateTime(2000, 1, 1), v => A.Played.LastSavedDate = v, false)),
             A.GameTime.AlolaTime == 9_999_999 ? null : F.Row("Alola time", F.Pick(times, () => (int)A.GameTime.AlolaTime is 0 ? 24 * 3600 : (int)A.GameTime.AlolaTime, v => A.GameTime.AlolaTime = (ulong)v)));
     }
 
