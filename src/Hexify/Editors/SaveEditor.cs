@@ -110,8 +110,11 @@ public sealed class ToolPage : AppPage
 
     private void OnReloaded()
     {
-        if (!_flushing)
-            Rebuild();
+        if (_flushing)
+            return;
+        // Whatever reloaded the save, edits made here so far stay one undo step.
+        Flush();
+        Rebuild();
     }
 
     public override void Leaving()
