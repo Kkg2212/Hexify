@@ -164,6 +164,16 @@ public static class Sprite
 
     public static Bitmap Gift(MysteryGift gift)
     {
+        // A damaged card can hold values its own properties can't read; it gets the unknown picture.
+        try { return GiftOrThrow(gift); }
+        catch (Exception ex) when (ex is ArgumentException or IndexOutOfRangeException or InvalidCastException)
+        {
+            return Poke("b_unknown", 3)!;
+        }
+    }
+
+    private static Bitmap GiftOrThrow(MysteryGift gift)
+    {
         if (gift.IsEmpty)
             return Pokemon(default(SpriteKey), 1);
         if (gift.IsEntity || gift is { IsEgg: true, Species: (int)Species.Manaphy })

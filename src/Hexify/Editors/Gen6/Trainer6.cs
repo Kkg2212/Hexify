@@ -43,7 +43,7 @@ public sealed class Trainer6 : SaveEditor<SAV6>
     private Control Dates() => Ui.Section("Dates",
         F.Row("Adventure started", Parts.Since2000(F, () => A.SecondsToStart, v => A.SecondsToStart = v)),
         F.Row("Hall of Fame", Parts.Since2000(F, () => A.SecondsToFame, v => A.SecondsToFame = v)),
-        A.Played.LastSavedDate is null ? null : F.Row("Last saved", Parts.When(F, () => A.Played.LastSavedDate ?? new DateTime(2000, 1, 1), v => A.Played.LastSavedDate = v, false)));
+        Parts.TryRead(() => A.Played.LastSavedDate) is null ? null : F.Row("Last saved", Parts.When(F, () => A.Played.LastSavedDate ?? new DateTime(2000, 1, 1), v => A.Played.LastSavedDate = v, false)));
 
     private Control Progress()
     {

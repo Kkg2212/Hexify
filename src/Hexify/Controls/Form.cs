@@ -48,9 +48,25 @@ public sealed class Form
         Refresh();
     }
 
+    private bool _warned;
+
     public T Track<T>(T control, Action<T> refresh)
     {
-        void Run() => refresh(control);
+        void Run()
+        {
+            // A value a damaged or hacked save holds can be one the engine can't show (an impossible date, an item
+            // past the end of a list). That field is skipped; the rest of the page keeps working.
+            try { refresh(control); }
+            catch (Exception ex) when (ex is ArgumentException or IndexOutOfRangeException or OverflowException or InvalidCastException or FormatException or KeyNotFoundException)
+            {
+                Errors.Report(ex, show: false);
+                if (!_warned)
+                {
+                    _warned = true;
+                    Dialogs.Toast("Some values in this save are out of range and can't be shown", "triangle-alert");
+                }
+            }
+        }
         _refresh.Add(Run);
         _lock++;
         try { Run(); } finally { _lock--; }

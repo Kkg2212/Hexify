@@ -309,7 +309,13 @@ public sealed class Downloads5 : SaveEditor<SAV5>
         var bg = Background(Data.CGearSkinData.ToArray());
         if (!Data.CGearSkinData.Span.ContainsAnyExcept<byte>(0))
             return Ui.Txt("No skin yet.", "muted");
-        var bmp = SpriteStore.FromBgra(bg.GetImageData(), CGearBackground.Width, CGearBackground.Height);
+        byte[] pixels;
+        try { pixels = bg.GetImageData(); }
+        catch (Exception ex) when (ex is ArgumentException or IndexOutOfRangeException)
+        {
+            return Ui.Txt("This skin is damaged and can't be shown. Importing a picture replaces it.", "warn wrap");
+        }
+        var bmp = SpriteStore.FromBgra(pixels, CGearBackground.Width, CGearBackground.Height);
         return new Border { Child = Ui.Img(bmp, CGearBackground.Width, CGearBackground.Height) }.Cls("inset").Left();
     }
 
@@ -324,7 +330,14 @@ public sealed class Downloads5 : SaveEditor<SAV5>
 
     private async Task ExportCGearPng()
     {
-        var bmp = SpriteStore.FromBgra(Background(Data.CGearSkinData.ToArray()).GetImageData(), CGearBackground.Width, CGearBackground.Height);
+        byte[] pixels;
+        try { pixels = Background(Data.CGearSkinData.ToArray()).GetImageData(); }
+        catch (Exception ex) when (ex is ArgumentException or IndexOutOfRangeException)
+        {
+            await Dialogs.Error("This skin is damaged", "It can't be turned into a picture. Export… saves its raw data instead.");
+            return;
+        }
+        var bmp = SpriteStore.FromBgra(pixels, CGearBackground.Width, CGearBackground.Height);
         using var ms = new MemoryStream();
         bmp.Save(ms, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
         await Files.SaveBytes("Export C-Gear skin", "C-Gear skin.png", "png", ms.ToArray());

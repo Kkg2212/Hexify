@@ -117,6 +117,118 @@ public class EditorTests
     private static SaveFile Make(GameVersion v) => v == X ? ScreenTests.LoadXY() : SampleSaves.Make(v);
 
     /// <summary>
+    /// HEXIFY_FUZZ="all" or "E,HG": fills sample saves with random bytes (the way a damaged or hacked save can look),
+    /// opens every tool on them without editing, and lists what failed in artifacts/fuzz-*.txt.
+    /// </summary>
+    [Fact, Trait("Suite", "Fuzz")]
+    public Task Fuzz() => Ux.Run(async () =>
+    {
+        if (Environment.GetEnvironmentVariable("HEXIFY_FUZZ") is not { Length: > 0 } spec)
+            return;
+        var games = spec == "all" ? All : [.. spec.Split(',').Select(Enum.Parse<GameVersion>)];
+        var lines = new List<string>();
+        var errors = new List<Exception>();
+        void Seen(Exception e) => errors.Add(e);
+        Errors.Reported += Seen;
+        Dialogs.AutoAnswer = (_, _) => 0;
+        try
+        {
+            foreach (var game in games)
+            {
+                for (int seed = 1; seed <= 3; seed++)
+                {
+                    SaveFile sav;
+                    try
+                    {
+                        sav = Make(game);
+                        Scramble(sav, seed);
+                        // Opened from its bytes, the way a damaged file is.
+                        if (sav is not (ISCBlockArray or SAV3 or SAV_STADIUM or SAV3RSBox or SAV4BR or SAV3XD or SAV3Colosseum))
+                            sav = JourneyTests.Load(sav.GetType(), sav.Data.ToArray(), sav);
+                    }
+                    catch (Exception ex)
+                    {
+                        lines.Add($"OPEN\t{game}\t-\tseed {seed}\t{Short(ex)}");
+                        continue;
+                    }
+                    foreach (var tool in EditorRegistry.All.Where(t => Wanted(game, t)))
+                    {
+                        bool available;
+                        try { available = tool.Available(sav); }
+                        catch (Exception ex) { lines.Add($"AVAILABLE\t{game}\t{tool.Id}\tseed {seed}\t{Short(ex)}"); continue; }
+                        if (!available)
+                            continue;
+                        Session.Reset();
+                        App.Startup([]);
+                        try { Session.Current.Open(sav); }
+                        catch (Exception ex) { lines.Add($"OPEN\t{game}\t-\tseed {seed}\t{Short(ex)}"); break; }
+                        sav.State.Edited = false;
+                        SaveSnapshot before;
+                        try { before = SaveSnapshot.Take(sav); }
+                        catch (Exception ex) { lines.Add($"SNAPSHOT\t{game}\t-\tseed {seed}\t{Short(ex)}"); break; }
+                        errors.Clear();
+                        Window? window = null;
+                        try
+                        {
+                            var page = new ToolPage(tool);
+                            window = Ux.Show(new ContentControl { Content = page }, 1300, 850);
+                            await Ux.Settle(1);
+                            foreach (var strip in page.GetVisualDescendants().OfType<TabStrip>().Where(t => t.IsEffectivelyVisible).ToList())
+                            {
+                                for (int i = 0; i < strip.ItemCount; i++) { strip.SelectedIndex = i; await Ux.Settle(1); }
+                            }
+                            Session.Current.FlushPage?.Invoke();
+                        }
+                        catch (Exception ex) { errors.Add(ex); }
+                        finally
+                        {
+                            Session.Current.FlushPage = null;
+                            window?.Close();
+                        }
+                        foreach (var ex in errors.DistinctBy(e => e.GetType().Name + e.Message))
+                            lines.Add($"ERROR\t{game}\t{tool.Id}\tseed {seed}\t{Short(ex)}");
+                        if (before.Differs(sav))
+                            lines.Add($"CHANGED\t{game}\t{tool.Id}\tseed {seed}\tlooking changed the save");
+                    }
+                }
+            }
+        }
+        finally
+        {
+            Errors.Reported -= Seen;
+            Dialogs.AutoAnswer = null;
+            ((List<Exception>)typeof(Ux).GetField("Caught", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!).Clear();
+        }
+        var file = Path.Combine(Ux.Root, "artifacts", $"fuzz-{spec.Replace(',', '-')}.txt");
+        File.WriteAllLines(file, lines);
+        TestContext.Current.SendDiagnosticMessage($"{lines.Count} problems: {file}");
+    });
+
+    /// <summary>Random bytes everywhere a game keeps its data, leaving the save's own structure alone.</summary>
+    private static void Scramble(SaveFile sav, int seed)
+    {
+        var rng = new Random(seed);
+        if (sav is ISCBlockArray blocks)
+        {
+            foreach (var b in blocks.Accessor.BlockInfo)
+            {
+                if (b.Type is SCTypeCode.Object or SCTypeCode.Array)
+                    rng.NextBytes(b.Data);
+            }
+            return;
+        }
+        if (sav is SAV3 s3)
+        {
+            // The file's sectors stay readable; the game's data inside them gets random bytes.
+            rng.NextBytes(s3.Small);
+            rng.NextBytes(s3.Large);
+            rng.NextBytes(s3.Storage);
+            return;
+        }
+        rng.NextBytes(sav.Data);
+    }
+
+    /// <summary>
     /// HEXIFY_BUTTON_REPORT="all" or "E,HG": clicks each action button of every tool on its own, on a fresh save,
     /// and lists the ones that changed nothing in artifacts/button-effects.txt, to find buttons that quietly fail.
     /// </summary>

@@ -72,7 +72,13 @@ public sealed class ToolPage : AppPage
         _revert.IsVisible = false;
         _editor = _info.Create();
         _editor.F.Edited += OnEdited;
-        Content = _editor.Build();
+        try { Content = _editor.Build(); }
+        catch (Exception ex) when (ex is ArgumentException or IndexOutOfRangeException or OverflowException or InvalidCastException or FormatException or KeyNotFoundException or InvalidOperationException)
+        {
+            // Values a damaged or hacked save holds can stop a page from being built; the rest of Hexify carries on.
+            Errors.Report(ex, show: false);
+            Content = Ui.Empty("triangle-alert", "This page can't open with this save", $"Part of the save holds values the game wouldn't write ({ex.Message}). The details are in errors.log.");
+        }
         RaiseHeaderChanged();
     }
 

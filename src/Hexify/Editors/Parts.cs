@@ -11,14 +11,22 @@ namespace Hexify.Editors;
 /// <summary>Pieces shared by many save tools.</summary>
 public static class Parts
 {
+    /// <summary>A value that a damaged save may not be able to give (an impossible date, say); null then.</summary>
+    public static T? TryRead<T>(Func<T?> get) where T : struct
+    {
+        try { return get(); }
+        catch (Exception ex) when (ex is ArgumentException or OverflowException) { return null; }
+    }
+
     /// <summary>Number with a button that jumps to the maximum.</summary>
     public static Control MaxNum(Form f, Func<decimal> get, Action<decimal> set, decimal max, double width = double.NaN)
         => Ui.Row("*,Auto", 8, f.Num(get, set, 0, max, width), Ui.Btn("Max", () => f.Set(() => set(max)), null, "small"));
 
+    // Some games count play time in seconds; a damaged count is too long to split into hours and shows as zero.
     public static Control PlayTime(Form f, SaveFile sav) => Ui.Row("1.3*,Auto,*,Auto,*,Auto", 6,
-        f.Num(() => sav.PlayedHours, v => sav.PlayedHours = v, 0, ushort.MaxValue).Named("Hours"), Ui.Txt("h", "faint"),
-        f.Num(() => sav.PlayedMinutes, v => sav.PlayedMinutes = v, 0, 59).Named("Minutes"), Ui.Txt("m", "faint"),
-        f.Num(() => sav.PlayedSeconds, v => sav.PlayedSeconds = v, 0, 59).Named("Seconds"), Ui.Txt("s", "faint"));
+        f.Num(() => TryRead(() => (int?)sav.PlayedHours) ?? 0, v => sav.PlayedHours = v, 0, ushort.MaxValue).Named("Hours"), Ui.Txt("h", "faint"),
+        f.Num(() => TryRead(() => (int?)sav.PlayedMinutes) ?? 0, v => sav.PlayedMinutes = v, 0, 59).Named("Minutes"), Ui.Txt("m", "faint"),
+        f.Num(() => TryRead(() => (int?)sav.PlayedSeconds) ?? 0, v => sav.PlayedSeconds = v, 0, 59).Named("Seconds"), Ui.Txt("s", "faint"));
 
     /// <summary>Date and time stored as seconds since 1 January 2000.</summary>
     public static Control Since2000(Form f, Func<uint> get, Action<uint> set)
