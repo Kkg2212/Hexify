@@ -69,21 +69,40 @@ public sealed class BattlePasses4 : SaveEditor<SAV4BR>
         var problems = Data.EvaluateCompatibility(pk);
         if (problems.Count != 0 && !await Dialogs.Confirm("Put this Pokémon on the pass anyway?", string.Join('\n', problems), "Continue"))
             return;
+        if ((pk as BK4 ?? EntityConverter.ConvertToType(pk, typeof(BK4), out _) as BK4) is not { } member)
+        {
+            await Dialogs.Error("This Pokémon can't go on a Battle Pass");
+            return;
+        }
         f.Set(() =>
         {
             var p = Data.BattlePasses[pass];
-            p.SetPartySlotAtIndex(pk, n);
+            int at = WriteMember(p, member, n);
             switch (Data.BattlePasses.GetPassType(pass))
             {
                 case BattlePassType.Custom:
-                    var (box, slot) = Data.FindSlot(pk);
-                    p.SetPartySlotBoxSlot(n, box, slot);
+                    var (box, slot) = Data.FindSlot(member);
+                    p.SetPartySlotBoxSlot(at, box, slot);
                     break;
                 case BattlePassType.Rental:
-                    p.SetPartySlotBoxSlot(n, 255, 0);
+                    p.SetPartySlotBoxSlot(at, 255, 0);
                     break;
             }
         });
+    }
+
+    /// <summary>
+    /// Puts a Pokémon on a pass, after any members before it, and returns where it went. The pass's own writer
+    /// expects the longer party format and fails, so the stored bytes are written here.
+    /// </summary>
+    private static int WriteMember(BattlePass pass, BK4 pk, int n)
+    {
+        while (n > 0 && !pass.GetPartySlotPresent(n - 1))
+            n--;
+        pk.RefreshChecksum();
+        pk.WriteEncryptedDataStored(pass.Data.Slice(0x1FC + (BattlePass.PokeSize * n), BattlePass.PokeSize - 4));
+        pass.SetPartySlotPresent(n, pk.Species != 0);
+        return n;
     }
 
     private async Task Import(Form f, int i)

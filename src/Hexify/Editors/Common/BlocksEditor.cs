@@ -80,14 +80,30 @@ public sealed class BlocksEditor : SaveEditor
                 Ui.Section(name ?? $"Block {block.Key:X8}",
                     f.Row("Key", Ui.Txt($"{block.Key:X8}", "mono")),
                     f.Row("Type", Ui.Txt(block.Type.IsBoolean() ? "On or off" : block.Type.ToString(), "muted")),
-                    f.Row("Size", Ui.Txt($"{block.Data.Length:N0} bytes", "muted")),
+                    block.Type.IsBoolean() ? null : f.Row("Size", Ui.Txt($"{block.Data.Length:N0} bytes", "muted")),
                     block.Data.Length == 0 ? null : Parts.Transfer(f, $"block {block.Key:X8}", "bin", () => block.Data.ToArray(), d => { if (d.Length != block.Data.Length) return false; block.ChangeData(d); return true; })),
                 editor,
                 block.Data.Length == 0 ? null : HexView(f, () => block.Data.ToArray()));
         }
         var exportAll = Ui.Btn("Export every block…", () => _ = ExportAll(a), "file-down", "small");
         return Page(Ui.SectionWith("Blocks", exportAll, Warning(), search,
-            Lists.MasterDetail(F, () => shown, (f, b) => Ui.Txt(b.Text).Also(t => t.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis), Detail, 360, 640, null, _open, b => _open = all.IndexOf(b))));
+            Lists.MasterDetail(F, () => shown, (f, b) => Row(b.Text), Detail, 360, 640, null, _open, b => _open = all.IndexOf(b))));
+    }
+
+    /// <summary>
+    /// The engine lists named blocks as "*Type Name" and others as "KEY - #### Type value"; shown here as the name
+    /// or key, with the rest beside it.
+    /// </summary>
+    private static Control Row(string text)
+    {
+        string name, kind;
+        if (text.StartsWith('*') && text.IndexOf(' ') is > 1 and var space)
+            (name, kind) = (text[(space + 1)..], text[1..space] == "Bool" ? "On/off" : text[1..space]);
+        else if (text.Length > 16 && text[8..11] == " - ")
+            (name, kind) = (text[..8], text[16..]);
+        else
+            (name, kind) = (text, "");
+        return Ui.Row("*,Auto", 8, Ui.Txt(name).Also(t => t.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis), Ui.Txt(kind, "faint caption").Mid());
     }
 
     private static (decimal Min, decimal Max) Limits(Type t) => Type.GetTypeCode(t) switch
