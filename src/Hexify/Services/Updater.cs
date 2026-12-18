@@ -33,9 +33,9 @@ public sealed record UpdateInfo(Version Version, string Page, string FileName, s
 /// </summary>
 public static class Updater
 {
-    public const string ProjectPage = "https://github.com/krishnav2007/Hexify";
+    public const string ProjectPage = "https://github.com/Kkg2212/Hexify";
     public const string ApplyArgument = "--apply-update", UpdateNowArgument = "--update-now";
-    private const string LatestRelease = "https://api.github.com/repos/krishnav2007/Hexify/releases/latest";
+    private const string LatestRelease = "https://api.github.com/repos/Kkg2212/Hexify/releases/latest";
     private static readonly StringComparison PathCase = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
 
     public static Version Current { get; } = Normalize(typeof(Updater).Assembly.GetName().Version ?? new Version(0, 0, 0));

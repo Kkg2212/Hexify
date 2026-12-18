@@ -37,7 +37,7 @@ The repository has to stay public: installed copies read the releases without si
 
 ## Working from more than one computer
 
-GitHub holds the only master copy. Run `git pull` before you start, and never copy a project folder over another one: an older copy undoes newer work. To put the project on another computer, use `git clone https://github.com/krishnav2007/Hexify.git`.
+GitHub holds the only master copy. Run `git pull` before you start, and never copy a project folder over another one: an older copy undoes newer work. To put the project on another computer, use `git clone https://github.com/Kkg2212/Hexify.git`.
 
 ## Rules
 

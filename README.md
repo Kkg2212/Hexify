@@ -4,7 +4,7 @@ A modern save editor for Pokémon games, built on the open-source [PKHeX](https:
 
 ## Install
 
-Download the file for your computer from the [latest release](https://github.com/krishnav2007/Hexify/releases/latest). Nothing else has to be installed.
+Download the file for your computer from the [latest release](https://github.com/Kkg2212/Hexify/releases/latest). Nothing else has to be installed.
 
 | File | For |
 | --- | --- |
@@ -77,6 +77,6 @@ Everything else, with the full license texts, is listed in [`licenses/`](license
 
 ## Not an official product
 
-Hexify is free, unofficial and fan-made. It is not affiliated with, endorsed or sponsored by Nintendo, Creatures Inc., GAME FREAK inc., The Pokémon Company or the PKHeX project. Please don't send Hexify problems to the PKHeX developers; [open an issue here](https://github.com/krishnav2007/Hexify/issues).
+Hexify is free, unofficial and fan-made. It is not affiliated with, endorsed or sponsored by Nintendo, Creatures Inc., GAME FREAK inc., The Pokémon Company or the PKHeX project. Please don't send Hexify problems to the PKHeX developers; [open an issue here](https://github.com/Kkg2212/Hexify/issues).
 
 Pokémon and Pokémon character names are trademarks of Nintendo, Creatures Inc. and GAME FREAK inc. Game images belong to their owners. They are included only to identify the contents of a save file, **are not covered by Hexify's GPL license**, and no permission from their owners is claimed. If you own something here and want it credited differently or removed, please open an issue.

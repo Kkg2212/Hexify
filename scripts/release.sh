@@ -13,4 +13,4 @@ git add -A
 git status --short
 git diff --cached --quiet || git commit -m "$1"
 git push
-echo "Pushed. Progress: https://github.com/krishnav2007/Hexify/actions (changes to the app itself are published when it finishes)"
+echo "Pushed. Progress: https://github.com/Kkg2212/Hexify/actions (changes to the app itself are published when it finishes)"
