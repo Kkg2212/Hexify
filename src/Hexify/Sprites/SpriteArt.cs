@@ -13,34 +13,36 @@ namespace Hexify.Sprites;
 /// </summary>
 public sealed record SpriteArt(Bitmap Image, Size Native, Bitmap? Item, Size ItemNative, SpriteMark Marks)
 {
-    private static readonly LruCache<(SpriteKey, int), SpriteArt> Cache = new(900);
+    private static readonly LruCache<(SpriteKey, int), SpriteArt> Cache = new(16 << 20, a => SpriteStore.PixelBytes(a.Image));
+
+    internal static void ClearCache() => Cache.Clear();
 
     public static SpriteArt? Of(PKM pk, int scale = 3) => pk.Species == 0 || !pk.Valid ? null : Of(Sprite.KeyOf(pk), scale);
     public static SpriteArt? Of(ushort species, byte form = 0, byte gender = 0, bool shiny = false, EntityContext context = EntityContext.None, int scale = 3)
         => species == 0 ? null : Of(new SpriteKey(species, form, gender, 0, 0, false, shiny, context, SpriteNames.Style), scale);
 
-    public static SpriteArt Of(SpriteKey key, int scale = 3) => Cache.GetOrAdd((key, scale), static k => Create(k.Item1, k.Item2));
-
-    private static SpriteArt Create(SpriteKey key, int scale)
+    public static SpriteArt Of(SpriteKey key, int scale = 3)
     {
-        // Faded eggs depend on the item, so remember that before taking the item out.
-        bool eggAsItem = key.EggAsItem && key.Item <= 0;
-        var bare = key with { Item = 0, Mark = key.Mark & SpriteMark.Shadow, ShowShinyBadge = false, EggAsItem = eggAsItem };
+        // Items and badges are drawn separately. Only eggs change appearance when holding an item.
+        var bare = key with { Item = 0, Mark = key.Mark & SpriteMark.Shadow, ShowShinyBadge = false,
+            EggAsItem = key.IsEgg && key.EggAsItem && key.Item <= 0 };
+        var art = Cache.GetOrAdd((bare, scale), static k => Create(k.Item1, k.Item2));
+        if (key.Item <= 0)
+            return key.Mark == bare.Mark ? art : art with { Marks = key.Mark };
+
+        var name = SpriteNames.Item(key.Item, key.Context, key.Style);
+        var raw = SpriteStore.Raw(SpriteSet.PokeSprite, name)!;
+        return art with { Item = Sprite.Poke(name, scale), ItemNative = new Size(raw.Width, raw.Height), Marks = key.Mark };
+    }
+
+    private static SpriteArt Create(SpriteKey bare, int scale)
+    {
         using var full = Sprite.Compose(bare, scale);
         var box = VisibleBounds(full);
-        using var cut = new SKBitmap(new SKImageInfo(box.Width, box.Height, full.ColorType, full.AlphaType));
+        using var cut = new SKBitmap();
         full.ExtractSubset(cut, box);
         using var copy = cut.Copy();
-        Bitmap? item = null;
-        Size itemSize = default;
-        if (key.Item > 0)
-        {
-            var name = SpriteNames.Item(key.Item, key.Context, key.Style);
-            item = Sprite.Poke(name, scale);
-            var raw = SpriteStore.Raw(SpriteSet.PokeSprite, name)!;
-            itemSize = new Size(raw.Width, raw.Height);
-        }
-        return new SpriteArt(SpriteStore.ToAvalonia(copy), new Size(box.Width / (double)scale, box.Height / (double)scale), item, itemSize, key.Mark);
+        return new SpriteArt(SpriteStore.ToAvalonia(copy), new Size(box.Width / (double)scale, box.Height / (double)scale), null, default, bare.Mark);
     }
 
     private static SKRectI VisibleBounds(SKBitmap bmp)
@@ -88,7 +90,6 @@ public sealed class SpriteView : Control
     public double Zoom { get; set; } = 1.55;
     public bool ShowItem { get; set; } = true;
     public SpriteArt? Art { get => _art; set { _art = value; InvalidateVisual(); } }
-    public SpriteView() { }
     public SpriteView(SpriteArt? art, double width, double height) { _art = art; Width = width; Height = height; }
     public override void Render(DrawingContext context) => _art?.Draw(context, new Rect(Bounds.Size), Zoom, ShowItem);
 }

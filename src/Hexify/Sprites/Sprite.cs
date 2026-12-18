@@ -16,7 +16,7 @@ public enum SpriteMark { None = 0, Shadow = 1, Gigantamax = 2, Alpha = 4, Square
 public static class Sprite
 {
     public const int Width = 68, Height = 56; // native canvas of PKHeX's sprites
-    private static readonly LruCache<(SpriteKey, int), Bitmap> Cache = new(1200);
+    private static readonly LruCache<(SpriteKey, int), Bitmap> Cache = new(16 << 20, SpriteStore.PixelBytes);
 
     public static bool EggSpriteAsItem { get; set; } = true;
 
@@ -188,23 +188,22 @@ public static class Sprite
         return Poke("b_unknown", 3)!;
     }
 
-    private static readonly Dictionary<(string, uint), Bitmap?> TintCache = [];
+    private static readonly LruCache<(string Name, Color Color, int Scale), Bitmap?> TintCache =
+        new(1 << 20, b => b is null ? 0 : SpriteStore.PixelBytes(b));
 
     /// <summary>Recolours one of PKHeX's single-colour symbols, which are black and would vanish on dark backgrounds.</summary>
-    public static Bitmap? Tinted(string name, Color color, int scale = 3)
+    public static Bitmap? Tinted(string name, Color color, int scale = 3) => TintCache.GetOrAdd((name, color, scale), static key =>
     {
-        var key = (name, color.ToUInt32());
-        if (TintCache.TryGetValue(key, out var done))
-            return done;
-        if (SpriteStore.Raw(SpriteSet.Program, name) is not { } raw)
-            return TintCache[key] = null;
-        using var up = SpriteStore.Upscale(raw, scale);
+        if (SpriteStore.Raw(SpriteSet.Program, key.Name) is not { } raw)
+            return null;
+        using var up = SpriteStore.Upscale(raw, key.Scale);
         var pixels = up.Pixels;
+        var c = key.Color;
         for (int i = 0; i < pixels.Length; i++)
-            pixels[i] = new SKColor(color.R, color.G, color.B, pixels[i].Alpha);
+            pixels[i] = new SKColor(c.R, c.G, c.B, pixels[i].Alpha);
         up.Pixels = pixels;
-        return TintCache[key] = SpriteStore.ToAvalonia(up);
-    }
+        return SpriteStore.ToAvalonia(up);
+    });
 
     /// <summary>A symbol in the current theme's text colour.</summary>
     public static Bitmap? Themed(string? name) => name is null ? null
@@ -226,23 +225,11 @@ public static class Sprite
         _ => null,
     };
 
-    public static Bitmap? OriginMark(PKM pk) => OriginMarkUtil.GetOriginMark(pk) switch
+    public static void ClearCache()
     {
-        PKHeX.Core.OriginMark.Gen6Pentagon => Program("gen_6"),
-        PKHeX.Core.OriginMark.Gen7Clover => Program("gen_7"),
-        PKHeX.Core.OriginMark.Gen8Galar => Program("gen_8"),
-        PKHeX.Core.OriginMark.Gen8Trio => Program("gen_bs"),
-        PKHeX.Core.OriginMark.Gen8Arc => Program("gen_la"),
-        PKHeX.Core.OriginMark.Gen9Paldea => Program("gen_sv"),
-        PKHeX.Core.OriginMark.GameBoy => Program("gen_vc"),
-        PKHeX.Core.OriginMark.GameBoyAdvance => Program("gen_gba"),
-        PKHeX.Core.OriginMark.Gen9ZA => Program("gen_za"),
-        PKHeX.Core.OriginMark.GO => Program("gen_go"),
-        PKHeX.Core.OriginMark.LetsGo => Program("gen_gg"),
-        _ => null,
-    };
-
-    public static void ClearCache() => Cache.Clear();
+        Cache.Clear();
+        SpriteArt.ClearCache();
+    }
 }
 
 /// <summary>Colours PKHeX associates with types, contests and stats.</summary>
@@ -263,8 +250,6 @@ public static class GameColors
         var hue = Math.Clamp(stat / 180.0, 0, 1) * 130;
         return HslColor.ToRgb(hue, 0.62, 0.5);
     }
-
-    public static Color BaseStatTotal(int bst) => BaseStat((int)(Math.Max(0, bst - 175) / 3f));
 
     public static readonly Color[] Contest =
         [Color.FromRgb(248, 152, 96), Color.FromRgb(128, 152, 248), Color.FromRgb(248, 168, 208), Color.FromRgb(112, 224, 112), Color.FromRgb(248, 220, 56)];

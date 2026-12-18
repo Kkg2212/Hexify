@@ -222,11 +222,4 @@ public sealed class Form
 
     public T When<T>(T control, Func<bool> visible) where T : Control => Track(control, c => c.IsVisible = visible());
     public T EnabledWhen<T>(T control, Func<bool> enabled) where T : Control => Track(control, c => c.IsEnabled = enabled());
-
-    /// <summary>Label above the field, for dense grids.</summary>
-    public static StackPanel Stack(string label, Control field)
-    {
-        field.Named(label);
-        return Ui.V(4, Ui.Txt(label, "muted small"), field);
-    }
 }

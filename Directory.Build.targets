@@ -8,4 +8,11 @@
     <EmbeddedResource Remove="**/._*" />
     <None Remove="**/._*" />
   </ItemGroup>
+  <!-- SkiaSharp and HarfBuzz ship Windows debug databases as native runtime assets.
+       Exclude them before the SDK builds the file list and dependency manifest. -->
+  <Target Name="ExcludeNativeDebugSymbols" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition="'%(NativeCopyLocalItems.Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
 </Project>

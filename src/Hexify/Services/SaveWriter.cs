@@ -34,8 +34,6 @@ internal static class SaveWriter
                 output.Flush(flushToDisk: true);
             }
 
-            if (!isZip && !File.ReadAllBytes(temp).AsSpan().SequenceEqual(data))
-                throw new IOException("The file on disk doesn't match what was written.");
             if (isZip)
             {
                 using var archive = ZipFile.OpenRead(temp);
@@ -43,10 +41,12 @@ internal static class SaveWriter
                 if (entry.Length != data.Length)
                     throw new IOException("The saved ZIP entry has an unexpected size.");
                 using var stream = entry.Open();
-                var bytes = new byte[data.Length];
-                stream.ReadExactly(bytes);
-                if (!bytes.AsSpan().SequenceEqual(data))
-                    throw new IOException("The ZIP entry doesn't match the save data.");
+                Verify(stream, data);
+            }
+            else
+            {
+                using var stream = File.OpenRead(temp);
+                Verify(stream, data);
             }
 
             if (expected is not null)
@@ -65,6 +65,22 @@ internal static class SaveWriter
             if (File.Exists(temp))
                 File.Delete(temp);
         }
+    }
+
+    // Read back every byte without allocating a second save-sized buffer.
+    private static void Verify(Stream stream, ReadOnlySpan<byte> data)
+    {
+        Span<byte> buffer = stackalloc byte[8192];
+        while (!data.IsEmpty)
+        {
+            var chunk = buffer[..Math.Min(buffer.Length, data.Length)];
+            stream.ReadExactly(chunk);
+            if (!chunk.SequenceEqual(data[..chunk.Length]))
+                throw new IOException("The file on disk doesn't match what was written.");
+            data = data[chunk.Length..];
+        }
+        if (stream.ReadByte() != -1)
+            throw new IOException("The saved file has unexpected trailing data.");
     }
 
     private static bool IsZip(string? path) => string.Equals(Path.GetExtension(path), ".zip", StringComparison.OrdinalIgnoreCase);

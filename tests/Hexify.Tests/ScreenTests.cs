@@ -17,11 +17,9 @@ public class ScreenTests
     public static SaveFile LoadXY()
     {
         if (Environment.GetEnvironmentVariable("HEXIFY_XY_FIXTURE") is { Length: > 0 } path)
-        {
-            var sav = SaveUtil.GetSaveFile(File.ReadAllBytes(path))!;
-            sav.Metadata.SetExtraInfo(path);
-            return sav;
-        }
+            // Never make the shared fixture a Save target. File tests set their own temporary paths.
+            return SaveUtil.GetSaveFile(File.ReadAllBytes(path))!;
+
         var made = new SAV6XY { Version = GameVersion.X, Language = 2, OT = "Hexify", Country = 49, Region = 7, ConsoleRegion = 1, TID16 = 12345, SID16 = 2301 };
         made.SetPartySlotAtIndex(new PK6 { Species = 25, Version = GameVersion.X, Language = 2, EXP = 1000, OriginalTrainerName = "Hexify" }, 0);
         // Include the block directory for the same file detection and export path as an opened save.

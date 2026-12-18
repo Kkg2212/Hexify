@@ -68,19 +68,6 @@ public sealed class BoxView : UserControl
         CheckLegality();
     }
 
-    public void Reload()
-    {
-        foreach (var v in Slots)
-        {
-            if (v.Slot is { } s)
-                v.Load(s, S.Sav);
-        }
-        if (Box >= 0)
-            _frame.Background = new ImageBrush(Wallpaper.Get(S.Sav, Box)) { Stretch = Stretch.Fill };
-        UpdateSelection();
-        CheckLegality();
-    }
-
     /// <summary>Refreshes only the slots that changed. The party shifts as a whole, so reload it completely.</summary>
     public void ReloadSlots(IReadOnlyList<ISlotInfo> changed)
     {

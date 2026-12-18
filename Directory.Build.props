@@ -13,4 +13,10 @@
     <InvariantGlobalization>false</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
+  <!-- Local app and test builds only need native libraries for this machine.
+       Keep the default output paths used by test.sh. Explicit -r targets win. -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' == '' and ('$(MSBuildProjectName)' == 'Hexify' or '$(MSBuildProjectName)' == 'Hexify.Tests')">
+    <UseCurrentRuntimeIdentifier>true</UseCurrentRuntimeIdentifier>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+  </PropertyGroup>
 </Project>

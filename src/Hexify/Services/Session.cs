@@ -147,7 +147,7 @@ public sealed class Session
     public bool Edit(string label, Action change)
     {
         var wasEdited = Sav.State.Edited;
-        var before = SaveSnapshot.Take(Sav);
+        var before = History.Capture();
         SaveSnapshot after;
         try
         {
@@ -157,7 +157,7 @@ public sealed class Session
                 Sav.State.Edited = wasEdited;
                 return false;
             }
-            after = SaveSnapshot.Take(Sav);
+            after = SaveSnapshot.Take(Sav, before);
         }
         catch
         {
@@ -172,13 +172,91 @@ public sealed class Session
     }
 }
 
-/// <summary>A full copy of a save's data that can be compared and put back.</summary>
-public sealed class SaveSnapshot
+/// <summary>Immutable save state. Adjacent undo steps share unchanged blocks, never the live save's buffers.</summary>
+public abstract class SaveSnapshot
 {
-    private readonly SaveFile _copy;
-    private SaveSnapshot(SaveFile copy) => _copy = copy;
+    private SaveSnapshot() { }
 
-    public static SaveSnapshot Take(SaveFile sav) => new(Copy(sav));
+    public static SaveSnapshot Take(SaveFile sav) => Take(sav, null);
+
+    internal static SaveSnapshot Take(SaveFile sav, SaveSnapshot? previous) => sav switch
+    {
+        ISCBlockArray blocks => new BlockSnapshot(blocks.AllBlocks, previous as BlockSnapshot),
+        // These formats restore with SaveFile.CopyChangesFrom, which copies Data verbatim.
+        SAV5 or SAV6 or SAV7 or SAV7b or SAV8BS => new DataSnapshot(sav.Data, previous as DataSnapshot),
+        _ => new FullSnapshot(Copy(sav)),
+    };
+
+    public abstract bool Differs(SaveFile sav);
+    public abstract void RestoreTo(SaveFile sav);
+
+    private sealed class BlockSnapshot : SaveSnapshot
+    {
+        private readonly SCBlock[] _blocks;
+
+        public BlockSnapshot(IReadOnlyList<SCBlock> blocks, BlockSnapshot? previous)
+        {
+            _blocks = new SCBlock[blocks.Count];
+            for (int i = 0; i < blocks.Count; i++)
+            {
+                var block = blocks[i];
+                var old = previous?._blocks[i];
+                _blocks[i] = old is not null && Same(block, old) ? old : block.Clone();
+            }
+        }
+
+        private static bool Same(SCBlock a, SCBlock b) => a.Key == b.Key && a.Type == b.Type &&
+            a.SubType == b.SubType && a.Data.SequenceEqual(b.Data);
+
+        public override bool Differs(SaveFile sav)
+        {
+            var blocks = ((ISCBlockArray)sav).AllBlocks;
+            for (int i = 0; i < _blocks.Length; i++)
+                if (!Same(blocks[i], _blocks[i]))
+                    return true;
+            return false;
+        }
+
+        public override void RestoreTo(SaveFile sav)
+        {
+            var blocks = ((ISCBlockArray)sav).AllBlocks;
+            for (int i = 0; i < _blocks.Length; i++)
+                blocks[i].CopyFrom(_blocks[i]);
+            sav.State.Edited = true;
+        }
+    }
+
+    private sealed class DataSnapshot : SaveSnapshot
+    {
+        private const int PageSize = 4096;
+        private readonly byte[][] _pages;
+
+        public DataSnapshot(ReadOnlySpan<byte> data, DataSnapshot? previous)
+        {
+            _pages = new byte[(data.Length + PageSize - 1) / PageSize][];
+            for (int i = 0; i < _pages.Length; i++)
+            {
+                var page = data[..Math.Min(data.Length, PageSize)];
+                var old = previous?._pages[i];
+                _pages[i] = old is not null && page.SequenceEqual(old) ? old : page.ToArray();
+                data = data[page.Length..];
+            }
+        }
+
+        public override bool Differs(SaveFile sav)
+        {
+            for (int i = 0; i < _pages.Length; i++)
+                if (!sav.Data.Slice(i * PageSize, _pages[i].Length).SequenceEqual(_pages[i]))
+                    return true;
+            return false;
+        }
+
+        public override void RestoreTo(SaveFile sav)
+        {
+            for (int i = 0; i < _pages.Length; i++)
+                sav.SetData(_pages[i], i * PageSize);
+        }
+    }
 
     internal static SaveFile Copy(SaveFile sav)
     {
@@ -212,42 +290,28 @@ public sealed class SaveSnapshot
         return copy;
     }
 
-    public void RestoreTo(SaveFile sav)
+    // Older saves can have separate working buffers, sector layouts or byte ordering.
+    private sealed class FullSnapshot(SaveFile copy) : SaveSnapshot
     {
-        if (sav is ISCBlockArray now && _copy is ISCBlockArray old)
+        public override void RestoreTo(SaveFile sav)
         {
-            for (int i = 0; i < now.AllBlocks.Count; i++)
-                now.AllBlocks[i].CopyFrom(old.AllBlocks[i]);
+            sav.CopyChangesFrom(copy);
+            sav.State.Edited = true;
         }
-        else
-        {
-            sav.CopyChangesFrom(_copy);
-        }
-        sav.State.Edited = true;
-    }
 
-    public bool Differs(SaveFile sav)
-    {
-        if (sav is ISCBlockArray now && _copy is ISCBlockArray old)
+        public override bool Differs(SaveFile sav)
         {
-            for (int i = 0; i < now.AllBlocks.Count; i++)
+            if (!sav.Data.SequenceEqual(copy.Data))
+                return true;
+            // Some formats keep their working data in separate buffers until it is written out.
+            return sav switch
             {
-                var (a, b) = (now.AllBlocks[i], old.AllBlocks[i]);
-                if (a.Type != b.Type || !a.Data.SequenceEqual(b.Data))
-                    return true;
-            }
-            return false;
+                SAV3 a when copy is SAV3 b => !a.Small.SequenceEqual(b.Small) || !a.Large.SequenceEqual(b.Large) || !a.Storage.SequenceEqual(b.Storage),
+                SAV4 { State.Exportable: false } blank => BlankGen4Differs(blank, (SAV4)copy),
+                SAV3RSBox or SAV4BR => !sav.Clone().Write().Span.SequenceEqual(copy.Clone().Write().Span),
+                _ => false,
+            };
         }
-        if (!sav.Data.SequenceEqual(_copy.Data))
-            return true;
-        // Some formats keep their working data in separate buffers until it is written out.
-        return sav switch
-        {
-            SAV3 a when _copy is SAV3 b => !a.Small.SequenceEqual(b.Small) || !a.Large.SequenceEqual(b.Large) || !a.Storage.SequenceEqual(b.Storage),
-            SAV4 { State.Exportable: false } blank => BlankGen4Differs(blank, (SAV4)_copy),
-            SAV3RSBox or SAV4BR => !sav.Clone().Write().Span.SequenceEqual(_copy.Clone().Write().Span),
-            _ => false,
-        };
     }
 
     // Loaded Gen 4 saves use slices of Data. Blank saves have detached buffers and no file to serialize.
@@ -284,19 +348,27 @@ public sealed class History(Session session)
     public sealed record Entry(string Label, SaveSnapshot? Before, SaveSnapshot? After)
     {
         public bool IsSlot => Before is null;
-        public DateTime Time { get; } = DateTime.Now;
     }
 
     private readonly LinkedList<Entry> _undo = [];
     private readonly Stack<Entry> _redo = new();
+    private int _snapshots;
 
     public bool CanUndo => _undo.Count != 0;
     public bool CanRedo => _redo.Count != 0;
     public string? UndoLabel => _undo.Last?.Value.Label;
     public string? RedoLabel => _redo.TryPeek(out var e) ? e.Label : null;
-    public IEnumerable<Entry> Recent => _undo.Reverse();
+    public Entry? Latest => _undo.Last?.Value;
 
-    public void Clear() { _undo.Clear(); _redo.Clear(); }
+    internal SaveSnapshot Capture()
+    {
+        // Save/export and live tool fields can change bytes outside history. Check before reusing.
+        var previous = Latest?.After;
+        return previous is not null && !previous.Differs(session.Sav)
+            ? previous : SaveSnapshot.Take(session.Sav, previous);
+    }
+
+    public void Clear() { _undo.Clear(); _redo.Clear(); _snapshots = 0; }
     internal void PushSlots(string label) => Push(new Entry(label, null, null));
     internal void PushSnapshot(string label, SaveSnapshot before, SaveSnapshot after) => Push(new Entry(label, before, after));
 
@@ -304,9 +376,10 @@ public sealed class History(Session session)
     {
         _undo.AddLast(e);
         _redo.Clear();
-        // Snapshots are whole-save copies, so only keep a limited number. Older history before a dropped snapshot goes too.
-        if (_undo.Count(z => !z.IsSlot) > MaxSnapshots)
+        // Dropping a snapshot also invalidates the slot history preceding it.
+        if (!e.IsSlot && ++_snapshots > MaxSnapshots)
         {
+            _snapshots--;
             while (_undo.First is { } first)
             {
                 _undo.RemoveFirst();
@@ -338,7 +411,7 @@ public sealed class History(Session session)
         _redo.Push(e);
         if (e.IsSlot)
             session.NotifySlots(session.Slots.Changelog.Undo(), SlotTouchType.Undo);
-        else { e.Before!.RestoreTo(session.Sav); session.ReloadAll(); }
+        else { _snapshots--; e.Before!.RestoreTo(session.Sav); session.ReloadAll(); }
     }
 
     public void Redo()
@@ -349,6 +422,6 @@ public sealed class History(Session session)
         _undo.AddLast(e);
         if (e.IsSlot)
             session.NotifySlots(session.Slots.Changelog.Redo(), SlotTouchType.Redo);
-        else { e.After!.RestoreTo(session.Sav); session.ReloadAll(); }
+        else { _snapshots++; e.After!.RestoreTo(session.Sav); session.ReloadAll(); }
     }
 }
