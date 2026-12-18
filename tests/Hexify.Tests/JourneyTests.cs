@@ -19,6 +19,7 @@ public class JourneyTests
 {
     [Theory, Trait("Suite", "JourneysOld")]
     [InlineData(RD)] [InlineData(C)] [InlineData(E)] [InlineData(FR)] [InlineData(Pt)] [InlineData(HG)] [InlineData(B)] [InlineData(B2)]
+    [InlineData(YW)] [InlineData(GD)] [InlineData(R)] [InlineData(D)] [InlineData(XD)] [InlineData(Stadium)] [InlineData(Stadium2)]
     public Task Old(GameVersion version) => Ux.Run(() => Journey(version));
 
     [Theory, Trait("Suite", "JourneysNew")]
@@ -395,6 +396,36 @@ public class JourneyTests
         finally
         {
             Dialogs.AutoAnswer = null;
+            shell.Close();
+            Directory.Delete(Path.GetDirectoryName(path)!, true);
+        }
+    });
+
+    /// <summary>Whatever reloads the save while a tool page has edits, those edits stay one undo step.</summary>
+    [Fact, Trait("Suite", "JourneysNew")]
+    public Task ReloadKeepsPageEditsUndoable() => Ux.Run(async () =>
+    {
+        var (sav, path) = RealFile(X);
+        var shell = await ScreenTests.Launch(sav);
+        try
+        {
+            shell.Navigate("tool:trainer");
+            await Ux.Settle(2);
+            var money = sav.Money == 1234 ? 4321u : 1234u;
+            var box = shell.GetVisualDescendants().OfType<NumberBox>().First(n => n.IsEffectivelyVisible && n.Value == sav.Money && n.Max >= money);
+            box.Text = money.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            await Ux.Settle(1);
+            Assert.Equal(money, sav.Money);
+            var s = Session.Current;
+            Assert.False(s.History.CanUndo);
+            s.ReloadAll();
+            await Ux.Settle(2);
+            Assert.Equal(EditorRegistry.Find("trainer")!.DisplayTitle, s.History.UndoLabel);
+            s.History.Undo();
+            Assert.NotEqual(money, sav.Money);
+        }
+        finally
+        {
             shell.Close();
             Directory.Delete(Path.GetDirectoryName(path)!, true);
         }
