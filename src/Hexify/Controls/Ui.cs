@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
@@ -37,7 +36,6 @@ public static class Ui
         return c;
     }
     public static T W<T>(this T c, double w) where T : Layoutable { c.Width = w; return c; }
-    public static T H<T>(this T c, double h) where T : Layoutable { c.Height = h; return c; }
     public static T MaxW<T>(this T c, double w) where T : Layoutable { c.MaxWidth = w; return c; }
     public static T Left<T>(this T c) where T : Layoutable { c.HorizontalAlignment = HorizontalAlignment.Left; return c; }
     public static T Right<T>(this T c) where T : Layoutable { c.HorizontalAlignment = HorizontalAlignment.Right; return c; }
@@ -226,6 +224,4 @@ public static class Ui
         Child = V(10, Ico(icon, 34).Center().Res(Icon.ForegroundProperty, "Faint"), Txt(title, "h3").Center(),
             new TextBlock { Text = text, TextAlignment = TextAlignment.Center }.Cls("muted wrap"), action?.Center()),
     };
-
-    public static void On<T>(this T c, RoutedEvent e, Action a) where T : Interactive => c.AddHandler(e, new EventHandler<RoutedEventArgs>((_, _) => a()));
 }

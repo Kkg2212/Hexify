@@ -6,7 +6,6 @@ namespace Hexify.Views;
 public abstract class AppPage : UserControl
 {
     public abstract string Title { get; }
-    public virtual string? Subtitle => null;
     /// <summary>Buttons for the top bar.</summary>
     public virtual IEnumerable<Control> Actions => [];
     /// <summary>Called before the page is replaced.</summary>

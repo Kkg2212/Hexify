@@ -13,6 +13,10 @@ bin=tests/Hexify.Tests/bin/Debug/net10.0/Hexify.Tests; logs=artifacts/logs
 suites=("$@"); [ ${#suites[@]} = 0 ] && suites=($(grep -rhoE 'Trait\("Suite", "[A-Za-z0-9]+"' tests/Hexify.Tests --include='*.cs' | sed -E 's/.*"([A-Za-z0-9]+)"/\1/' | sort -u))
 jobs_max=${HEXIFY_JOBS:-$( (sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 4) )}
 mkdir -p "$logs"; fail=0; pids=()
+# Keep generated saves and test settings together, including when a test fails.
+temp_root=${TMPDIR:-/tmp}
+scratch=$(mktemp -d "${temp_root%/}/hexify-tests.XXXXXXXX") || exit 1
+trap 'rm -rf "$scratch"' EXIT
 for s in "${suites[@]}"; do
   # macOS comes with bash 3.2, which has no "wait -n", so count the suites still running.
   while :; do
@@ -21,7 +25,7 @@ for s in "${suites[@]}"; do
     sleep 0.2
   done
   rm -f "$logs/$s.code"
-  ( "$bin" -trait "Suite=$s" -noLogo > "$logs/$s.log" 2>&1; echo $? > "$logs/$s.code" ) &
+  ( TMPDIR="$scratch" "$bin" -trait "Suite=$s" -noLogo > "$logs/$s.log" 2>&1; echo $? > "$logs/$s.code" ) &
   pids+=($!)
 done
 wait

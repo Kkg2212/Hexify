@@ -8,7 +8,7 @@ namespace Hexify.Services;
 public static class Loc
 {
     private static FrozenDictionary<string, string> Lines = FrozenDictionary<string, string>.Empty;
-    private static FrozenDictionary<string, string> English = FrozenDictionary<string, string>.Empty;
+    private static readonly FrozenDictionary<string, string> English = Read("en");
     public static string Language { get; private set; } = GameLanguage.DefaultLanguage;
 
     public static readonly (string Code, string Name)[] Languages =
@@ -20,22 +20,22 @@ public static class Loc
     public static void Load(string language)
     {
         Language = language;
-        English = Read("en");
         Lines = language == "en" ? English : Read(language);
     }
 
     private static FrozenDictionary<string, string> Read(string language)
     {
         var path = $"text/lang_{language}.txt";
-        if (SpriteStore.OpenAsset(path) is not { } s)
+        using var stream = SpriteStore.OpenAsset(path);
+        if (stream is null)
             return FrozenDictionary<string, string>.Empty;
-        s.Dispose();
+        using var reader = new StreamReader(stream);
         var map = new Dictionary<string, string>();
-        foreach (var line in SpriteStore.ReadText(path).AsSpan().EnumerateLines())
+        while (reader.ReadLine() is { } line)
         {
             var i = line.IndexOf('=');
             if (i > 0)
-                map[line[..i].ToString()] = line[(i + 1)..].ToString();
+                map[line[..i]] = line[(i + 1)..];
         }
         return map.ToFrozenDictionary();
     }

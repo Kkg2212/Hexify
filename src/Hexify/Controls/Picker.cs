@@ -70,8 +70,6 @@ public sealed class Picker : Button
     /// <summary>Shown while nothing is chosen (value int.MinValue).</summary>
     public string Placeholder { get; set; } = "";
 
-    public string DisplayText => _text.Text ?? "";
-
     public void UpdateText()
     {
         ComboItem? match = null;

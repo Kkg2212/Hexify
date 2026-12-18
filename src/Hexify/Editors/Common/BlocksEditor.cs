@@ -40,7 +40,7 @@ public sealed class BlocksEditor : SaveEditor
         return sb.ToString();
     }
 
-    private Control HexView(Form f, Func<byte[]> data) => new Expander
+    private Control HexView(Form f, Func<ReadOnlySpan<byte>> data) => new Expander
     {
         Header = "Bytes",
         HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
@@ -83,7 +83,7 @@ public sealed class BlocksEditor : SaveEditor
                     block.Type.IsBoolean() ? null : f.Row("Size", Ui.Txt($"{block.Data.Length:N0} bytes", "muted")),
                     block.Data.Length == 0 ? null : Parts.Transfer(f, $"block {block.Key:X8}", "bin", () => block.Data.ToArray(), d => { if (d.Length != block.Data.Length) return false; block.ChangeData(d); return true; })),
                 editor,
-                block.Data.Length == 0 ? null : HexView(f, () => block.Data.ToArray()));
+                block.Data.Length == 0 ? null : HexView(f, () => block.Data));
         }
         var exportAll = Ui.Btn("Export every block…", () => ExportAll(a).Forget(), "file-down", "small");
         return Page(Ui.SectionWith("Blocks", exportAll, Warning(), search,
@@ -138,15 +138,14 @@ public sealed class BlocksEditor : SaveEditor
                     f.Row("Size", Ui.Txt($"{block.Data.Length:N0} bytes", "muted")),
                     Parts.Transfer(f, name, "bin", () => block.Data.ToArray(), d => { if (d.Length != block.Data.Length) return false; d.CopyTo(block.Data); return true; })),
                 Ui.Section("Fields", PropertyPanel.Build(f, () => block, null, 0, "", 200)),
-                HexView(f, () => block.Data.ToArray()));
+                HexView(f, () => block.Data));
         }
         return Page(Ui.Section("Blocks", Warning(),
             Lists.MasterDetail(F, () => names, (_, n) => Ui.Txt(Loc.Words(n)), Detail, 260, 640, null, _open, n => _open = names.IndexOf(n))));
     }
 
     // Everything else: the save's own properties, as PKHeX's simple editor shows them. Only what this kind of save implements
-    // itself is listed; the general defaults would accept a value and then lose it. The game and language decide where
-    // everything else is stored in these older saves, so they are only shown here, never changed.
+    // itself is listed; the general defaults would accept a value and then lose it.
     // The game and language decide where everything else is kept; Stadium's trainer name and the Battle Revolution player
     // being edited aren't stored in the file at all.
     private static readonly string[] Locked = ["Version", "Language", "Japanese", "Korean", "Generation", "Context", "OT", "CurrentSlot", "ChecksumInfo", "ChecksumsValid"];
@@ -159,6 +158,6 @@ public sealed class BlocksEditor : SaveEditor
         search.TextChanged += (_, _) => Fill();
         Fill();
         return Page(Ui.Section("Save details", Warning(), search, host),
-            Ui.Section("Raw data", Ui.Txt($"{Sav.Data.Length:N0} bytes as they are kept in memory.", "muted"), HexView(F, () => Sav.Data.ToArray())));
+            Ui.Section("Raw data", Ui.Txt($"{Sav.Data.Length:N0} bytes as they are kept in memory.", "muted"), HexView(F, () => Sav.Data)));
     }
 }

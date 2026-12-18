@@ -20,8 +20,6 @@ public abstract class SaveEditor
     /// <summary>Runs a button's change and refreshes every field.</summary>
     protected void Do(Action change) => F.Set(change);
 
-    protected static string T(string key, string fallback) => Loc.T(key, fallback);
-
     /// <summary>Common page layout: cards in columns that don't stretch too wide to read.</summary>
     protected static Control Page(params IEnumerable<Control?> cards) => Ui.Scroll(Ui.V(16, cards).Pad(20, 6, 20, 24).Also(c => c.MaxWidth = 1640));
 }
@@ -50,7 +48,6 @@ public sealed class ToolPage : AppPage
 
     public override string Title => _info.DisplayTitle;
     public override bool ShowsEntity => false;
-    public SaveEditor Editor => _editor;
 
     public ToolPage(ToolInfo info)
     {
@@ -67,7 +64,7 @@ public sealed class ToolPage : AppPage
 
     private void Rebuild()
     {
-        _before = SaveSnapshot.Take(S.Sav);
+        _before = S.History.Capture();
         _edited = false;
         _revert.IsVisible = false;
         _editor = _info.Create();
@@ -99,7 +96,7 @@ public sealed class ToolPage : AppPage
         _revert.IsVisible = false;
         if (_before.Differs(S.Sav))
         {
-            var after = SaveSnapshot.Take(S.Sav);
+            var after = SaveSnapshot.Take(S.Sav, _before);
             S.History.PushSnapshot(Title, _before, after);
             _before = after;
         }

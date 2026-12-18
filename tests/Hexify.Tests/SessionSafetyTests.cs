@@ -105,4 +105,63 @@ public class SessionSafetyTests
         sav.SetBoxSlotAtIndex(new PK4 { Species = 25 }, 0, 0, EntityImportSettings.Verbatim);
         Assert.True(before.Differs(sav));
     }
+
+    [Fact]
+    public void SnapshotPagesRemainIndependentAcrossBoundariesAndBranches()
+    {
+        var sav = LoadXY();
+        var session = Open(sav);
+        var original = sav.Data.ToArray();
+        for (int i = 1; i <= 26; i++)
+        {
+            Assert.True(session.Edit("edit", () =>
+            {
+                sav.Data[4095] = (byte)i;
+                sav.Data[4096] = (byte)i;
+                sav.Data[^1] = (byte)i;
+            }));
+        }
+        session.History.Undo();
+        session.History.Undo();
+        session.History.Redo();
+        Assert.Equal(25, sav.Data[^1]);
+        Assert.True(session.Edit("branch", () => sav.Data[4095] = 100));
+        Assert.False(session.History.CanRedo);
+        for (int i = 25; i >= 2; i--)
+        {
+            Assert.True(session.History.CanUndo);
+            session.History.Undo();
+            original[4095] = original[4096] = original[^1] = (byte)i;
+            Assert.True(sav.Data.SequenceEqual(original));
+        }
+        Assert.False(session.History.CanUndo);
+    }
+
+    [Fact]
+    public void BlockSnapshotsPreserveFlagsAndBytesAcrossEditsAndRollback()
+    {
+        var sav = (SAV9SV)SampleSaves.Make(GameVersion.SL);
+        var session = Open(sav);
+        var flag = sav.AllBlocks.First(b => b.Type == SCTypeCode.Bool1);
+        var id = sav.ID32;
+        session.Edit("flag", () => flag.ChangeBooleanType(SCTypeCode.Bool2));
+        session.Edit("trainer", () => sav.ID32 ^= 1);
+        Assert.Throws<InvalidDataException>(() => session.Edit("failed", () =>
+        {
+            flag.ChangeBooleanType(SCTypeCode.Bool1);
+            sav.ID32 ^= 2;
+            throw new InvalidDataException();
+        }));
+        Assert.Equal(SCTypeCode.Bool2, flag.Type);
+        Assert.Equal(id ^ 1, sav.ID32);
+        session.History.Undo();
+        Assert.Equal(SCTypeCode.Bool2, flag.Type);
+        Assert.Equal(id, sav.ID32);
+        session.History.Undo();
+        Assert.Equal(SCTypeCode.Bool1, flag.Type);
+        session.History.Redo();
+        session.History.Redo();
+        Assert.Equal(SCTypeCode.Bool2, flag.Type);
+        Assert.Equal(id ^ 1, sav.ID32);
+    }
 }

@@ -35,7 +35,6 @@ public sealed class SlotView : Control
 
     public bool IsSelected { get => _selected; set => SetState(ref _selected, value); }
     public bool IsDropTarget { get => _drop; set => SetState(ref _drop, value); }
-    public bool? Legal { get => _legal; set => SetState(ref _legal, value); }
 
     private void SetState<T>(ref T field, T value)
     {

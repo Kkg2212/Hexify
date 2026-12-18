@@ -58,7 +58,9 @@ public class SpriteRegressionTests
         {
             SpriteNames.AllowShinySprite = true;
             var colored = Sprite.Pokemon(25, shiny: true);
+            var cropped = SpriteArt.Of(25, shiny: true);
             SpriteNames.AllowShinySprite = false;
+            Assert.NotSame(cropped!.Image, SpriteArt.Of(25, shiny: true)!.Image);
             Assert.NotSame(colored, Sprite.Pokemon(25, shiny: true));
         }
         finally { SpriteNames.AllowShinySprite = original; }
@@ -88,4 +90,34 @@ public class SpriteRegressionTests
         }
         finally { SpriteNames.AllowShinySprite = original; }
     }
+
+    [Fact]
+    public void CacheEvictsByBytesAndRecency()
+    {
+        var cache = new LruCache<int, byte[]>(8, data => data.Length);
+        byte[] Get(int key) => cache.GetOrAdd(key, n => new byte[n]);
+        var a = Get(3);
+        var b = Get(4);
+        Assert.Same(a, Get(3));
+        Get(5);
+        Assert.Same(a, Get(3));
+        Assert.NotSame(b, Get(4));
+        Assert.NotSame(Get(9), Get(9));
+        cache.Clear();
+        Assert.NotSame(a, Get(3));
+    }
+
+    [Fact]
+    public Task ItemsAndBadgesShareOnlyTheBaseImage() => Ux.Run(() =>
+    {
+        var key = new SpriteKey(25, 0, 0, 0, 0, false, false, EntityContext.Gen6, SpriteStyle.Classic);
+        var bare = SpriteArt.Of(key);
+        var marked = SpriteArt.Of(key with { Item = 1, Mark = SpriteMark.Alpha });
+        Assert.Same(bare.Image, marked.Image);
+        Assert.Null(bare.Item);
+        Assert.NotNull(marked.Item);
+        Assert.Equal(SpriteMark.Alpha, marked.Marks);
+        var egg = key with { IsEgg = true };
+        Assert.NotSame(SpriteArt.Of(egg).Image, SpriteArt.Of(egg with { Item = 1 }).Image);
+    });
 }

@@ -62,9 +62,6 @@ public static class Parts
         return Ui.V(10, row, Ui.Hz(8, progress, Ui.Btn("All", () => f.Set(() => set(get() | all)), null, "small"), Ui.Btn("None", () => f.Set(() => set(get() & ~all)), null, "small")));
     }
 
-    public static Control Badges(Form f, int count, Func<int> get, Action<int> set)
-        => Badges(f, get, set, [.. Enumerable.Range(1, count).Select(i => $"Badge {i}")]);
-
     /// <summary>All of a trainer's counters, with search.</summary>
     public static Border Records(Form f, ITrainerStatRecord r, IReadOnlyDictionary<int, string> names, double height = 420, Func<int, string?>? note = null)
     {

@@ -91,7 +91,7 @@ public sealed class Shell : Window
         History.Entry? latest = null;
         S.Touched += () =>
         {
-            var current = S.History.Recent.FirstOrDefault();
+            var current = S.History.Latest;
             if (!ReferenceEquals(latest, current)) toasts.Children.Clear();
             latest = current;
         };

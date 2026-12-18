@@ -9,7 +9,6 @@ namespace Hexify.Views.Entity;
 /// <summary>Current moves, relearn moves and move records.</summary>
 public static class MovesTab
 {
-    private static Session S => Session.Current;
 
     public static Control Build(EntityEditor ed)
     {
