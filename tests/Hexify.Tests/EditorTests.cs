@@ -116,6 +116,74 @@ public class EditorTests
 
     private static SaveFile Make(GameVersion v) => v == X ? ScreenTests.LoadXY() : SampleSaves.Make(v);
 
+    /// <summary>
+    /// HEXIFY_BUTTON_REPORT="all" or "E,HG": clicks each action button of every tool on its own, on a fresh save,
+    /// and lists the ones that changed nothing in artifacts/button-effects.txt, to find buttons that quietly fail.
+    /// </summary>
+    [Fact, Trait("Suite", "ButtonEffects")]
+    public Task ButtonEffects() => Ux.Run(async () =>
+    {
+        if (Environment.GetEnvironmentVariable("HEXIFY_BUTTON_REPORT") is not { Length: > 0 } spec)
+            return;
+        var games = spec == "all" ? All : [.. spec.Split(',').Select(Enum.Parse<GameVersion>)];
+        var skip = new System.Text.RegularExpressions.Regex("^(Import|Export|Copy|Play|Open|Show|Save|Revert|Remove|Delete|Move|Clear|Reset|Report|Read|Filter|Search|Close|Cancel)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var lines = new List<string>();
+        Dialogs.AutoAnswer = (_, _) => 0;
+        try
+        {
+            foreach (var game in games)
+            {
+                foreach (var tool in EditorRegistry.All.Where(t => Wanted(game, t)))
+                {
+                    if (!tool.Available(Make(game)) || tool.Id == "blocks")
+                        continue;
+                    List<string>? labels = null;
+                    for (int k = 0; labels is null || k < labels.Count; k++)
+                    {
+                        var sav = Make(game);
+                        Session.Reset();
+                        App.Startup([]);
+                        Session.Current.Open(sav);
+                        sav.State.Edited = false;
+                        var page = new ToolPage(tool);
+                        var window = Ux.Show(new ContentControl { Content = page }, 1300, 850);
+                        await Ux.Settle(1);
+                        try
+                        {
+                            var buttons = page.GetVisualDescendants().OfType<Button>().Where(b => b is not (Picker or ToggleButton) && b.TemplatedParent is null && b.IsEffectivelyVisible && b.IsEffectivelyEnabled).ToList();
+                            static string Label(Button b) => AutomationProperties.GetName(b) is { Length: > 0 } n ? n : b.Content as string ?? ToolTip.GetTip(b) as string ?? b.GetType().Name;
+                            labels ??= [.. buttons.Select(Label)];
+                            if (labels.Count == 0 || k >= buttons.Count || Label(buttons[k]) != labels[k] || skip.IsMatch(labels[k]))
+                                continue;
+                            var before = SaveSnapshot.Take(sav);
+                            try
+                            {
+                                buttons[k].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                                await Ux.Settle(2);
+                            }
+                            catch (Exception ex)
+                            {
+                                lines.Add($"ERROR    \t{game}\t{tool.Id}\t{labels[k]}\t{Short(ex)}");
+                                continue;
+                            }
+                            Dialogs.CloseAll();
+                            lines.Add($"{(before.Differs(sav) ? "changed  " : "NO CHANGE")}\t{game}\t{tool.Id}\t{labels[k]}");
+                        }
+                        finally
+                        {
+                            Session.Current.FlushPage = null;
+                            window.Close();
+                        }
+                    }
+                }
+            }
+        }
+        finally { Dialogs.AutoAnswer = null; }
+        var file = Path.Combine(Ux.Root, "artifacts", $"button-effects-{spec.Replace(',', '-')}.txt");
+        File.WriteAllLines(file, lines.OrderBy(l => l.StartsWith("ERROR", StringComparison.Ordinal) ? 0 : l.StartsWith("NO", StringComparison.Ordinal) ? 1 : 2));
+        TestContext.Current.SendDiagnosticMessage($"{lines.Count(l => l.StartsWith("NO", StringComparison.Ordinal))} of {lines.Count} buttons changed nothing: {file}");
+    });
+
     /// <summary>HEXIFY_ONLY limits a run while working on one tool, e.g. "X:trainer" or ":bag".</summary>
     private static bool Wanted(GameVersion v, ToolInfo t)
     {

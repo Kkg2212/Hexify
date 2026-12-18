@@ -38,7 +38,14 @@ public sealed class Trainer8 : SaveEditor<SAV8SWSH>
     }
 
     private static DateTime Safe(int y, int m, int d) { try { return new DateTime(y, m, d); } catch (ArgumentOutOfRangeException) { return new DateTime(2019, 11, 15); } }
-    private PlayerSkinColor8 Skin(byte gender) => (PlayerSkinColor8)(((int)PlayerSkinColor8Extensions.GetSkinColorFromSkin(A.MyStatus.Skin) & ~1) | (gender & 1));
+    /// <summary>The skin tone in use, for the given gender. A skin the engine doesn't know (or none yet) counts as the default tone.</summary>
+    private PlayerSkinColor8 Skin(byte gender)
+    {
+        int tone = (int)PlayerSkinColor8Extensions.GetSkinColorFromSkin(A.MyStatus.Skin);
+        if (tone < 0)
+            tone = (int)PlayerSkinColor8.DefaultM;
+        return (PlayerSkinColor8)((tone & ~1) | (gender & 1));
+    }
     private void Tell(string text, Action a) { Do(a); Dialogs.Toast(text, "check"); }
 
     private async void Clothes(Action fill)
