@@ -1,82 +1,82 @@
 # Hexify
 
-A modern save editor for Pokémon games, built on the open-source [PKHeX](https://github.com/kwsch/PKHeX) engine.
+Hexify is a free, open-source Pokémon save editor for **macOS and Windows**. Search across boxes, edit a party member’s stats and moves, or pick a tool for the game you’re playing. Hexify uses the [PKHeX](https://github.com/kwsch/PKHeX) engine and has its own desktop interface.
+
+**[Download the latest release](https://github.com/Kkg2212/Hexify/releases/latest)** · [Installation](#install) · [First edit](#make-your-first-edit) · [Report a bug](https://github.com/Kkg2212/Hexify/issues/new) · [Credits](#license-and-credits)
+
+![Hexify’s All tools screen for Pokémon X, with trainer, bag, Pokédex and event tools over a northern lights background](docs/screenshots/tools.png)
+
+*All tools adapts to the open save. This example uses a generated Pokémon X save and the Rayquaza theme. [Photo by I’m Priscilla (artographybyp), CC0](licenses/Themes.md).*
 
 ## Install
 
-Download the file for your computer from the [latest release](https://github.com/Kkg2212/Hexify/releases/latest). Nothing else has to be installed.
+Open [Releases](https://github.com/Kkg2212/Hexify/releases/latest) and choose the file under **Assets** that matches your computer. The app includes its own .NET runtime.
 
-| File | For |
+| Computer | Filename ends in | How to open it |
+| --- | --- | --- |
+| Mac with Apple silicon (M1 or newer), macOS 14+ | `Mac-AppleSilicon.dmg` | Open the disk image and drag Hexify into Applications. |
+| Intel Mac, macOS 14+ | `Mac-Intel.dmg` | Open the disk image and drag Hexify into Applications. |
+| Windows 10 or 11, x64 | `Windows.zip` | Choose **Extract All**, then run `Hexify.exe` from the extracted folder. |
+
+On a Mac, **Apple menu → About This Mac** shows which chip you have. The `source.zip` archive is for building Hexify yourself.
+
+macOS or Windows may warn you because these builds lack a verified publisher signature. Check that you downloaded the file from **Kkg2212/Hexify**. If you’re unsure about a warning, stop before opening it.
+
+## Make your first edit
+
+1. **Close the game or emulator and back up your save.** Keep the original somewhere separate. Open a working copy of the in-game save in Hexify. Console saves must already be exported and decrypted.
+2. Choose **Boxes** and select a Pokémon. Edit its stats or moves, then choose **Apply** to update that slot. To create one, choose an empty slot, search for a species and use **Add to**.
+3. Review **Notes** for differences from known encounters. **Full report** can show the underlying PKHeX checks.
+4. Choose **Save a copy as…** to write a new file. Reopen it in Hexify to check the result before importing it into your game. **Save** writes to the current file.
+
+**Apply** changes a slot in memory. **Save** writes the file to disk. To find a command, box or Pokémon, press **⌘K** on Mac or **Ctrl+K** on Windows.
+
+## What can I edit?
+
+- **Boxes and party** — Search, copy, move or remove Pokémon. Compare IVs and EVs, edit moves and review encounter notes.
+- **Save progress** — Change trainer details, inventory, Pokédex entries and game-specific event flags. **All tools** shows what’s available for the open save.
+- **Larger collections** — Use the batch editor for repeated changes or export a box report as CSV.
+- **Appearance** — Choose light or dark mode, six [photo themes](licenses/Themes.md) or your own local picture under **Settings → Themes**.
+
+![The light-mode Trainer editor for a generated Pokémon Crystal save, showing play time, game options and badges for Johto and Kanto](docs/screenshots/trainer.png)
+
+*In Pokémon Crystal, the Trainer screen lets you edit Johto and Kanto badges separately. All values shown are sample data.*
+
+Hexify supports save formats across Generations 1–9, from Red and Blue through Legends: Z-A. Tools vary by game. Pokémon X has been tested with a real save. Testing for other games relies on generated saves, so keep backups. PKHeX’s Windows interface plugins are incompatible with Hexify.
+
+<details>
+<summary>Examples of game-specific tools by generation</summary>
+
+| Generation | Examples |
 | --- | --- |
-| `Hexify-…-Mac-AppleSilicon.dmg` | Macs with an M1 or newer, macOS 14+ |
-| `Hexify-…-Mac-Intel.dmg` | Intel Macs, macOS 14+ |
-| `Hexify-…-Windows.zip` | Windows 10 and 11, 64-bit |
+| 1–2 | Hall of Fame, event flags, Crystal’s GS Ball, clock, decorations, mail and Stadium teams |
+| 3 | Battle Frontier, ferry tickets, Mirage Island, Pokéblocks, secret bases and the berry fix |
+| 4 | Pokétch, Pokéwalker, honey trees, Underground, Safari Zone and Battle Revolution passes |
+| 5 | Battle Subway, Entralink, Entree Forest, C-Gear skins, Join Avenue and Medal Rally |
+| 6–7 | Friend Safari, O-Powers, Super Training, Poké Beans, Zygarde Cells, Festival Plaza and Let’s Go capture records |
+| 8–9 | Max and Tera Raids, Legends: Arceus research, Brilliant Diamond and Shining Pearl’s Underground, and Z-A flags and donuts |
 
-- **Mac:** open the dmg and drag Hexify into Applications. The first time, macOS blocks it: go to System Settings > Privacy & Security and press **Open Anyway**.
-- **Windows:** right-click the zip, choose **Extract All**, and run `Hexify.exe`. If Windows warns you, press **More info**, then **Run anyway**.
+**Complete Pokédex** affects entries hidden by filters too. In Legends: Arceus it sets research to level 10. Perfect research and story progress are separate. Use **Undo** to restore your previous progress.
 
-The warnings appear because the app has no paid Apple or Microsoft certificate.
+</details>
 
-## Updates
+## Updates and feedback
 
-Hexify looks for a new version on GitHub when it starts and every 30 minutes while it is open. A bar at the top of the window then offers **Update now** and **Not now**. **Update now** downloads the new version, closes Hexify, installs it and opens it again; it asks about unsaved changes first. You can check by hand or turn this off in Settings. This is the only thing it sends over the internet by itself.
+Editing works offline. By default Hexify checks GitHub for updates at startup and every 30 minutes. Choose **Update now** or **Not now**. You can disable automatic checks or check manually in **Settings**.
 
-Always keep a copy of your save file before editing.
+[Report a bug](https://github.com/Kkg2212/Hexify/issues/new) with the Hexify version, operating system, game, steps to reproduce and what happened. Issues are public. Leave out personal saves, trainer IDs and private file paths.
 
-## Editing a save
-
-1. Open a save and choose **Boxes**, or press **+** on an empty slot. Choosing the species opens a large list of every Pokémon that you can search by name or Pokédex number (such as `25`, `1-151` or `1, 4, 7`) and narrow down by generation and type. Use **Add to** to place it. Select an existing Pokémon and choose **Apply** to update its slot.
-2. Use **Copy** and **Paste** to duplicate a Pokémon in the open save. With a slot focused, Ctrl+C and Ctrl+V also work. On macOS use Command. Paste asks before replacing a Pokémon. **Remove** asks for confirmation and can be undone.
-3. **Notes** explains differences from known encounters. You can keep editing and saving with notes present. **Full report** includes an option to show the original PKHeX checks.
-4. Use **Save** or Ctrl+S (Command+S on macOS) to write the changes to disk. Applying an edit to a slot is separate from saving the file.
-
-On the **Pokédex** page, **Complete Pokédex** updates all entries and supported completion flags for the current game, including entries hidden by filters. Undo restores your previous progress. In Legends: Arceus, completion means research level 10. Perfect research and story progress are separate.
-
-## Themes
-
-**Settings › Themes** puts a picture behind the whole window. The panels turn to frosted glass over it, and the picture is darkened (more for bright pictures) so that text stays easy to read. **Darken picture**, **Glass** and **Show Pokémon** adjust the look. Picture themes are always dark.
-
-Six themes are built in, each with a partner Pokémon in the sidebar: Ash-Greninja (a floating torii at night), Pikachu (a thunderstorm), Rayquaza (northern lights), Charizard (a volcanic eruption), Xerneas (Mont-Saint-Michel at dusk) and Sylveon (Mount Fuji in spring). Their photos are freely licensed and credited in [`licenses/Themes.md`](licenses/Themes.md); none of them is official Pokémon art, which has no open licence.
-
-**Add your own…** uses any JPEG, PNG, WebP, GIF or BMP picture on your computer, including official art you have. It is copied into Hexify's settings folder, stays on your computer and can be removed again.
-
-## What works
-
-Every game PKHeX supports opens, from Red and Blue to Legends: Z-A, with boxes, party, every Pokémon field, encounter notes and the save tools PKHeX has for that game:
-
-- **Generations 1 and 2:** trainer, bag, Pokédex, Hall of Fame, event flags, the one-time Pokémon of Red, Blue and Yellow, Crystal's GS Ball, the clock, decorations, mail and Stadium's registered teams.
-- **Generation 3:** records, Battle Frontier, ferry tickets and islands, Mirage Island, Pokéblocks, decorations, museum paintings, secret bases, the roaming legendary, the clock and berry fix, mail, gift ribbons and Pokémon Box wallpapers.
-- **Generation 4:** the Pokétch, Battle Tower and Frontier, Pokéwalker, seals, accessories, poffins, Pokégear numbers, honey trees, the Underground, the globe, apricorns, the Safari Zone, the Pokéathlon, battle videos, Chatot's recording and Battle Revolution passes and gear.
-- **Generation 5:** keys, roamers, Battle Subway, Entralink and Funfest, the Entree Forest, musicals, downloads such as C-Gear skins, Global Link, Unity Tower, Join Avenue and the Medal Rally.
-- **Generations 6 and 7:** everything from Pokémon X and Y, plus Poké Beans, Zygarde Cells, the Festival Plaza and Let's Go capture records.
-- **Generations 8 and 9:** each Pokédex entry, Max and Tera Raids, Legends: Arceus research, Brilliant Diamond and Shining Pearl's Underground, stickers and poffins, clothing, Z-A flags and donuts.
-- **Every game** has a raw block editor for experts.
-
-Pokémon X is tested with a real save; the other games are tested with generated saves, so keep backups. PKHeX plugins don't work, because they are built for its Windows interface.
-
-## Develop
-
-Needs the .NET 10 SDK. `scripts/package.sh` makes the installers on a Mac. `scripts/test.sh` runs all tests; set `HEXIFY_XY_FIXTURE` to a **copy** of an X/Y save to test with real data. See `docs/DEVELOPMENT.md`.
-
-## Fair use of edited Pokémon
-
-Hexify is for your own save files. Like PKHeX, it does not support cheating at the expense of others: don't use edited Pokémon in online battles or competitions, or trade them to people who don't know they were edited. Hexify contains no games, ROMs or BIOS files, and can't download any.
+To build from source, install the .NET 10 SDK and run `dotnet run --project src/Hexify` from the repository root. See the [development guide](docs/DEVELOPMENT.md) for the project layout, tests and packaging.
 
 ## License and credits
 
-Copyright (C) 2026 Hexify contributors. Hexify is free software under the [GNU General Public License, version 3](LICENSE), and comes with **no warranty**. You may use, share and change it; if you pass it on, pass on the source code and the same rights. The source of each release is attached to it.
+Copyright © 2026 Hexify contributors. Hexify’s software is distributed under the [GNU GPL version 3](LICENSE), without warranty. Each [release](https://github.com/Kkg2212/Hexify/releases) includes a matching `source.zip`. If you redistribute the software, preserve the notices and provide corresponding source as required by the GPL.
 
-Hexify is an independent project built on the work of others:
+- **[PKHeX](https://github.com/kwsch/PKHeX)** by Kaphotics and contributors supplies the save engine, resources and translations. Hexify adapts parts of its interface and image code. See [local engine changes](vendor/PKHeX/UPSTREAM.txt).
+- **[xBRZ](https://sourceforge.net/projects/xbrz/)** by Zenju, Stanio’s Java port and **[XbrzSharp](https://github.com/tzinmein/xbrz-sharp)** by Ho Tzin Mein provide sprite scaling.
+- **[PokéSprite](https://github.com/msikma/pokesprite)** by msikma and contributors and **[National Pokédex – Icon Dex](https://www.deviantart.com/mbcmechachu/art/National-Pokedex---Icon-Dex-824897934)** by MBCMechachu and [contributing artists](https://docs.google.com/spreadsheets/d/1kI_PDXnbghxjN2LBvxA6Pz-QqMYlVGN3Z1EivXOYwNY/edit?usp=sharing) are credited by PKHeX for sprite collections.
+- See [photo credits and licenses](licenses/Themes.md) and [third-party software, fonts and icons](licenses/README.md). In Hexify, open **About and licenses**.
 
-- **[PKHeX](https://github.com/kwsch/PKHeX)** by Kaphotics and contributors (GPL-3.0-or-later): the engine in `vendor/PKHeX` (local fixes listed in [UPSTREAM.txt](vendor/PKHeX/UPSTREAM.txt)) and the images and translations. Parts of Hexify's interface and image code are adapted from PKHeX's, and have been changed since December 2026.
-- **[xBRZ](https://sourceforge.net/projects/xbrz/)** by Zenju, through [XbrzSharp](https://github.com/tzinmein/xbrz-sharp) by Ho Tzin Mein (GPL-3.0): image scaling.
-- **[PokéSprite](https://github.com/msikma/pokesprite)** and the **National Pokédex Icon Dex** artists: sprites collected by PKHeX.
-- **Theme photos** by Arcimboldo (Eckhard Pecher), Yuriy Stolypin, I'm Priscilla (artographybyp), the U.S. Geological Survey, BeBo86 and reggiepen, under CC BY-SA, CC BY, CC0 or in the public domain: see [`licenses/Themes.md`](licenses/Themes.md).
+Hexify is an independent fan project with no affiliation with or endorsement from Nintendo, Creatures Inc., GAME FREAK inc., The Pokémon Company or the PKHeX team. Pokémon names, trademarks, characters and game artwork belong to their respective owners. Hexify’s GPL does not grant rights to them. No permission from those owners is claimed. For credit corrections or removal requests, [open an issue](https://github.com/Kkg2212/Hexify/issues/new).
 
-Everything else, with the full license texts, is listed in [`licenses/`](licenses/README.md) and in the app under **About and licenses**.
-
-## Not an official product
-
-Hexify is free, unofficial and fan-made. It is not affiliated with, endorsed or sponsored by Nintendo, Creatures Inc., GAME FREAK inc., The Pokémon Company or the PKHeX project. Please don't send Hexify problems to the PKHeX developers; [open an issue here](https://github.com/Kkg2212/Hexify/issues).
-
-Pokémon and Pokémon character names are trademarks of Nintendo, Creatures Inc. and GAME FREAK inc. Game images belong to their owners. They are included only to identify the contents of a save file, **are not covered by Hexify's GPL license**, and no permission from their owners is claimed. If you own something here and want it credited differently or removed, please open an issue.
+Use Hexify with your own saves. No games, ROMs or BIOS files are included. Keep edited Pokémon out of online competitions and tell trading partners about edits.
