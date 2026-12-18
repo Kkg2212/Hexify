@@ -110,7 +110,10 @@ public sealed class Geonet4Editor : SaveEditor<SAV4>
 
     public override Control Build()
     {
+        // The engine writes the globe flag back as 0 or 1 while reading it; looking must leave an odd value alone.
+        var flag = Data.General[Data.Geonet];
         var geonet = new Geonet4(Data);
+        Data.General[Data.Geonet] = flag;
         void Change(Action<Geonet4> change) { change(geonet); geonet.Save(); }
         var lang = GameInfo.CurrentLanguage;
         var countries = Util.GetCountryRegionList("gen4_countries", lang);

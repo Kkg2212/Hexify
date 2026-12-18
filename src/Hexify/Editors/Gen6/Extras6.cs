@@ -110,7 +110,7 @@ public sealed class Link6 : SaveEditor<SAV6>
         ],
         [
             Ui.Section("Pokémon", mons.Select(m => (Control)Ui.Row("Auto,*,Auto", 12, Parts.Live(F, () => (m().Species, m().Form, 0, m().IsShiny), EntityContext.Gen6, 48, 40),
-                F.Label(() => m().Species == 0 ? "Empty" : $"{GameInfo.Strings.Species[m().Species]}, level {m().Level}"), F.When(Ui.Btn("Open", () => Files.OpenPokemon(m().ConvertToPKM(Data)).Forget(), "pencil", "small"), () => m().Species != 0)))),
+                F.Label(() => m().Species == 0 ? "Empty" : $"{(m().Species < GameInfo.Strings.Species.Count ? GameInfo.Strings.Species[m().Species] : $"#{m().Species}")}, level {m().Level}"), F.When(Ui.Btn("Open", () => Files.OpenPokemon(m().ConvertToPKM(Data)).Forget(), "pencil", "small"), () => m().Species != 0)))),
         ]));
     }
 }
@@ -167,7 +167,12 @@ public sealed class Passerby : SaveEditor<SAV6>
 {
     public override Control Build()
     {
-        var text = Data.PSS < 0 ? "" : string.Join('\n', PSS6.GetPSSParse(Data));
+        string text;
+        try { text = Data.PSS < 0 ? "" : string.Join('\n', PSS6.GetPSSParse(Data)); }
+        catch (Exception ex) when (ex is ArgumentException or IndexOutOfRangeException)
+        {
+            text = "Some entries can't be read: this part of the save holds values the game wouldn't write.";
+        }
         var jpeg = Data.GetJPEGData().ToArray();
         Control? picture = null;
         if (jpeg.Length > 2 && jpeg[0] == 0xFF)

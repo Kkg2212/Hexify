@@ -185,7 +185,7 @@ public sealed class BagEditor : SaveEditor
         return table;
     }
 
-    private string NameOf(int item) => item < _names.Length ? _names[item] : $"(Item #{item})";
+    private string NameOf(int item) => (uint)item < (uint)_names.Length ? _names[item] : $"(Item #{item})";
     private Avalonia.Media.IImage? Icon(int item) => item <= 0 ? null : Sprite.Item(ItemConverter.GetItemDisplay(item, Sav.Context), Sav.Context);
 
     private void Change(InventoryPouch pouch, int slot, int item, int count)

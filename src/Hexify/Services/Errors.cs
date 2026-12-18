@@ -50,7 +50,8 @@ public static class Errors
     private static string? _last;
     private static DateTime _lastTime;
 
-    public static void Report(Exception ex)
+    /// <param name="show">False when the place it happened tells the user already; it is still logged.</param>
+    public static void Report(Exception ex, bool show = true)
     {
         if (ex is OperationCanceledException)
             return;
@@ -63,7 +64,7 @@ public static class Errors
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
         Reported?.Invoke(ex);
-        if (_showing)
+        if (_showing || !show)
             return;
         _showing = true;
         try

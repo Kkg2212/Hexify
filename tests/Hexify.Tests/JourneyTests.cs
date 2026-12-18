@@ -43,7 +43,7 @@ public class JourneyTests
     /// Opens saved bytes. Generated saves lack some of the markers real ones have, so when the file isn't recognised
     /// it is opened as the kind of save it was made from.
     /// </summary>
-    private static SaveFile Load(Type type, byte[] bytes, SaveFile? like = null)
+    internal static SaveFile Load(Type type, byte[] bytes, SaveFile? like = null)
     {
         if (SaveUtil.TryGetSaveFile(bytes.ToArray(), out var found) && found.GetType() == type)
             return found;
