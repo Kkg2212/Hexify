@@ -1,12 +1,21 @@
 HEXIFY FOR MAC (macOS 14 or newer)
 
-1. Drag Hexify into the Applications folder.
-2. Open it. The first time, macOS says it can't check the app, because it isn't registered with Apple.
-3. Open System Settings > Privacy & Security, scroll down and press "Open Anyway".
-   You only do this once.
+1. Open the disk image and drag Hexify into Applications.
+2. Open Hexify from Applications.
 
-Nothing else has to be installed. When a new version is out, a bar at the top of the app offers it.
-Keep a copy of your save file before editing. Close the emulator first.
+This build has no verified publisher signature. macOS may show a warning.
+Check the source of the download. If you are unsure, stop before opening it.
+https://github.com/Kkg2212/Hexify/releases/latest
 
-Hexify is free software under the GNU GPL version 3, with no warranty. Source code: https://github.com/Kkg2212/Hexify
-It is an unofficial fan project, not affiliated with or endorsed by Nintendo, Creatures, GAME FREAK, The Pokémon Company or PKHeX.
+The .NET runtime is included. You can manage update checks in Settings.
+
+Close the game or emulator and keep an untouched backup of your save.
+Open a working copy. Apply updates a slot, then Save writes to disk.
+Use "Save a copy as" to write a new file and reopen it to check your changes.
+
+Hexify is free software under the GNU GPL version 3, without warranty.
+Each release includes the matching source.zip. Open About and licenses for credits.
+https://github.com/Kkg2212/Hexify/releases
+
+Hexify is an independent fan project with no affiliation with or endorsement from
+Nintendo, Creatures Inc., GAME FREAK inc., The Pokémon Company or the PKHeX team.
