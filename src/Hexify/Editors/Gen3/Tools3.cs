@@ -359,7 +359,9 @@ public sealed class SecretBases3 : SaveEditor<SAV3>
             return Ui.Empty("tent", "No Secret Bases yet", "Bases you make or receive from friends appear here.");
         var list = Enumerable.Range(0, bases.Count).ToList();
         return Page(Ui.Section("Secret Bases", Lists.MasterDetail(F, () => list,
-            (f, i) => Ui.V(0, f.Label(() => bases[i].OriginalTrainerName), Ui.Txt(bases[i].OriginalTrainerClassName, "faint caption")),
+            // The first base is the player's own; a base with no location isn't set up.
+            (f, i) => Ui.V(0, f.Label(() => bases[i].SecretBaseLocation == 0 ? "Empty" : bases[i].OriginalTrainerName is { Length: > 0 } n && !string.IsNullOrWhiteSpace(n) ? n : "No name"),
+                f.Label(() => (i == 0 ? "Your base" : $"Friend's base {i}") + (bases[i].SecretBaseLocation == 0 ? "" : $" · {bases[i].OriginalTrainerClassName}"), "faint caption")),
             (f, i) => Detail(f, bases[i]), 220, 680, null, _open, i => _open = i)));
     }
 
