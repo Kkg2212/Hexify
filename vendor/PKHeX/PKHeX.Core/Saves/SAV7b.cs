@@ -29,7 +29,14 @@ public sealed class SAV7b : SAV_BEEF, ISaveBlock7b, IGameSync, IMysteryGiftStora
     public override PersonalTable7GG Personal => PersonalTable.GG;
     public override ReadOnlySpan<ushort> HeldItems => Legal.HeldItems_GG;
 
-    protected override SAV7b CloneInternal() => new(Data.ToArray());
+    protected override SAV7b CloneInternal()
+    {
+        // Hexify, 2026-12-18: swaps update live pointers before the header is serialized.
+        var copy = new SAV7b(Data.ToArray());
+        Storage.PokeListInfo.CopyTo(copy.Storage.PokeListInfo, 0);
+        copy.Storage.PartyCount = Storage.PartyCount;
+        return copy;
+    }
 
     public SaveBlockAccessor7b Blocks { get; }
     public override IReadOnlyList<BlockInfo> AllBlocks => Blocks.BlockInfo;

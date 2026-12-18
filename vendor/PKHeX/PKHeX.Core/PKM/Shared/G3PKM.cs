@@ -68,6 +68,8 @@ public abstract class G3PKM : PKM, IRibbonSetEvent3, IRibbonSetCommon3, IRibbonS
         {
             if (Species != (int)Core.Species.Unown)
                 return;
+            // Hexify, 2026-12-18: batch edits can request an impossible Unown letter.
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(value, (byte)28);
             var rnd = Util.Rand;
             while (EntityPID.GetUnownForm3(PID) != value)
                 PID = rnd.Rand32();

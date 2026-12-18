@@ -414,15 +414,27 @@ public static class MainTab
     private static void SetShiny(PKM pk, bool value)
     {
         if (!CanRollPid(pk)) return;
-        if (value) pk.SetShiny();
-        else if (pk.Format <= 2) pk.IV_DEF ^= 1;
+        if (value) MakeShiny(pk, Shiny.Random);
         else pk.SetUnshiny();
-        SyncTransferredConstant(pk);
+    }
+
+    internal static void MakeShiny(PKM pk, Shiny type)
+    {
+        if (pk.IsShiny && type.IsValid(pk)) return;
+        if (pk.Format <= 2)
+        {
+            pk.SetShiny();
+            return;
+        }
+        // Events and GO keep any shiny pattern. Never call SetShiny here: it throws when nothing matches.
+        bool any = type == Shiny.Random || pk.FatefulEncounter || pk.Version == GameVersion.GO;
+        if (!pk.TrySetShinyPID(any ? Shiny.Random : type))
+            Dialogs.Toast(any ? "No shiny PID keeps this Pokémon's nature, gender, ability and form." : "No matching shiny PID. Try Make shiny without specifying a pattern.", "triangle-alert", bad: true);
     }
 
     private static IEnumerable<Control> ShinyMenu(EntityEditor ed)
     {
-        void Make(Shiny type) => ed.Change(pk => { if (CanRollPid(pk)) { pk.SetShiny(type); SyncTransferredConstant(pk); } });
+        void Make(Shiny type) => ed.Change(pk => { if (CanRollPid(pk)) MakeShiny(pk, type); });
         if (ed.Pk.Format <= 2)
         {
             yield return Ui.Item("Make shiny (sets IVs)", () => Make(Shiny.Random), "sparkles");

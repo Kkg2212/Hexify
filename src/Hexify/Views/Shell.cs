@@ -412,10 +412,14 @@ public sealed class Shell : Window
     {
         var sav = S.Sav;
         var h = S.History;
-        _undo.IsEnabled = h.CanUndo;
-        _redo.IsEnabled = h.CanRedo;
-        _undo.Tip(h.UndoLabel is null ? "Nothing to undo" : $"Undo: {h.UndoLabel}");
-        _redo.Tip(h.RedoLabel is null ? "Nothing to redo" : $"Redo: {h.RedoLabel}");
+        // The current tool becomes a history entry when Undo flushes the page.
+        var pending = _current is ToolPage { HasPendingEdits: true } tool ? tool.Title : null;
+        var undo = pending ?? h.UndoLabel;
+        var redo = pending is null ? h.RedoLabel : null;
+        _undo.IsEnabled = undo is not null;
+        _redo.IsEnabled = redo is not null;
+        _undo.Tip(undo is null ? "Nothing to undo" : $"Undo: {undo}");
+        _redo.Tip(redo is null ? "Nothing to redo" : $"Redo: {redo}");
         UpdateSaveButton();
         _save.IsVisible = S.HasRealSave;
         Title = !S.HasRealSave ? "Hexify" : S.Settings.Privacy.HideSAVDetails ? $"Hexify · {Loc.Game(sav.Version)}" : $"{(sav.State.Edited || _draftPending ? "• " : "")}{sav.Metadata.FileName} · {sav.OT} ({Loc.Game(sav.Version)}) · Hexify";

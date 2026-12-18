@@ -222,8 +222,29 @@ public sealed class EntityEditor : UserControl, IEntityEditor
     private void OnSlotsChanged(IReadOnlyList<ISlotInfo> slots, SlotTouchType type)
     {
         if (Target is { } t && (slots.Any(s => Session.SameSlot(t, s)) || t is SlotInfoParty && slots.Any(s => s is SlotInfoParty)))
+        {
+            if (type is SlotTouchType.Undo or SlotTouchType.Redo && t is SlotInfoParty &&
+                HasUnappliedChanges && !MatchesOriginal(t))
+                FollowRestoredPartyMember();
             SyncTarget();
+        }
         F.Refresh();
+    }
+
+    // A party undo restores the entire party. Follow the exact original when
+    // it moved, but never guess between identical copies.
+    private void FollowRestoredPartyMember()
+    {
+        var sav = S.Sav;
+        SlotInfoParty? match = null;
+        for (int i = 0; i < Math.Min(6, sav.PartyCount); i++)
+        {
+            var member = sav.GetPartySlotAtIndex(i);
+            if (member.Species == 0 || !member.Data.SequenceEqual(_original)) continue;
+            if (match is not null) return;
+            match = new SlotInfoParty(i);
+        }
+        if (match is not null) SetTarget(match);
     }
 
     private void SyncTarget()

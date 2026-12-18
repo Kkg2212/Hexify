@@ -944,11 +944,19 @@ public abstract class PKM : ISpeciesForm, ITrainerID32, IGeneration, IShiny, ILa
     /// </remarks>
     public virtual void SetShiny()
     {
-        var rnd = Util.Rand;
-        do PID = EntityPID.GetRandomPID(rnd, Species, Gender, Version, Nature, Form, PID);
-        while (!IsShiny);
+        // Hexify, 2026-12-18: share the bounded search with the editor and batch operations.
+        if (!TrySetShinyPID(Shiny.Random))
+            throw new InvalidOperationException("No shiny PID matches this Pokémon.");
+    }
+
+    public bool TrySetShinyPID(Shiny type)
+    {
+        if (Format < 3 || !EntityPID.TryGetShinyPID(this, type, out uint pid))
+            return false;
+        PID = pid;
         if (Format >= 6 && (Gen3 || Gen4 || Gen5))
             EncryptionConstant = PID;
+        return true;
     }
 
     /// <summary>
@@ -980,6 +988,7 @@ public abstract class PKM : ISpeciesForm, ITrainerID32, IGeneration, IShiny, ILa
     /// </remarks>
     public void SetPIDGender(byte gender)
     {
+        if (Format <= 2) return; // PID is read-only and cannot affect shininess.
         var rnd = Util.Rand;
         do PID = EntityPID.GetRandomPID(rnd, Species, gender, Version, Nature, Form, PID);
         while (IsShiny);
@@ -996,6 +1005,7 @@ public abstract class PKM : ISpeciesForm, ITrainerID32, IGeneration, IShiny, ILa
     /// </remarks>
     public void SetPIDNature(Nature nature)
     {
+        if (Format <= 2) return; // PID is read-only and cannot affect shininess.
         var rnd = Util.Rand;
         do PID = EntityPID.GetRandomPID(rnd, Species, Gender, Version, nature, Form, PID);
         while (IsShiny);
@@ -1013,6 +1023,7 @@ public abstract class PKM : ISpeciesForm, ITrainerID32, IGeneration, IShiny, ILa
     /// </remarks>
     public void SetPIDUnown3(byte form)
     {
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(form, (byte)28);
         var rnd = Util.Rand;
         do PID = rnd.Rand32(); while (EntityPID.GetUnownForm3(PID) != form);
         if (Format >= 6 && (Gen3 || Gen4 || Gen5))

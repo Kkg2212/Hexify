@@ -65,8 +65,9 @@ public sealed class BoxLayoutEditor : SaveEditor
         if (to < 0 || to >= Sav.BoxCount)
             return;
         bool ok = false;
-        Do(() => ok = Sav.SwapBox(box, to));
-        Dialogs.Toast(ok ? $"Swapped with {S.BoxName(box)}" : "Locked slots prevent moving this box.", ok ? "check" : "lock", bad: !ok);
+        if (!SlotActions.IsProtectedBox(Sav, box) && !SlotActions.IsProtectedBox(Sav, to))
+            Do(() => ok = Sav.SwapBox(box, to));
+        Dialogs.Toast(ok ? $"Swapped with {S.BoxName(box)}" : "Protected slots prevent moving this box.", ok ? "check" : "lock", bad: !ok);
     }
 
     /// <summary>Wallpaper names in the order each game stores them.</summary>
