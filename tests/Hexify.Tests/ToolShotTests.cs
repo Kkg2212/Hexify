@@ -17,12 +17,14 @@ public class ToolShotTests
             return;
         var folder = Directory.CreateDirectory(Path.Combine(Ux.Shots, "tools")).FullName;
         var dark = Environment.GetEnvironmentVariable("HEXIFY_TOOL_SHOTS_LIGHT") is not { Length: > 0 };
+        // HEXIFY_TOOL_SHOTS_SIZE="1100x700" checks how pages fit a smaller window.
+        var size = (Environment.GetEnvironmentVariable("HEXIFY_TOOL_SHOTS_SIZE") ?? "1440x900").Split('x').Select(double.Parse).ToArray();
         foreach (var part in spec.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var bits = part.Split(':');
             var game = Enum.Parse<GameVersion>(bits[0]);
             var sav = game == GameVersion.X ? ScreenTests.LoadXY() : SampleSaves.Make(game);
-            var shell = await ScreenTests.Launch(sav, dark, 1440, 900);
+            var shell = await ScreenTests.Launch(sav, dark, size[0], size[1]);
             foreach (var tool in EditorRegistry.All.Where(t => t.Available(sav) && (bits.Length < 2 || t.Id == bits[1])))
             {
                 shell.Navigate("tool:" + tool.Id);

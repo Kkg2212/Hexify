@@ -175,10 +175,16 @@ public static class Parts
             if (await Files.PickFile($"Import {name}") is not { } path)
                 return;
             var data = await File.ReadAllBytesAsync(path);
-            bool ok = false;
-            f.Set(() => ok = write(data));
-            if (!ok) await Dialogs.Error("That file doesn't fit", $"{Path.GetFileName(path)} is {data.Length:N0} bytes; {read().Length:N0} are needed.");
-            else Dialogs.Toast($"Imported {name}", "file-up");
+            if (f.ReadOnly?.Invoke() == true)
+                return;
+            // A file that doesn't fit changes nothing, so the save isn't marked as changed either.
+            if (!write(data))
+            {
+                await Dialogs.Error("That file doesn't fit", $"{Path.GetFileName(path)} is {data.Length:N0} bytes; {read().Length:N0} are needed.");
+                return;
+            }
+            f.Set(() => { });
+            Dialogs.Toast($"Imported {name}", "file-up");
         }, "file-up", "small"),
         Ui.Btn("Export…", () => _ = Files.SaveBytes($"Export {name}", $"{name}.{extension}", extension, read()), "file-down", "small"));
 }

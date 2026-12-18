@@ -120,7 +120,14 @@ public sealed partial class SwitchDex
             bool editable = t.Task is not (PokedexResearchTaskType8a.ObtainForms or PokedexResearchTaskType8a.PartOfArceus or PokedexResearchTaskType8a.SpeciesQuest);
             return Ui.Row("*,Auto,130", 10, Ui.V(0, Ui.Txt(about), f.Label(Levels, "faint caption")),
                 Ui.Txt(t.RequiredForCompletion ? "Needed" : "", "faint small").Mid(),
-                editable ? f.Num(Current, v => d.SetResearchTaskProgressByForce(sp, t, v), 0, 60_000).Cls("compact").Named($"{about} progress") : Ui.Txt("", "faint"));
+                editable ? f.Num(Current, v => d.SetResearchTaskProgressByForce(sp, t, v), 0, 60_000).Cls("compact").Named($"{about} progress")
+                    // These count other things in the save rather than a number of their own.
+                    : Ui.Txt(t.Task switch
+                    {
+                        PokedexResearchTaskType8a.ObtainForms => "Counts the forms caught below",
+                        PokedexResearchTaskType8a.PartOfArceus => "Set by the story",
+                        _ => "Done by finishing the request",
+                    }, "faint small wrap").Mid());
         }
         var displayForms = AllForms(sp).Select(x => new ComboItem(x.Name, x.Form)).ToList();
         void SetDisplay(int? form = null, bool? gender = null, bool? shiny = null, bool? alpha = null)
