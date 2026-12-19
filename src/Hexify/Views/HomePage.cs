@@ -82,49 +82,39 @@ public sealed class HomePage : AppPage
         };
     }
 
-    private static TextBlock Light(string text, double size, bool bold = false) => new()
+    /// <summary>The colour each game is known by, shown as a dot next to the game name. Null for games without one, which use the accent colour.</summary>
+    private static Color? GameColor(GameVersion v) => v switch
     {
-        Text = text, Foreground = Brushes.White, FontSize = size, FontWeight = bold ? FontWeight.SemiBold : FontWeight.Normal,
-        TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
+        GameVersion.RD or GameVersion.R or GameVersion.Y or GameVersion.OR => Color.Parse("#C8303A"),
+        GameVersion.FR or GameVersion.SL => Color.Parse("#D2582A"),
+        GameVersion.GN or GameVersion.LG or GameVersion.E => Color.Parse("#2E9B5C"),
+        GameVersion.BU or GameVersion.S or GameVersion.X or GameVersion.AS or GameVersion.D or GameVersion.BD => Color.Parse("#2F63B8"),
+        GameVersion.YW or GameVersion.GP => Color.Parse("#D9A51C"),
+        GameVersion.GD or GameVersion.HG => Color.Parse("#C0952A"),
+        GameVersion.SI or GameVersion.SS or GameVersion.Pt or GameVersion.W or GameVersion.W2 => Color.Parse("#8C97A6"),
+        GameVersion.C => Color.Parse("#3E9DB0"),
+        GameVersion.P or GameVersion.SP => Color.Parse("#C4709C"),
+        GameVersion.B or GameVersion.B2 => Color.Parse("#5B6474"),
+        GameVersion.SN or GameVersion.US => Color.Parse("#E07A1F"),
+        GameVersion.MN or GameVersion.UM or GameVersion.VL => Color.Parse("#6A55B8"),
+        GameVersion.GE => Color.Parse("#A56A35"),
+        GameVersion.SW => Color.Parse("#1C9FD6"),
+        GameVersion.SH => Color.Parse("#C7307A"),
+        GameVersion.PLA => Color.Parse("#4F8592"),
+        GameVersion.ZA => Color.Parse("#3FA37A"),
+        _ => null,
     };
 
-    private static Control Banner(Control body)
-    {
-        var gradient = new LinearGradientBrush
-        {
-            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
-            GradientStops = { new GradientStop(Color.Parse("#37318A"), 0), new GradientStop(Color.Parse("#304FC1"), .48), new GradientStop(Color.Parse("#08798A"), 1) },
-        };
-        return new Border
-        {
-            Background = gradient, ClipToBounds = true, CornerRadius = new CornerRadius(14),
-            Child = new Panel { Children = { new BannerArt { IsHitTestVisible = false }, body.Pad(24, 22) } },
-        };
-    }
-
-    private sealed class BannerArt : Control
-    {
-        public override void Render(DrawingContext g)
-        {
-            var center = new Point(Bounds.Width - 105, Bounds.Height * .5);
-            using var layer = g.PushOpacity(.09);
-            var pen = new Pen(Brushes.White, 16);
-            g.DrawEllipse(null, pen, center, 126, 126);
-            g.DrawEllipse(null, pen, center, 38, 38);
-            g.DrawEllipse(Brushes.White, null, center, 20, 20);
-            foreach (var sign in new[] { -1, 1 })
-                g.DrawLine(pen, center + new Point(34 * sign, -17 * sign), center + new Point(113 * sign, -56 * sign));
-        }
-    }
+    private static Border Swatch(Color? tint, double size) => new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), VerticalAlignment = VerticalAlignment.Center }
+        .Also(d => { if (tint is { } c) d.Background = new SolidColorBrush(c); else d.Res(Border.BackgroundProperty, "Accent"); });
 
     // Start screen
     private static Control Start()
     {
-        var drop = Banner(Ui.V(12, Ui.Hz(10, Ui.Ico("folder-open", 26).Also(i => i.Foreground = Brushes.White), Light("Open a save file", 26, true)),
-            Light("Drop a save, Pokémon, box or gift file anywhere in the window.", 15),
-            Light("Supports Pokémon Red and Blue through Legends: Z-A.", 14),
-            Ui.Wrap(8, Ui.Btn("Open file", () => Files.OpenDialog().Forget(), "folder-open").Id("start-open"),
-                Ui.Btn("Find saves on this computer", () => FindSaves().Forget(), "search")).Pad(0, 8, 0, 0)));
+        var drop = Ui.Card(Ui.V(10, Ui.Hz(12, Ui.Ico("folder-open", 26).Res(Icon.ForegroundProperty, "AccentText"), Ui.Txt("Open a save file", "h1")),
+            Ui.Txt("Drop a save, Pokémon, box or gift file anywhere in the window. Hexify reads every game from Pokémon Red and Blue to Legends: Z-A.", "muted wrap").Also(t => { t.FontSize = 15; t.MaxWidth = 620; t.HorizontalAlignment = HorizontalAlignment.Left; }),
+            Ui.Wrap(8, Ui.Btn("Open file", () => Files.OpenDialog().Forget(), "folder-open", "primary").Id("start-open"),
+                Ui.Btn("Find saves on this computer", () => FindSaves().Forget(), "search")).Pad(0, 10, 0, 0)).Pad(8, 6));
 
         var recent = S.Settings.Startup.RecentlyLoaded.Where(File.Exists).Take(8).ToList();
         var recents = Ui.Section("Recent files", recent.Count == 0 ? [Ui.Txt("Files you open will be listed here.", "muted")] : recent.Select(p =>
@@ -202,13 +192,13 @@ public sealed class HomePage : AppPage
             var ids = Enumerable.Range(1, sav.MaxSpeciesID).Select(i => (ushort)i).Where(i => DexEditor.Includes(sav, i)).ToArray();
             var caught = ids.Count(sav.GetCaught);
             var seen = ids.Count(sav.GetSeen);
-            cards.Add(Ui.Card(Heading("Pokédex", "book-open", "AccentText", "tool:pokedex"),
+            cards.Add(Ui.Card(Heading("Pokédex", "book-open", "tool:pokedex"),
                 Bar("Caught", caught, ids.Length, "Accent"), Bar("Seen", seen, ids.Length, "Ok"),
                 Ui.Txt(caught == ids.Length ? "All entries caught" : $"{ids.Length - caught:N0} left to catch", "strong small accent")));
         }
         if (sav.HasBox)
         {
-            cards.Add(Ui.Card(Heading("Storage", "boxes", "Ok", "boxes"), Bar("Box slots", stored, sav.SlotCount, "Ok"),
+            cards.Add(Ui.Card(Heading("Storage", "boxes", "boxes"), Bar("Box slots", stored, sav.SlotCount, "Ok"),
                 Ui.Txt($"{sav.SlotCount - stored:N0} free slots across {sav.BoxCount} boxes", "muted wrap"),
                 Ui.Hz(7, Ui.Ico("sparkles", 17).Res(Icon.ForegroundProperty, "Warn"), Ui.Txt($"{shiny:N0} shiny Pokémon", "strong num"))));
         }
@@ -219,7 +209,7 @@ public sealed class HomePage : AppPage
         var file = S.Settings.Privacy.HideSAVDetails || string.IsNullOrEmpty(path) ? null :
             Ui.Txt(path, "small muted").Also(t => t.TextTrimming = TextTrimming.PrefixCharacterEllipsis).Tip(path);
         var status = pending ? "Checksums refresh on save" : ok ? "Checksums verified" : "Checksum mismatch";
-        cards.Add(Ui.Card(Heading("Save file", "save", "AccentText"),
+        cards.Add(Ui.Card(Heading("Save file", "save"),
             Ui.Hz(7, Ui.Ico(pending ? "clock" : ok ? "shield-check" : "shield-alert", 16).Res(Icon.ForegroundProperty, pending ? "Muted" : ok ? "Ok" : "Bad"), Ui.Txt(status, "strong")),
             file, sav is SAV6 s6 && s6.Played.LastSavedDate is not null ? Ui.Txt($"Last saved  {s6.Played.LastSavedTime.Replace('ː', ':')}", "muted small") : null,
             Ui.Wrap(6, Ui.Btn("Review all Pokémon", () => CheckAll().Forget(), "info", "small").Id("check-all").Tip("Review every Pokémon in this save"),
@@ -237,7 +227,7 @@ public sealed class HomePage : AppPage
                     caption = pk.IsEgg ? "Egg" : $"{GameInfo.Strings.Species[pk.Species]} · Lv {pk.CurrentLevel}";
                 return ((ISlotInfo)new SlotInfoParty(i), caption);
             }).ToList();
-            view.ShowSlots(slots, 6, 154);
+            view.ShowSlots(slots, 6, 240);
             var members = party.Where(p => p.Species != 0 && !p.IsEgg).ToArray();
             var levels = members.Select(p => (int)p.CurrentLevel).ToArray();
             var health = members.Where(p => p.Stat_HPMax > 0).ToArray();
@@ -252,7 +242,7 @@ public sealed class HomePage : AppPage
             ], 20);
             var summary = levels.Length == 0 ? "Select a slot to add a Pokémon" : $"Average level {levels.Average():0.#}";
             team = Ui.Card(Ui.Row("Auto,*,Auto", 10, Ui.Txt("Party", "h3"), Ui.Txt($"{sav.PartyCount} / 6    ·    {summary}", "muted num small wrap"),
-                Ui.Btn(sav.HasBox ? "Open boxes" : "Edit party", () => Files.GoTo("boxes"), "arrow-right", "link")), view.Center(), vitals);
+                Ui.Btn(sav.HasBox ? "Open boxes" : "Edit party", () => Files.GoTo("boxes"), "arrow-right", "link")), view, vitals);
         }
         var tools = EditorRegistry.For(sav).Take(12).Select(t => (Control)Tile(t)).ToList();
         var quick = tools.Count == 0 ? null : Ui.V(10, Ui.Row("*,Auto", 8, Ui.Txt("Tools for this game", "h3"),
@@ -262,18 +252,20 @@ public sealed class HomePage : AppPage
 
     private static Control TrainerBanner(SaveFile sav)
     {
+        var tint = GameColor(sav.Version);
         var avatar = new Border
         {
-            Width = 82, Height = 82, CornerRadius = new CornerRadius(14), Background = new SolidColorBrush(Colors.White, 0.18),
-            Child = Sprite.Trainer(sav) is { } img ? Ui.Img(img, 76, 76) : Ui.Ico("user", 38).Center().Also(i => i.Foreground = Brushes.White),
-        };
+            Width = 84, Height = 84, CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1),
+            Child = Sprite.Trainer(sav) is { } img ? Ui.Img(img, 76, 76) : Ui.Ico("user", 38).Center().Res(Icon.ForegroundProperty, "Muted"),
+        }.Res(Border.BackgroundProperty, "Field").Res(Border.BorderBrushProperty, "Line");
         var revision = sav is ISaveFileRevision { SaveRevisionString: { Length: > 0 } r } ? $"  ·  {r.Trim('-', ' ')}" : "";
         var game = $"{Loc.Game(sav.Version)}  ·  Gen {sav.Generation}{revision}";
         var edit = EditorRegistry.Find("trainer")?.Available(sav) == true ? Ui.Btn("Edit trainer", () => Files.GoTo("tool:trainer"), "pencil") : null;
-        var name = Ui.V(4, Light(string.IsNullOrEmpty(sav.OT) ? "Trainer" : sav.OT, 30, true), Light(game, 15)).Mid();
+        var title = Ui.Txt(string.IsNullOrEmpty(sav.OT) ? "Trainer" : sav.OT, "h1").Also(t => { t.FontSize = 30; t.LetterSpacing = -0.6; t.TextTrimming = TextTrimming.CharacterEllipsis; });
+        var name = Ui.V(6, title, Ui.Hz(8, Swatch(tint, 9), Ui.Txt(game, "muted").Also(t => t.FontSize = 15))).Mid();
         var facts = new List<Control>();
-        void Fact(string label, string value, string icon) => facts.Add(Ui.Hz(10, Ui.Ico(icon, 18).Also(i => i.Foreground = Brushes.White),
-            Ui.V(3, Light(label, 13).Also(t => t.Opacity = .86), Light(value, 17, true))));
+        void Fact(string label, string value, string icon) => facts.Add(Ui.Hz(10, Ui.Ico(icon, 18).Res(Icon.ForegroundProperty, "Faint"),
+            Ui.V(2, Ui.Txt(label, "muted small").Also(t => t.FontSize = 13), Ui.Txt(value, "strong num").Also(t => { t.FontSize = 17; t.TextTrimming = TextTrimming.CharacterEllipsis; }))));
         Fact("Play time", sav.PlayTimeString.Replace('ː', ':'), "clock");
         if (sav.HasParty || sav is SAV7b) Fact("Money", $"{sav.Money:N0}", "coins");
         if (!S.Settings.Privacy.HideSecretDetails)
@@ -285,17 +277,16 @@ public sealed class HomePage : AppPage
         }
         if (sav.Language > 0)
             Fact("Language", GameInfo.LanguageDataSource(sav.Generation, sav.Context).FirstOrDefault(l => l.Value == sav.Language)?.Text ?? "—", "globe");
-        return Banner(Ui.V(16, Ui.Row("Auto,*,Auto", 16, avatar, name, edit),
-            new Border { Height = 1, Background = new SolidColorBrush(Colors.White, .24) }, AdaptiveGrid.Create(180, 4, facts, 14)));
+        return Ui.Card(Ui.V(18, Ui.Row("Auto,*,Auto", 18, avatar, name, edit), Ui.Line(), AdaptiveGrid.Create(180, 4, facts, 14)).Pad(8, 6));
     }
 
-    private static Control Heading(string label, string icon, string color, string? page = null)
-        => Ui.Row("Auto,*,Auto", 9, Ui.Ico(icon, 20).Res(Icon.ForegroundProperty, color), Ui.Txt(label, "h3"),
+    private static Control Heading(string label, string icon, string? page = null)
+        => Ui.Row("Auto,*,Auto", 9, Ui.Ico(icon, 20).Res(Icon.ForegroundProperty, "Muted"), Ui.Txt(label, "h3"),
             page is null ? null : Ui.IconBtn("arrow-right", $"Open {label}", () => Files.GoTo(page), "ghost small")).Also(r => r.MinHeight = 26); // cards without the button keep the same title line
 
     public static Button Tile(ToolInfo t)
     {
-        var b = new Button { Content = Ui.Row("Auto,*", 12, new Border { Child = Ui.Ico(t.Icon, 19).Center().Res(Icon.ForegroundProperty, "AccentText"), Width = 36, Height = 36, CornerRadius = new CornerRadius(8) }.Res(Border.BackgroundProperty, "AccentSoft"), Ui.V(2, Ui.Txt(t.DisplayTitle, "strong"), Ui.Txt(t.About, "muted small wrap"))) }.Cls("tile").Named(t.DisplayTitle).Id($"tool-{t.Id}");
+        var b = new Button { Content = Ui.Row("Auto,*", 12, Ui.Ico(t.Icon, 20).Res(Icon.ForegroundProperty, "AccentText").Also(i => { i.VerticalAlignment = VerticalAlignment.Top; i.Margin = new Thickness(2, 1, 2, 0); }), Ui.V(2, Ui.Txt(t.DisplayTitle, "strong"), Ui.Txt(t.About, "muted small wrap"))) }.Cls("tile").Named(t.DisplayTitle).Id($"tool-{t.Id}");
         b.Click += (_, _) => Files.GoTo("tool:" + t.Id);
         return b;
     }

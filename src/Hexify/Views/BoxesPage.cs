@@ -19,7 +19,7 @@ public sealed class BoxesPage : AppPage
     private readonly BoxView _box = new();
     private readonly BoxView _party = new();
     private readonly Picker _names = new() { MinWidth = 86, DropWidth = 230 };
-    private readonly TextBox _search = new() { PlaceholderText = "Find Pokémon: name, move, item, shiny, lv50…", MinWidth = 100, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBox _search = new() { PlaceholderText = "Search Pokémon", MinWidth = 100, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _matches = Ui.Txt("", "muted small num");
     private readonly Button _next, _previous;
     private readonly ContentControl _center = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
@@ -41,7 +41,7 @@ public sealed class BoxesPage : AppPage
             if (this.IsAttachedToVisualTree()) _searchTimer.Start();
         };
         _search.KeyDown += (_, e) => { if (e.Key == Key.Enter) { _searchTimer.Stop(); ApplySearch(); Seek(e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1); e.Handled = true; } else if (e.Key == Key.Escape) { _search.Text = ""; e.Handled = true; } };
-        _search.Id("box-search");
+        _search.Id("box-search").Tip("Search by name, move, item, shiny or level, like lv50");
         _previous = Ui.IconBtn("chevron-up", "Previous match", () => Seek(-1), "ghost small");
         _next = Ui.IconBtn("chevron-down", "Next match", () => Seek(1), "ghost small");
         _names.Edited += ShowBox;
@@ -94,7 +94,7 @@ public sealed class BoxesPage : AppPage
         var search = Ui.Row("*,Auto,Auto", 6, _search, Ui.Hz(4, _matches, _previous, _next), _space);
         var add = Ui.Btn("Add Pokémon", SelectEmpty, "plus", "primary").Id("box-add")
             .Tip("Select the first available slot in this box");
-        var hint = Ui.Row("Auto,*", 12, add, Ui.Txt("Or select any empty slot to create or paste a Pokémon.", "muted small wrap"));
+        var hint = Ui.Row("Auto,*", 12, add, Ui.Txt("Or select any empty slot to create or paste a Pokémon", "muted small wrap"));
         return Ui.Scroll(Ui.V(12, search, hint, body, _extra).Pad(16, 4, 16, 20));
     }
 

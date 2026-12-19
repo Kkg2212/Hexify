@@ -312,13 +312,13 @@ public sealed class Shell : Window
         if (tools.Count != 0)
             Add(_nav, "tools", "All tools", "layout-grid");
 
-        Head("LIBRARY");
+        Head("Library");
         Add(_nav, "db", Loc.T("Main.Menu_Database", "Pokémon database"), "database");
         Add(_nav, "encounters", Loc.T("Main.Menu_EncDatabase", "Encounters"), "map-pin");
         Add(_nav, "giftdb", "Gift database", "gift");
         if (sav.HasBox)
         {
-            Head("BULK");
+            Head("Bulk");
             Add(_nav, "batch", Loc.T("Main.Menu_BatchEditor", "Batch editor"), "wand-sparkles");
             Add(_nav, "report", Loc.T("Main.Menu_Report", "Box report"), "table-2");
         }
