@@ -235,7 +235,7 @@ public sealed class HomePage : AppPage
         }
         if (sav.Language > 0)
             Fact("Language", GameInfo.LanguageDataSource(sav.Generation, sav.Context).FirstOrDefault(l => l.Value == sav.Language)?.Text ?? "—", false);
-        return Ui.Row("Auto,*,Auto", 20, avatar, Ui.V(8, title, line, facts.Pad(0, 4, 0, 0)), edit).Id("trainer-banner");
+        return new Border { Child = Ui.Row("Auto,*,Auto", 20, avatar, Ui.V(8, title, line, facts.Pad(0, 4, 0, 0)), edit) }.Cls("sheet").Id("trainer-banner");
     }
 
     /// <summary>One figure with what it counts, a thin meter and a quiet second line.</summary>

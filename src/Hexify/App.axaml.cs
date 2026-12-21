@@ -76,21 +76,23 @@ public sealed class App : Application
         ("ScrollBarTrackFill ScrollBarTrackFillPointerOver", "Bg"),
     ];
 
-    /// <summary>Dark colours for a picture theme: the window and sidebar let the picture through, everything you read on stays solid.</summary>
-    private static readonly (string Key, uint Color)[] PictureTokens =
+    /// <summary>Dark colours that let a picture theme show through as frosted glass. Menus, tooltips and dialogs stay solid.</summary>
+    private static readonly (string Key, uint Color)[] GlassTokens =
     [
-        ("Bg", 0x00000000), ("SidebarBg", 0xA80F0F10), ("NavActive", 0x2EFFFFFF), ("Hover", 0x1FFFFFFF),
+        ("Bg", 0x00000000), ("SidebarBg", 0x990F0F10), ("Surface", 0xA819191B), ("Control", 0x1FFFFFFF), ("Field", 0x4D000000),
+        ("Hover", 0x1AFFFFFF), ("Pressed", 0x2BFFFFFF), ("NavActive", 0x2BFFFFFF), ("Line", 0x24FFFFFF), ("LineStrong", 0x3DFFFFFF), ("Faint", 0xFF8E8E94),
+        ("SlotBg", 0x66111112), ("SlotLine", 0x33FFFFFF), ("DialogBg", 0xF519191B),
     ];
 
-    /// <summary>Whether a picture theme is on. Picture themes are always dark.</summary>
-    public bool PictureOn { get; private set; }
+    /// <summary>Whether the glass colours are in use. Picture themes are always dark.</summary>
+    public bool GlassOn { get; private set; }
 
-    /// <summary>Switches the dark colours to the ones a picture theme needs, or back. Call <see cref="SetAccent"/> after it.</summary>
-    public void SetPicture(bool on)
+    /// <summary>Switches the dark colours to their see-through versions for a picture theme, or back. Call <see cref="SetAccent"/> after it.</summary>
+    public void SetGlass(bool on)
     {
-        PictureOn = on;
+        GlassOn = on;
         var d = Resources.ThemeDictionaries.TryGetValue(ThemeVariant.Dark, out var existing) ? (Avalonia.Controls.ResourceDictionary)existing : [];
-        foreach (var (key, color) in PictureTokens)
+        foreach (var (key, color) in GlassTokens)
         {
             if (on) d[key] = new SolidColorBrush(Color.FromUInt32(color));
             else d.Remove(key);

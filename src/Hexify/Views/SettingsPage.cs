@@ -73,10 +73,11 @@ public sealed class SettingsPage : AppPage
         ShowThemes();
         var dims = new[] { 20, 30, 40, 50, 60, 70, 80 };
         var themes = Ui.Section("Themes",
-            Ui.Txt("A picture behind the sidebar and the page title. Hexify darkens it so text stays readable.", "muted wrap"),
+            Ui.Txt("A picture behind the whole window, under frosted glass panels. Hexify darkens it so text stays readable.", "muted wrap"),
             _themes,
             f.EnabledWhen(f.Row("Darken picture", f.Pick([.. dims.Select(p => new PKHeX.Core.ComboItem($"{p}%", p))], () => dims.OrderBy(d => Math.Abs(d - a.BackdropDim)).First(), v => a.BackdropDim = v, null, false, 190),
                 tip: "How dark the picture is behind the window. Bright pictures are darkened more when needed, so text stays readable."), Picture),
+            f.EnabledWhen(f.Row("Glass", f.PickEnum(() => a.Glass, v => a.Glass = v, 190), tip: "How much the panels blur the picture behind them"), Picture),
             f.EnabledWhen(f.Row("Show Pokémon", f.Toggle(null, () => a.ShowPartner, v => a.ShowPartner = v), tip: "Shows the theme's Pokémon in the sidebar when there's room for it."), Picture));
         var look = Ui.Section("Look and language",
             f.EnabledWhen(f.Row("Light or dark", f.PickEnum(() => a.Theme, v => a.Theme = v, 190), tip: "Picture themes are always dark, so this applies when no picture is chosen."), () => !Picture()), f.Row("Accent", accents),
@@ -230,7 +231,7 @@ public sealed class SettingsPage : AppPage
             c.LicenseUrl is { } url ? Ui.Btn("License", () => Shell.OpenWeb(url), "external-link", "link small") : null,
         };
         return Ui.V(2, Ui.Hz(10, parts).Id("theme-credit"),
-            Ui.Txt($"Cropped and resized for Hexify, and darkened on screen. {b.Name} artwork comes from the PKHeX sprites. Every credit is in About and licenses › Themes.", "faint caption wrap"));
+            Ui.Txt($"Cropped and resized for Hexify; the app darkens and blurs it on screen. {b.Name} artwork comes from the PKHeX sprites. Every credit is in About and licenses › Themes.", "faint caption wrap"));
     }
 }
 

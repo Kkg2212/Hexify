@@ -13,7 +13,7 @@ using SkiaSharp;
 
 namespace Hexify.Tests;
 
-/// <summary>Picture themes: their pictures and credits, solid panels over them, the plain look coming back, and pictures users add.</summary>
+/// <summary>Picture themes: their pictures and credits, the glass, the plain look coming back, and pictures users add.</summary>
 [Trait("Suite", "Themes")]
 public class ThemeTests
 {
@@ -51,22 +51,18 @@ public class ThemeTests
         shell.Close();
     }
 
-    private static IEnumerable<Border> Sections(Control root) => root.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("card") && b.IsEffectivelyVisible);
-    private static IEnumerable<Border> Panels(Control root) => root.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("panel") && b.IsEffectivelyVisible);
-    private static bool PictureOn => ((App)Application.Current!).PictureOn;
-    private static BackdropView Host(Shell shell) => shell.GetVisualDescendants().OfType<BackdropView>().Single();
+    /// <summary>Everything that turns to glass over a picture: sections, panels and sheets.</summary>
+    private static IEnumerable<Border> Cards(Control root) => root.GetVisualDescendants().OfType<Border>()
+        .Where(b => (b.Classes.Contains("card") || b.Classes.Contains("panel") || b.Classes.Contains("sheet")) && b.IsEffectivelyVisible);
 
-    /// <summary>Nothing you read sits on the picture: sections have no fill of their own over the solid page, and panels are opaque.</summary>
-    private static void AssertSolid(Shell shell)
+    private static double MaxLuma(SKBitmap b)
     {
-        Assert.All(Sections(shell), c => Assert.True(c.Background is null || c.Background is ISolidColorBrush { Color.A: 0 }, "a section has its own fill"));
-        Assert.All(Panels(shell), c => Assert.Equal(0xFF, Assert.IsAssignableFrom<ISolidColorBrush>(c.Background).Color.A));
-        Assert.Equal(0xFF, Token(shell, "Surface").A);
-        // The only theme picture is the one behind the window: no panel paints a copy of it. (Box wallpapers are the game's own.)
-        Assert.DoesNotContain(shell.GetVisualDescendants().OfType<Control>(), c => Fill(c) is ImageBrush && c.FindAncestorOfType<BoxView>() is null);
+        double max = 0;
+        var px = b.GetPixelSpan();
+        for (int i = 0; i < px.Length; i += 4)
+            max = Math.Max(max, Backdrops.Luma(px[i + 2], px[i + 1], px[i]));
+        return max;
     }
-
-    private static IBrush? Fill(Control c) => c switch { Border b => b.Background, Panel p => p.Background, Avalonia.Controls.Primitives.TemplatedControl t => t.Background, _ => null };
 
     private static double Percentile90(SKBitmap b, double dim)
     {
@@ -101,42 +97,53 @@ public class ThemeTests
             Assert.NotNull(stream);
             using var sharp = Backdrops.Decode(stream, Backdrops.MaxWidth);
             Assert.Equal((2560, 1440), (sharp.Width, sharp.Height));
-            using var small = Backdrops.Shrink(sharp, Backdrops.SampleWidth);
+            using var small = Backdrops.Shrink(sharp, Backdrops.GlassWidth);
 
-            // The page title and the sidebar sit on the darkened picture: nine tenths of it stays dark enough even at the lightest setting.
-            using (var images = Backdrops.Load(b, 0))
+            // Page text sits on the darkened picture: nine tenths of it stays dark enough even at the lightest setting.
+            using (var images = Backdrops.Load(b, 0, GlassBlur.Medium))
             {
                 Assert.InRange(images.Dim, 0, 0.85);
                 Assert.True(Percentile90(small, images.Dim) <= Backdrops.PictureLimit + 1.5, $"{b.Id}: picture too bright for text at dim {images.Dim:0.00}");
+                Assert.Equal(new PixelSize(Backdrops.GlassWidth, 270), images.Card!.PixelSize);
             }
-            using (var images = Backdrops.Load(b, 60))
+            using (var images = Backdrops.Load(b, 60, GlassBlur.Off))
+            {
                 Assert.True(images.Dim >= 0.6);
+                Assert.Null(images.Card);
+            }
+            // Text on glass: no part of any glass is brighter than its limit, so muted text keeps its contrast.
+            foreach (var blur in new[] { GlassBlur.Light, GlassBlur.Strong })
+            {
+                using var frosted = Backdrops.Frost(small, blur);
+                using var card = Backdrops.Tinted(frosted, Backdrops.CardTint, Backdrops.CardLimit);
+                using var pane = Backdrops.Tinted(frosted, Backdrops.PaneTint, Backdrops.PaneLimit);
+                Assert.True(MaxLuma(card) <= Backdrops.CardLimit + 1.5, $"{b.Id} card glass {MaxLuma(card):0}");
+                Assert.True(MaxLuma(pane) <= Backdrops.PaneLimit + 1.5, $"{b.Id} pane glass {MaxLuma(pane):0}");
+            }
             Assert.NotNull(Backdrops.Thumbnail(b));
         }
     });
 
     [Fact]
-    public Task EveryThemeShowsItsPictureAndThePlainLookComesBack() => Ux.Run(async () =>
+    public Task EveryThemeShowsGlassAndThePlainLookComesBack() => Ux.Run(async () =>
     {
         var shell = await Launch("", dark: false);
-        var fade = Find<Border>(shell, "page-fade");
+        var app = (App)Application.Current!;
         Assert.Equal(ThemeVariant.Light, Application.Current!.RequestedThemeVariant);
-        Assert.False(PictureOn);
-        Assert.Null(Host(shell).Images);
-        Assert.Null(fade.Background);
+        Assert.False(app.GlassOn);
+        Assert.Equal(0, Glass.Count);
 
         foreach (var b in Backdrops.BuiltIn)
         {
             await Use(shell, b.Id);
-            // Always dark, the picture behind the sidebar and the page title, and solid colour under everything else.
+            // Always dark, glass on the sidebar, the editor and every card, and the picture behind it all.
             Assert.Equal(ThemeVariant.Dark, Application.Current.RequestedThemeVariant);
-            Assert.True(PictureOn);
-            Assert.NotNull(Host(shell).Images);
-            var brush = Assert.IsType<LinearGradientBrush>(fade.Background);
-            Assert.Equal(0, brush.GradientStops[0].Color.A);
-            Assert.Equal(0xFF, brush.GradientStops[^1].Color.A);
-            Assert.NotEmpty(Sections(shell));
-            AssertSolid(shell);
+            Assert.True(app.GlassOn);
+            Assert.True(Glass.Active);
+            var cards = Cards(shell).ToList();
+            Assert.NotEmpty(cards);
+            Assert.All(cards, c => Assert.IsType<ImageBrush>(c.Background));
+            Assert.True(Glass.Count >= cards.Count + 1);
             await Ux.Shot(shell, $"theme-{b.Id}-home");
         }
 
@@ -154,7 +161,6 @@ public class ThemeTests
         Assert.True(partner.TranslatePoint(default, shell)!.Value.Y >= lastItem, $"partner at {partner.TranslatePoint(default, shell)}, navigation ends at {lastItem}");
         shell.Navigate("boxes");
         await Ux.Settle(6);
-        AssertSolid(shell);
         await Ux.Shot(shell, "theme-greninja-boxes");
         shell.Editor.SelectTab("stats");
         await Ux.Settle(4);
@@ -165,58 +171,63 @@ public class ThemeTests
         Assert.False(partner.IsVisible);
         A.ShowPartner = true;
 
-        // Back to plain: the light look, no picture and no fade.
+        // Back to plain: the light look, the stored colours and no glass anywhere.
         await Use(shell, "");
         Assert.Equal(ThemeVariant.Light, Application.Current.RequestedThemeVariant);
-        Assert.False(PictureOn);
-        Assert.Null(Host(shell).Images);
-        Assert.Null(fade.Background);
+        Assert.False(app.GlassOn);
+        Assert.Equal(0, Glass.Count);
         Assert.Null(partner.Source);
-        AssertSolid(shell);
+        Assert.DoesNotContain(shell.GetVisualDescendants().OfType<StyledElement>(), e => e.Classes.Contains("glass"));
+        // Sections lie flat on the page again, and panels are solid.
+        Assert.All(Cards(shell), c => Assert.IsNotType<ImageBrush>(c.Background));
+        Assert.All(Cards(shell).Where(c => c.Classes.Contains("panel")), c => Assert.Equal(0xFF, Assert.IsAssignableFrom<ISolidColorBrush>(c.Background).Color.A));
         Assert.False(Session.Current.Sav.State.Edited);
         Close(shell);
     });
 
     [Fact]
-    public Task ThePictureCoversTheWindowAndTheTitleStaysOnIt() => Ux.Run(async () =>
+    public Task GlassStaysLinedUpWithThePicture() => Ux.Run(async () =>
     {
         var shell = await Launch("pikachu", height: 760);
-        var host = Host(shell);
-        var fade = Find<Border>(shell, "page-fade");
-        void Covers()
-        {
-            var place = host.Placement;
-            Assert.True(place.Width >= host.Bounds.Width - 0.5 && place.Height >= host.Bounds.Height - 0.5, $"picture {place} in {host.Bounds}");
-            Assert.True(place.X <= 0.5 && place.Y <= 0.5 && place.Right >= host.Bounds.Width - 0.5 && place.Bottom >= host.Bounds.Height - 0.5);
-        }
-        Covers();
-        // The fade starts at the top of the page column, so the title sits on the picture, and it is solid well before the first fields.
-        Assert.Equal(0, fade.TranslatePoint(default, shell)!.Value.Y, 1);
-        Assert.True(Shell.FadeHeight <= 240);
+        var host = shell.GetVisualDescendants().OfType<BackdropView>().Single();
+        var place = host.Placement;
+        Assert.True(place.Width >= shell.Bounds.Width && place.Height >= shell.Bounds.Height);
 
-        // Scrolling moves the page over a fade and a picture that stay put.
-        var scroll = shell.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.Extent.Height > s.Viewport.Height + 120 && s.FindAncestorOfType<Views.Entity.EntityEditor>() is null);
-        var section = Sections(scroll).First();
-        var before = section.TranslatePoint(default, host)!.Value;
-        var fadeAt = fade.TranslatePoint(default, host)!.Value;
-        scroll.Offset = new Vector(0, 120);
+        // Where a card's brush puts the picture's corner, in window coordinates, is the picture's corner.
+        Point Corner(Border card)
+        {
+            var rect = ((ImageBrush)card.Background!).DestinationRect.Rect;
+            return card.TranslatePoint(rect.TopLeft, host)!.Value;
+        }
+        void Check(Border card)
+        {
+            place = host.Placement;
+            var corner = Corner(card);
+            Assert.True(Math.Abs(corner.X - place.X) < 0.5 && Math.Abs(corner.Y - place.Y) < 0.5, $"glass at {corner}, picture at {place.TopLeft}; tracked {Glass.Tracks(card)}; host {host.Bounds}; in {string.Join(" < ", card.GetVisualAncestors().Take(8).Select(a => a.GetType().Name))}");
+        }
+        var scroll = shell.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.Extent.Height > s.Viewport.Height + 200 && s.FindAncestorOfType<Views.Entity.EntityEditor>() is null);
+        var card = Cards(scroll).Last(c => c.TranslatePoint(default, scroll)!.Value.Y < scroll.Viewport.Height);
+        Check(card);
+        foreach (var b in Cards(shell))
+            Check(b);
+
+        // Scrolling moves the cards over a picture that stays put.
+        var before = card.TranslatePoint(default, host)!.Value;
+        scroll.Offset = new Vector(0, 180);
         await Ux.Settle(3);
-        Assert.Equal(before.Y - 120, section.TranslatePoint(default, host)!.Value.Y, 1);
-        Assert.Equal(fadeAt, fade.TranslatePoint(default, host)!.Value);
-        Covers();
+        Assert.Equal(before.Y - 180, card.TranslatePoint(default, host)!.Value.Y, 1);
+        Check(card);
 
         // So does resizing and zooming the interface.
         shell.Width = 1200;
         await Ux.Settle(4);
-        Covers();
+        Check(Cards(shell).First());
         A.Scale = 125;
         shell.ApplyAppearance();
         await Ready(shell);
-        Covers();
+        Check(Cards(shell).First());
         A.Scale = 100;
         shell.ApplyAppearance();
-        await Ready(shell);
-        AssertSolid(shell);
         await Ux.Shot(shell, "theme-pikachu-scrolled");
         Close(shell);
     });
@@ -236,7 +247,7 @@ public class ThemeTests
         await Ready(shell);
         Assert.Equal("rayquaza", A.Backdrop);
         Assert.Equal("Teal", A.Accent);
-        Assert.True(PictureOn);
+        Assert.True(Glass.Active);
         Assert.Contains("on", Find<Button>(shell, "theme-rayquaza").Classes);
         Assert.Contains(shell.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Darken picture" && t.IsEffectivelyEnabled);
         Assert.Contains("CC0", string.Join(" ", Find<Control>(shell, "theme-credit").GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)));
@@ -247,7 +258,7 @@ public class ThemeTests
         Assert.Equal("rayquaza", saved.Backdrop);
         Find<Button>(shell, "theme-none").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         await Ready(shell);
-        Assert.False(PictureOn);
+        Assert.False(Glass.Active);
         Assert.Equal("", AppSettings.Load().Appearance.Backdrop);
         // The accent came with the theme, so it goes back to the game's colour with it.
         Assert.Equal(App.GameAccent, A.Accent);
@@ -321,11 +332,11 @@ public class ThemeTests
             using (var s = File.OpenRead(copy))
             using (var stored = Backdrops.Decode(s, 9999))
                 Assert.Equal((3000, 1500), (stored.Width, stored.Height));
-            Assert.True(PictureOn);
+            Assert.True(Glass.Active);
             Assert.Null(Find<Image>(shell, "partner").Source);
             Assert.Contains("your own picture", string.Join(" ", Find<Control>(shell, "theme-credit").GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).Append((Find<Control>(shell, "theme-credit") as TextBlock)?.Text)));
             var b = Backdrops.Find(A, added.Id)!;
-            using (var images = Backdrops.Load(b, 0))
+            using (var images = Backdrops.Load(b, 0, GlassBlur.Medium))
                 Assert.True(images.Dim >= 0.65, $"bright picture dimmed only {images.Dim:0.00}");
             shell.Navigate("home");
             await Ux.Settle(4);
@@ -354,7 +365,7 @@ public class ThemeTests
             await Ready(shell);
             Assert.False(File.Exists(Path.Combine(Backdrops.Folder, second.Id + ".jpg")));
             Assert.Equal("", A.Backdrop);
-            Assert.False(PictureOn);
+            Assert.False(Glass.Active);
 
             // A picture deleted behind Hexify's back: a message, and the plain look instead of a crash.
             A.Backdrop = added.Id;
@@ -363,7 +374,7 @@ public class ThemeTests
             await shell.AppearanceReady;
             await Ready(shell);
             Assert.Equal("", A.Backdrop);
-            Assert.False(PictureOn);
+            Assert.False(Glass.Active);
             Assert.Contains("couldn't be opened", Dialogs.LastToast);
             Close(shell);
         }
@@ -380,13 +391,13 @@ public class ThemeTests
         {
             File.WriteAllText(path, """{ "Appearance": { "Theme": "Light", "Accent": "Teal" } }""");
             var a = AppSettings.Load().Appearance;
-            Assert.Equal(("", 40, true, "Teal"), (a.Backdrop, a.BackdropDim, a.ShowPartner, a.Accent));
+            Assert.Equal(("", 40, GlassBlur.Medium, true), (a.Backdrop, a.BackdropDim, a.Glass, a.ShowPartner));
             Assert.Empty(a.CustomBackdrops);
-            // The glass setting of 1.6 is simply ignored now.
             File.WriteAllText(path, """{ "Appearance": { "Backdrop": "missingno", "BackdropDim": 400, "Glass": "Strong" } }""");
             a = AppSettings.Load().Appearance;
             Assert.Null(Backdrops.Find(a, a.Backdrop));
             Assert.Equal(85, a.BackdropDim);
+            Assert.Equal(GlassBlur.Strong, a.Glass);
 
             // Whoever kept the old default accent moves to the game's colour, once; a colour someone chose stays.
             File.WriteAllText(path, """{ "Appearance": { "Accent": "Cobalt" } }""");

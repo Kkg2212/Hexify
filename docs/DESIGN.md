@@ -20,7 +20,8 @@ The values live in `src/Hexify/Theme` (`Tokens.axaml`, `Styles.axaml`, `Controls
 - The accent marks what is selected or focused and switches that are on. It is not for links, counts, headings or icons in lists.
 - The main action is ink (`Button.primary` uses `Ink`/`OnInk`), one per area.
 - `Ok`, `Warn` and `Bad` carry meaning only. Legality notes are `Warn`.
-- No gradients between hues, glows, coloured shadows or blur. The type tint behind the editor's portrait is the one exception, because it shows the Pokémon's types.
+- No gradients between hues, glows or coloured shadows. The type tint behind the editor's portrait is an exception, because it shows the Pokémon's types.
+- Picture themes are the one place for frosted glass: the photo fills the window and sections, panels, the sidebar and the editor turn to glass over it (`Theme/Glass.cs`). This is a deliberate choice for the themes; the plain look has no blur or see-through surfaces.
 
 **Type**
 - Figtree for the interface, JetBrains Mono (`TextBlock.data`, `.mono`) for values read straight from the save: IDs, PIDs, seeds, hex, play time, money.
@@ -28,7 +29,7 @@ The values live in `src/Hexify/Theme` (`Tokens.axaml`, `Styles.axaml`, `Controls
 - Sentence case. No uppercase labels with letter spacing.
 
 **Layout**
-- A page is sections on the page itself: a title over a hairline (`Ui.Section`, `Border.card`). Don't put sections in boxes, and don't nest boxes.
+- A page is sections on the page itself: a title over a hairline (`Ui.Section`, `Border.card`). Don't put sections in boxes, and don't nest boxes. Over a picture theme the same sections become glass cards on their own.
 - A filled box (`Ui.Panel`, `Border.panel`) is only for something that holds things: the party, slots, a list you pick from.
 - Space on a 4 px grid. Page padding `24, 8, 24, 32`; 32 between sections, 8 to 12 inside them.
 - Lists of places to go are rows (`Button.row`), not grids of tiles.

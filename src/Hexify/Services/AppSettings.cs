@@ -8,6 +8,8 @@ namespace Hexify.Services;
 
 public enum AppTheme { System, Light, Dark }
 public enum StripeMode { None, BottomStripe, FullBackground, TopStripe }
+/// <summary>How much the glass panels blur the picture behind them.</summary>
+public enum GlassBlur { Off, Light, Medium, Strong }
 
 /// <summary>A picture the user added as a theme. The file is kept in the themes folder next to the settings.</summary>
 public sealed class CustomBackdrop
@@ -32,6 +34,7 @@ public sealed class AppearanceSettings
     [Browsable(false)] public string Backdrop { get; set; } = "";
     /// <summary>How much the picture is darkened, in percent. Bright pictures are darkened more when needed to keep text readable.</summary>
     [Browsable(false)] public int BackdropDim { get => field; set => field = Math.Clamp(value, 0, 85); } = 40;
+    [Browsable(false)] public GlassBlur Glass { get; set; } = GlassBlur.Medium;
     [Browsable(false)] public bool ShowPartner { get; set; } = true;
     [Browsable(false)] public List<CustomBackdrop> CustomBackdrops { get; set; } = [];
     /// <summary>Which changes to the look older settings have been moved to. 1: the accent follows the game (1.7.0).</summary>

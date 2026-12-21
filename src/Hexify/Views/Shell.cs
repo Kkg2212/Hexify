@@ -35,8 +35,6 @@ public sealed class Shell : Window
         .Res(Border.BackgroundProperty, "AccentSoft").Res(Border.BorderBrushProperty, "Line").Id("update-bar");
     private readonly LayoutTransformControl _zoom = new();
     private readonly BackdropView _backdrop = new();
-    /// <summary>Under the page column: clear at the top, so a picture theme shows behind the title, then solid page colour.</summary>
-    private readonly Border _pageFade = new Border { IsHitTestVisible = false }.Id("page-fade");
     private readonly ScrollViewer _navScroll;
     private readonly Image _partner = new Image { Width = 136, Height = 112, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false, IsVisible = false }.Id("partner");
     private readonly EntityEditor _editor = new();
@@ -67,11 +65,11 @@ public sealed class Shell : Window
         // Sidebar. A picture theme's Pokémon stands under the navigation when there is room for it.
         _navScroll = Ui.Scroll(_nav);
         RenderOptions.SetBitmapInterpolationMode(_partner, Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality);
-        _side = new Border
+        _side = Glass.Pane(new Border
         {
             Width = 226, BorderThickness = new Thickness(0, 0, 1, 0), Padding = new Thickness(12, mac ? 44 : 14, 12, 12),
             Child = Ui.G("*", "Auto,*,Auto", _saveCard.At(0), new Panel { Children = { _navScroll, _partner } }.Pad(0, 12, 0, 8).At(1), _navBottom.At(2)),
-        }.Res(Border.BackgroundProperty, "SidebarBg").Res(Border.BorderBrushProperty, "Line");
+        }.Res(Border.BackgroundProperty, "SidebarBg").Res(Border.BorderBrushProperty, "Line"), "SidebarBg");
         MakeDraggable(_side);
         MakeDraggable(_updateBar);
 
@@ -88,8 +86,8 @@ public sealed class Shell : Window
         };
         MakeDraggable(bar);
 
-        _entityPanel = new Border { Width = 486, BorderThickness = new Thickness(1, 0, 0, 0), Child = _editor }.Res(Border.BackgroundProperty, "Surface").Res(Border.BorderBrushProperty, "Line");
-        var layout = Ui.G("Auto,*,Auto", "Auto,*", _side.At(0, 0, 2), _pageFade.At(0, 1, 2), bar.At(0, 1), _page.At(1, 1), _entityPanel.At(0, 2, 2));
+        _entityPanel = Glass.Pane(new Border { Width = 486, BorderThickness = new Thickness(1, 0, 0, 0), Child = _editor }.Res(Border.BackgroundProperty, "Surface").Res(Border.BorderBrushProperty, "Line"), "Surface");
+        var layout = Ui.G("Auto,*,Auto", "Auto,*", _side.At(0, 0, 2), bar.At(0, 1), _page.At(1, 1), _entityPanel.At(0, 2, 2));
         var dialogs = new Panel();
         var toasts = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 24) };
         Dialogs.Layer = dialogs;
@@ -110,7 +108,8 @@ public sealed class Shell : Window
         RenderOptions.SetBitmapInterpolationMode(root, Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality);
         Content = root;
         // After every layout pass (the window itself never raises this; its content does).
-        root.LayoutUpdated += (_, _) => UpdatePartnerRoom();
+        root.LayoutUpdated += (_, _) => { Glass.Align(); UpdatePartnerRoom(); };
+        AddHandler(ScrollViewer.ScrollChangedEvent, (_, _) => Glass.Align(), RoutingStrategies.Bubble, handledEventsToo: true);
         layout.SizeChanged += (_, _) =>
         {
             bool compact = layout.Bounds.Width < 1260;
@@ -154,12 +153,12 @@ public sealed class Shell : Window
         Files.NavigateRequested -= Navigate;
         Updater.Changed -= OnUpdateChanged;
         _appearanceGeneration++;
-        _backdrop.Images = null;
+        Glass.Leave(_backdrop);
         _images?.Dispose();
         (_images, _imagesKey) = (null, null);
-        if (Application.Current is App { PictureOn: true } app)
+        if (Application.Current is App { GlassOn: true } app)
         {
-            app.SetPicture(false);
+            app.SetGlass(false);
             app.SetAccent(S.Settings.Appearance.Accent);
         }
         base.OnClosed(e);
@@ -509,7 +508,7 @@ public sealed class Shell : Window
     {
         var a = S.Settings.Appearance;
         _theme = Backdrops.Find(a, a.Backdrop);
-        // Picture themes are dark: the picture is darkened so light text stays readable on it.
+        // Picture themes are dark: the glass darkens the picture so light text stays readable on it.
         Application.Current!.RequestedThemeVariant = _theme is not null ? ThemeVariant.Dark
             : a.Theme switch { AppTheme.Light => ThemeVariant.Light, AppTheme.Dark => ThemeVariant.Dark, _ => ThemeVariant.Default };
         (Application.Current as App)?.SetAccent(a.Accent);
@@ -523,16 +522,17 @@ public sealed class Shell : Window
     private async Task ShowBackdrop(Backdrop? theme, AppearanceSettings a)
     {
         int generation = ++_appearanceGeneration;
-        var key = theme is null ? null : $"{theme.Id}|{a.BackdropDim}";
+        var key = theme is null ? null : $"{theme.Id}|{a.BackdropDim}|{a.Glass}";
         if (key == _imagesKey)
             return;
         BackdropImages? images = null;
         if (theme is not null)
         {
             int dim = a.BackdropDim;
+            var glass = a.Glass;
             try
             {
-                images = await Task.Run(() => Backdrops.Load(theme, dim));
+                images = await Task.Run(() => Backdrops.Load(theme, dim, glass));
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
             {
@@ -555,30 +555,14 @@ public sealed class Shell : Window
         }
         if (Application.Current is App app)
         {
-            app.SetPicture(images is not null);
+            app.SetGlass(images is not null);
             app.SetAccent(a.Accent);
         }
         var old = _images;
         (_images, _imagesKey) = (images, key);
-        _backdrop.Images = images;
-        _pageFade.Background = images is null ? null : PageFade();
+        Glass.Show(_backdrop, images);
         old?.Dispose();
     }
-
-    /// <summary>The picture shows behind the page title and fades into the solid page colour, so nothing you read sits on it.</summary>
-    private IBrush PageFade()
-    {
-        var bg = Color.FromRgb(0x14, 0x14, 0x15); // the dark "Bg" colour, which is clear itself while a picture shows
-        Color At(double a) => Color.FromArgb((byte)Math.Round(a * 255), bg.R, bg.G, bg.B);
-        return new LinearGradientBrush
-        {
-            StartPoint = new RelativePoint(0, 0, RelativeUnit.Absolute), EndPoint = new RelativePoint(0, FadeHeight, RelativeUnit.Absolute),
-            GradientStops = { new GradientStop(At(0), 0), new GradientStop(At(0.3), 0.45), new GradientStop(At(1), 1) },
-        };
-    }
-
-    /// <summary>How far down the page column the picture shows, in pixels.</summary>
-    public const double FadeHeight = 240;
 
     private void UpdatePartner()
     {
