@@ -90,7 +90,7 @@ public sealed class GiftsEditor : SaveEditor
 
         var detail = F.Track(new ContentControl { HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch }, c => c.Content = Detail());
         var left = Ui.V(16, Ui.Section("Cards in this save", Ui.MenuBtn(null, "ellipsis", AllMenu, "ghost small", "All cards"), tiles), ReceivedCard());
-        return Ui.Scroll(Ui.Cols(2, 16, left, detail).Pad(20, 6, 20, 24));
+        return Ui.Scroll(Ui.Cols(2, 16, left, detail).Pad(24, 8, 24, 32));
     }
 
     private Control Detail()
@@ -121,7 +121,7 @@ public sealed class GiftsEditor : SaveEditor
         var ids = Received().Order().ToList();
         var text = F.Label(() => ids.Count == 0 ? "None" : string.Join(", ", ids.Select(i => i.ToString("0000"))), "muted wrap num");
         var box = new NumberBox { Min = 1, Max = flags.MysteryGiftReceivedFlagMax - 1, Value = 1, Width = 80 }.Named("Card number");
-        return Ui.Section("Received card numbers", Ui.Txt("The game refuses a card whose number is listed here.", "faint small wrap"), text, Ui.Hz(6, box,
+        return Ui.Section("Received card numbers", Ui.Txt("The game refuses a card whose number is listed here", "faint small wrap"), text, Ui.Hz(6, box,
             Ui.Btn("Add", () => Do(() => { ids = [.. ids.Append((int)box.Value).Distinct().Order()]; SetReceived(ids); }), null, "small"),
             Ui.Btn("Remove", () => Do(() => { ids.Remove((int)box.Value); SetReceived(ids); }), null, "small"),
             Ui.Btn("Clear all", () => Do(() => { ids.Clear(); SetReceived(ids); }), null, "small")));

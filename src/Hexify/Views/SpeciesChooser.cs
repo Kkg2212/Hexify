@@ -114,7 +114,7 @@ public static partial class SpeciesChooser
         int highlight = 0;
         var rows = new ItemsControl { ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()) };
         var scroll = new ScrollViewer { Content = rows, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled }.Id("chooser-results");
-        var none = Ui.V(6, Ui.Ico("search", 26).Center().Res(Icon.ForegroundProperty, "Faint"), Ui.Txt("No Pokémon match", "strong").Center(), Ui.Txt("Try fewer letters, another number or range, or clear the filters.", "muted small").Center())
+        var none = Ui.V(6, Ui.Ico("search", 26).Center().Res(Icon.ForegroundProperty, "Faint"), Ui.Txt("No Pokémon match", "strong").Center(), Ui.Txt("Try fewer letters, another number or range, or clear the filters", "muted small").Center())
             .Center().Mid().Show(false);
 
         Button Tile(Entry e, int index)

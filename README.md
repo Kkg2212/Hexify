@@ -4,9 +4,9 @@ Hexify is a free, open-source Pokémon save editor for **macOS and Windows**. Se
 
 **[Download the latest release](https://github.com/Kkg2212/Hexify/releases/latest)** · [Installation](#install) · [First edit](#make-your-first-edit) · [Report a bug](https://github.com/Kkg2212/Hexify/issues/new) · [Credits](#license-and-credits)
 
-![Hexify’s All tools screen for Pokémon X, with trainer, bag, Pokédex and event tools over a northern lights background](docs/screenshots/tools.png)
+![Hexify’s Boxes screen for Pokémon X: the party on the left, Box 1 on its grass wallpaper in the middle, and the editor open on a level 35 Frogadier on the right](docs/screenshots/boxes.png)
 
-*All tools adapts to the open save. This example uses a generated Pokémon X save and the Rayquaza theme. [Photo by I’m Priscilla (artographybyp), CC0](licenses/Themes.md).*
+*Boxes with the Pokémon editor open. The save is a generated Pokémon X sample, and every Pokémon in it matches a standard encounter.*
 
 ## Install
 
@@ -33,14 +33,14 @@ macOS or Windows may warn you because these builds lack a verified publisher sig
 
 ## What can I edit?
 
-- **Boxes and party** — Search, copy, move or remove Pokémon. Compare IVs and EVs, edit moves and review encounter notes.
-- **Save progress** — Change trainer details, inventory, Pokédex entries and game-specific event flags. **All tools** shows what’s available for the open save.
-- **Larger collections** — Use the batch editor for repeated changes or export a box report as CSV.
-- **Appearance** — Choose light or dark mode, six [photo themes](licenses/Themes.md) or your own local picture under **Settings → Themes**.
+- **Boxes and party.** Search, copy, move or remove Pokémon. Compare IVs and EVs, edit moves and review encounter notes.
+- **Save progress.** Change trainer details, inventory, Pokédex entries and game-specific event flags. **All tools** shows what’s available for the open save.
+- **Larger collections.** Use the batch editor for repeated changes or export a box report as CSV.
+- **Appearance.** Choose light or dark mode, six [photo themes](licenses/Themes.md) or your own local picture under **Settings → Themes**. The accent takes the colour of the open game unless you choose another.
 
-![The light-mode Trainer editor for a generated Pokémon Crystal save, showing play time, game options and badges for Johto and Kanto](docs/screenshots/trainer.png)
+![The dark-mode Overview for the same save: trainer Serena with 31 hours played, a party of six around level 33, 43 of 721 Pokédex entries caught, and the tools for Pokémon X](docs/screenshots/overview.png)
 
-*In Pokémon Crystal, the Trainer screen lets you edit Johto and Kanto badges separately. All values shown are sample data.*
+*The Overview in dark mode, with the same sample save.*
 
 Hexify supports save formats across Generations 1–9, from Red and Blue through Legends: Z-A. Tools vary by game. Pokémon X has been tested with a real save. Testing for other games relies on generated saves, so keep backups. PKHeX’s Windows interface plugins are incompatible with Hexify.
 

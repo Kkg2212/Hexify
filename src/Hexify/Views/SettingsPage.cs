@@ -44,10 +44,10 @@ public sealed class SettingsPage : AppPage
         };
         var button = Updater.State switch
         {
-            UpdateStatus.Available => Ui.Btn("Update now", () => shell.UpdateNow().Forget(), "download", "primary"),
-            UpdateStatus.Ready => Ui.Btn("Restart to update", shell.RestartToUpdate, "download", "primary"),
-            UpdateStatus.Manual => Ui.Btn("Download", () => Shell.OpenWeb(Updater.Update!.Page), "download", "primary"),
-            _ => Ui.Btn("Check for updates", () => shell.CheckForUpdates().Forget(), "refresh-cw").Also(b => b.IsEnabled = Updater.State is not (UpdateStatus.Checking or UpdateStatus.Downloading)),
+            UpdateStatus.Available => Ui.Btn("Update now", () => shell.UpdateNow().Forget(), null, "primary"),
+            UpdateStatus.Ready => Ui.Btn("Restart to update", shell.RestartToUpdate, null, "primary"),
+            UpdateStatus.Manual => Ui.Btn("Download", () => Shell.OpenWeb(Updater.Update!.Page), "external-link", "primary"),
+            _ => Ui.Btn("Check for updates", () => shell.CheckForUpdates().Forget()).Also(b => b.IsEnabled = Updater.State is not (UpdateStatus.Checking or UpdateStatus.Downloading)),
         };
         _updates.Content = Ui.Row("*,Auto", 12, Ui.V(3, Ui.Txt($"Version {Updater.Current.ToString(3)}", "strong"), Ui.Txt(status, "muted wrap")), button.Id("check-updates"));
     }
@@ -66,17 +66,17 @@ public sealed class SettingsPage : AppPage
             s.ReloadAll();
         };
         var accents = Ui.Wrap(8, App.Accents.Select(x => (Control)f.Pill(
-            Ui.Hz(7, new Border { Width = 14, Height = 14, CornerRadius = new Avalonia.CornerRadius(7), Background = new SolidColorBrush(Color.FromUInt32(x.Light)) }, Ui.Txt(x.Name)), () => a.Accent == x.Name, _ => a.Accent = x.Name, x.Name)));
+            Ui.Hz(8, new Border { Width = 12, Height = 12, CornerRadius = new Avalonia.CornerRadius(6), Background = new SolidColorBrush(App.AccentColors(x.Name).Light) }, Ui.Txt(x.Name)), () => a.Accent == x.Name, _ => a.Accent = x.Name, x.Name)
+            .Tip(x.Name == App.GameAccent ? "The colour the open game is known by" : null)));
         var codes = Loc.Languages.Select(l => l.Code).ToList();
         bool Picture() => Backdrops.Find(a, a.Backdrop) is not null;
         ShowThemes();
         var dims = new[] { 20, 30, 40, 50, 60, 70, 80 };
         var themes = Ui.Section("Themes",
-            Ui.Txt("Pick a picture for the background. Panels turn to frosted glass over it, and the picture is darkened so that text stays easy to read.", "muted wrap"),
+            Ui.Txt("A picture behind the sidebar and the page title. Hexify darkens it so text stays readable.", "muted wrap"),
             _themes,
             f.EnabledWhen(f.Row("Darken picture", f.Pick([.. dims.Select(p => new PKHeX.Core.ComboItem($"{p}%", p))], () => dims.OrderBy(d => Math.Abs(d - a.BackdropDim)).First(), v => a.BackdropDim = v, null, false, 190),
                 tip: "How dark the picture is behind the window. Bright pictures are darkened more when needed, so text stays readable."), Picture),
-            f.EnabledWhen(f.Row("Glass", f.PickEnum(() => a.Glass, v => a.Glass = v, 190), tip: "How much the panels blur the picture behind them."), Picture),
             f.EnabledWhen(f.Row("Show Pokémon", f.Toggle(null, () => a.ShowPartner, v => a.ShowPartner = v), tip: "Shows the theme's Pokémon in the sidebar when there's room for it."), Picture));
         var look = Ui.Section("Look and language",
             f.EnabledWhen(f.Row("Light or dark", f.PickEnum(() => a.Theme, v => a.Theme = v, 190), tip: "Picture themes are always dark, so this applies when no picture is chosen."), () => !Picture()), f.Row("Accent", accents),
@@ -93,7 +93,7 @@ public sealed class SettingsPage : AppPage
         ShowUpdates(shell);
         Updater.Changed += _updatesChanged = () => ShowUpdates(shell);
         var updates = Ui.Section("Updates", _updates);
-        Content = Ui.Scroll(Ui.V(16, themes, look, updates, rest, folder).Pad(20, 6, 20, 24).MaxW(1500));
+        Content = Ui.Scroll(Ui.V(16, themes, look, updates, rest, folder).Pad(24, 8, 24, 32).MaxW(1500).Left());
     }
 
     // Themes
@@ -108,9 +108,12 @@ public sealed class SettingsPage : AppPage
     {
         _form.Set(() =>
         {
-            A.Backdrop = b?.Id ?? "";
+            // A theme brings its own accent. Going back to none returns to the game's colour if the accent was the theme's.
             if (b is not null)
                 A.Accent = b.Accent;
+            else if (Backdrops.Find(A, A.Backdrop) is { } old && old.Accent == A.Accent)
+                A.Accent = App.GameAccent;
+            A.Backdrop = b?.Id ?? "";
         });
         ShowThemes();
     }
@@ -209,8 +212,8 @@ public sealed class SettingsPage : AppPage
 
     private Control AddTile()
     {
-        var plus = new Border { Child = Ui.V(6, Ui.Ico("image-plus", 26).Center().Res(Icon.ForegroundProperty, "AccentText"), Ui.Txt("JPEG, PNG, WebP…", "faint caption").Center()).Center().Mid() }
-            .Res(Border.BackgroundProperty, "AccentSoft");
+        var plus = new Border { Child = Ui.V(6, Ui.Ico("image-plus", 26).Center().Res(Icon.ForegroundProperty, "Faint"), Ui.Txt("JPEG, PNG, WebP, GIF or BMP", "faint caption").Center()).Center().Mid() }
+            .Res(Border.BackgroundProperty, "Field");
         return Option(plus, "Add your own…", "Any picture on this computer", false, () => AddPicture().Forget(), "add");
     }
 
@@ -227,7 +230,7 @@ public sealed class SettingsPage : AppPage
             c.LicenseUrl is { } url ? Ui.Btn("License", () => Shell.OpenWeb(url), "external-link", "link small") : null,
         };
         return Ui.V(2, Ui.Hz(10, parts).Id("theme-credit"),
-            Ui.Txt($"Cropped and resized for Hexify; the app darkens and blurs it on screen. {b.Name} artwork comes from the PKHeX sprites. Every credit is in About and licenses › Themes.", "faint caption wrap"));
+            Ui.Txt($"Cropped and resized for Hexify, and darkened on screen. {b.Name} artwork comes from the PKHeX sprites. Every credit is in About and licenses › Themes.", "faint caption wrap"));
     }
 }
 
@@ -252,6 +255,6 @@ public sealed class AboutPage : AppPage
             Ui.Btn("Source code and downloads", () => Shell.OpenWeb(Updater.ProjectPage), "external-link").Left());
         var viewer = Ui.Section("Licenses and credits", Lists.MasterDetail(new Form(), () => files, p => Ui.Txt(Path.GetFileName(p) == "LICENSE" ? "Hexify and PKHeX (GPL-3.0)" : Path.GetFileNameWithoutExtension(p)),
             (_, p) => new SelectableTextBlock { Text = File.ReadAllText(p), TextWrapping = TextWrapping.Wrap, FontSize = 12, LineHeight = 18 }, 270, 520));
-        Content = Ui.Scroll(Ui.V(16, about, files.Count == 0 ? null : viewer).Pad(20, 6, 20, 24).MaxW(1500));
+        Content = Ui.Scroll(Ui.V(16, about, files.Count == 0 ? null : viewer).Pad(24, 8, 24, 32).MaxW(1500).Left());
     }
 }

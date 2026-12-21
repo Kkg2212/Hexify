@@ -1,4 +1,6 @@
 using Avalonia;
+using Avalonia.Media;
+using Avalonia.Media.Fonts;
 
 namespace Hexify;
 
@@ -14,6 +16,11 @@ internal static class Program
 
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
         .UsePlatformDetect()
-        .WithInterFont()
+        .WithHexifyFonts()
         .LogToTrace();
+
+    /// <summary>Figtree and JetBrains Mono from Assets/Fonts, as "fonts:Hexify", with Figtree as the default for every window and popup.</summary>
+    public static AppBuilder WithHexifyFonts(this AppBuilder builder) => builder
+        .ConfigureFonts(fonts => fonts.AddFontCollection(new EmbeddedFontCollection(new Uri("fonts:Hexify"), new Uri("avares://Hexify/Assets/Fonts"))))
+        .With(new FontManagerOptions { DefaultFamilyName = "fonts:Hexify#Figtree" });
 }

@@ -38,7 +38,7 @@ public static class PreviewCard
 
         Control? hint = null;
         if (s.Settings.Hover.HoverSlotShowLegalityHint && !la.Valid && !Session.HaX)
-            hint = Ui.Row("Auto,*", 6, Ui.Ico("info", 15).Res(Icon.ForegroundProperty, "AccentText").Top(), Ui.Txt(LegalityView.Notes(la).Split('\n')[0], "muted small wrap"));
+            hint = Ui.Row("Auto,*", 6, Ui.Ico("info", 15).Res(Icon.ForegroundProperty, "Warn").Top(), Ui.Txt(LegalityView.Notes(la).Split('\n')[0], "muted small wrap"));
         Control? enc = null;
         if (s.Settings.Hover.HoverSlotShowEncounter)
         {

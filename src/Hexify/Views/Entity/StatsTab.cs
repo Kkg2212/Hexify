@@ -31,7 +31,7 @@ public static class StatsTab
         for (int i = 0; i <= rows.Length + 1; i++)
             grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
 
-        var heads = new List<Control> { new Panel(), Ui.Txt(Loc.T("Main.Label_Base", "Base"), "muted small"), Menu(Loc.T("Main.Label_IVs", "IVs"), () => IvMenu(ed)) };
+        var heads = new List<Control> { new Panel(), Ui.Txt(Loc.T("Main.Label_Base", "Base"), "muted small"), Menu(Loc.T("Main.Label_IVs", "IVs"), () => IvMenu(ed)).Tip($"0–{pk.MaxIV} for each stat. Choose a preset") };
         if (evs) heads.Add(Menu(Loc.T("Main.Label_EVs", "EVs"), () => EvMenu(ed)));
         if (awakened) heads.Add(Menu(Loc.T("Main.Label_AVs", "AVs"), () => AvMenu(ed)));
         if (ganbaru) heads.Add(Menu(Loc.T("Main.Label_GVs", "GVs"), () => GvMenu(ed)));
@@ -90,7 +90,7 @@ public static class StatsTab
             f.Track(total, t =>
             {
                 var grade = EffortValues.GetGrade(ed.Pk.EVTotal);
-                t.Res(TextBlock.ForegroundProperty, grade switch { EffortValueGrade.Illegal => "AccentText", EffortValueGrade.MaxLegal => "Ok", EffortValueGrade.MaxEffective => "Warn", _ => "Faint" });
+                t.Res(TextBlock.ForegroundProperty, grade switch { EffortValueGrade.Illegal => "Warn", EffortValueGrade.MaxLegal => "Ok", EffortValueGrade.MaxEffective => "Warn", _ => "Faint" });
                 ToolTip.SetTip(t, ed.Pk.EVTotal > 510 ? $"{ed.Pk.EVTotal - 510} above the standard total of 510" : $"{510 - ed.Pk.EVTotal} left of 510");
             });
             grid.Children.Add(total.At(last, c));
@@ -119,13 +119,12 @@ public static class StatsTab
 
         var note = f.Label(() => ed.Pk.EVTotal > 510
             ? $"{ed.Pk.EVTotal - 510} above the usual 510 EVs. This spread can still be saved."
-            : $"{510 - ed.Pk.EVTotal} EVs remaining of 510", "muted small wrap");
-        var summary = Ui.V(6, Ui.Row("*,Auto", 8, Ui.Txt("Battle stats", "h3"), f.Label(() => $"Level {ed.Pk.CurrentLevel}", "accent strong num")),
-            Ui.Txt($"IVs set individual potential (0–{pk.MaxIV}). Select a column heading for presets.", "muted small wrap"));
+            : $"{510 - ed.Pk.EVTotal} of 510 EVs left", "muted small wrap");
+        var summary = Ui.Row("*,Auto", 8, Ui.Txt("Battle stats", "h3"), f.Label(() => $"Level {ed.Pk.CurrentLevel}", "muted num"));
         return Ui.V(12, summary, grid,
             evs && format >= 3 ? Ui.V(6,
                 f.Track(new ProgressBar { Maximum = 510, Height = 6, MinHeight = 6 }, bar => bar.Value = Math.Min(510, ed.Pk.EVTotal)),
-                Ui.Row("Auto,*", 6, Ui.Ico("info", 15).Res(Icon.ForegroundProperty, "AccentText"), note)) : null,
+                note) : null,
             Session.HaX ? f.Toggle("Set battle stats by hand", () => ed.ManualStats, v => ed.ManualStats = v) : null,
             Ui.Row("Auto,*", 12, chart, legend),
             Extras(ed));
@@ -256,7 +255,7 @@ public static class StatsTab
     private static IEnumerable<Control> EvMenu(EntityEditor ed)
     {
         void Set(Action<PKM, int[]> fill) => ed.Change(pk => { var v = new int[6]; fill(pk, v); pk.SetEVs(v); });
-        yield return Ui.Item("Best spread for its stats", () => Set((pk, v) => EffortValues.SetMax(v, pk)), "wand-sparkles");
+        yield return Ui.Item("Best spread for its stats", () => Set((pk, v) => EffortValues.SetMax(v, pk)), "target");
         yield return Ui.Item("Random", () => Set((pk, v) => EffortValues.SetRandom(v, pk.Format)), "shuffle");
         yield return Ui.Item("All zero", () => Set((_, v) => EffortValues.Clear(v)), "chevron-down");
         yield return Ui.Sep();

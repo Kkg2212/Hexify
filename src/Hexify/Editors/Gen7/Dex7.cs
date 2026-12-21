@@ -133,7 +133,7 @@ public sealed class Dex7 : DexEditor
 
     protected override IEnumerable<Control> Bulk() =>
     [
-        Mark("Complete everything", CompleteAll, "sparkles"), Mark("Everyone caught", () => Each(true, EveryLanguage), "circle-check"), Mark("Everyone seen", () => Each(false, false), "eye"), Ui.Sep(),
+        Mark("Complete everything", CompleteAll, "list-checks"), Mark("Everyone caught", () => Each(true, EveryLanguage), "circle-check"), Mark("Everyone seen", () => Each(false, false), "eye"), Ui.Sep(),
         Mark("Nobody caught", () => { foreach (var r in Rows()) Clear(r.Index, false); }, "circle-x"), Mark("Nobody seen", () => { foreach (var r in Rows()) Clear(r.Index, true); }, "eye-off"), Ui.Sep(), LanguageOption,
     ];
 }

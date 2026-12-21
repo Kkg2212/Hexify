@@ -37,7 +37,7 @@ public sealed class Records3 : SaveEditor<SAV3>
             F.Row("Game Corner coins", Parts.MaxNum(F, () => s.Coin, v => s.Coin = (uint)v, s.MaxCoins)),
             e is null ? null : F.Row("Battle Points", Parts.MaxNum(F, () => e.SmallBlock.BP, v => e.SmallBlock.BP = (ushort)v, 9999)),
             e is null ? null : F.Row("Points earned", F.Num(() => e.SmallBlock.BPEarned, v => e.SmallBlock.BPEarned = (ushort)v, 0, ushort.MaxValue, 110), tip: "Every Battle Point won so far"));
-        var fame = Ui.Section("First Hall of Fame entry", Ui.Txt("Play time when you first entered the Hall of Fame.", "muted wrap"), Ui.Hz(6,
+        var fame = Ui.Section("First Hall of Fame entry", Ui.Txt("Play time when you first entered the Hall of Fame", "muted wrap"), Ui.Hz(6,
             F.Num(() => Fame() >> 16, v => SetFame((uint)v, (Fame() >> 8) & 0xFF, Fame() & 0xFF), 0, 9999, 80).Named("Hours"), Ui.Txt("h", "faint"),
             F.Num(() => (Fame() >> 8) & 0xFF, v => SetFame(Fame() >> 16, (uint)v, Fame() & 0xFF), 0, 59, 60).Named("Minutes"), Ui.Txt("m", "faint"),
             F.Num(() => Fame() & 0xFF, v => SetFame(Fame() >> 16, (Fame() >> 8) & 0xFF, (uint)v), 0, 59, 60).Named("Seconds"), Ui.Txt("s", "faint")));
@@ -62,7 +62,7 @@ public sealed class Joyful3 : SaveEditor<SAV3>
                 N("Berries in a row", () => j.JoyfulBerriesInRow, v => j.JoyfulBerriesInRow = (ushort)v, 9999),
                 N("High score", () => j.JoyfulBerriesScore, v => j.JoyfulBerriesScore = (uint)v, 99990),
                 N("Five in a row", () => j.JoyfulBerries5InRow, v => j.JoyfulBerries5InRow = (ushort)v, 9999)),
-             Ui.Section("Berry Powder", Ui.Txt("Earned at the Berry Crush and traded for items in Fortree or on Two Island.", "muted wrap"),
+             Ui.Section("Berry Powder", Ui.Txt("Earned at the Berry Crush and traded for items in Fortree or on Two Island", "muted wrap"),
                 N("Powder", () => j.BerryPowder, v => j.BerryPowder = (uint)v, 99999))]));
     }
 }
@@ -254,7 +254,7 @@ public sealed class Decorations3 : SaveEditor<SAV3>
         {
             int count = List(cat).Length;
             var slots = Enumerable.Range(0, count).ToList();
-            return Ui.SectionWith(Categories[cat], Ui.Hz(6, Ui.Btn("One of each", () => Do(() => FillAll(cat)), "sparkles", "small"), Ui.Btn("Clear", () => Do(() => List(cat).Fill(Decoration3.NONE)), "x", "small")),
+            return Ui.SectionWith(Categories[cat], Ui.Hz(6, Ui.Btn("One of each", () => Do(() => FillAll(cat)), null, "small"), Ui.Btn("Clear", () => Do(() => List(cat).Fill(Decoration3.NONE)), "x", "small")),
                 F.Label(() => $"{List(cat).ToArray().Count(d => d != Decoration3.NONE)} of {count} spaces used", "muted small"),
                 Lists.Table<int>(F, () => slots, Math.Min(380, 40 + (count * 38)), new("", "36", (_, i) => Ui.Txt($"{i + 1}", "faint num")),
                     new("Decoration", "*", (f, i) => f.Pick(byCategory[cat], () => (int)List(cat)[i], v => Set(cat, i, (Decoration3)v)).Named($"{Categories[cat]} {i + 1}"))));

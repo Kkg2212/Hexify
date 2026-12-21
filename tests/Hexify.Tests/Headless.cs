@@ -19,7 +19,7 @@ public static class TestApp
         .UseSkia()
         .UseHarfBuzz()
         .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false, OverlayPopups = true })
-        .WithInterFont();
+        .WithHexifyFonts();
 }
 
 /// <summary>Runs test code on the UI thread and takes Retina-scale screenshots.</summary>

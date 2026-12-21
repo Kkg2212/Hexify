@@ -31,7 +31,7 @@ public sealed class Progress5 : SaveEditor<SAV5>
         var dest = bw ? FlyBW : FlyB2W2;
         bool Get(int bit) => (s.Data[fly + (bit >> 3)] & (1 << (bit & 7))) != 0;
         void Set(int bit, bool v) { ref var b = ref s.Data[fly + (bit >> 3)]; b = (byte)(v ? b | (1 << (bit & 7)) : b & ~(1 << (bit & 7))); }
-        var travel = Ui.Section("Fly destinations", Ui.Txt("Towns you can fly to.", "muted wrap"), Lists.Flags(F, [.. dest.Select(d => new FlagItem(d.Bit, d.Name))], Get, Set, 380));
+        var travel = Ui.Section("Fly destinations", Ui.Txt("Towns you can fly to", "muted wrap"), Lists.Flags(F, [.. dest.Select(d => new FlagItem(d.Bit, d.Name))], Get, Set, 380));
         return Page(Parts.TrainerCards([travel], [Keys(), Roamers()]));
     }
 
@@ -89,7 +89,7 @@ public sealed class Subway5 : SaveEditor<SAV5>
         return Page(Parts.TrainerCards(
             [Ui.Section("Battle Subway", F.Row("Battle Points", Parts.MaxNum(F, () => sw.BP, v => sw.BP = (int)v, 9999)),
                 F.Row("Current line", F.Num(() => play.CurrentType, v => play.CurrentType = v, 0, 255, 80)), F.Row("Current battle", F.Num(() => play.CurrentBattle, v => play.CurrentBattle = v, 0, 255, 80)))],
-            [Ui.Section("Streaks and flags", Ui.Txt("Past streaks count battles in the trip in progress; records are the best ever.", "muted wrap"), PropertyPanel.Build(F, () => Data.BattleSubway, null, 0, "", 200))]));
+            [Ui.Section("Streaks and flags", Ui.Txt("Past streaks count battles in the trip in progress; records are the best ever", "muted wrap"), PropertyPanel.Build(F, () => Data.BattleSubway, null, 0, "", 200))]));
     }
 }
 
@@ -168,7 +168,7 @@ public sealed class Forest5 : SaveEditor<SAV5>
             Ui.Btn("Empty the forest", () => Do(() => Change(x => x.DeleteAll())), "trash-2", "small"));
         var unlocks = Ui.Section("Areas", F.Row("Areas open", F.Num(() => View().Unlock38Areas + 2, v => Change(x => x.Unlock38Areas = v - 2), 2, 8, 80), tip: "The first two are always open"),
             F.Row("Ninth area", F.Toggle(null, () => View().Unlock9thArea, v => Change(x => x.Unlock9thArea = v))));
-        Control? city = Data is not SAV5BW bw ? null : Ui.Section("Black City or White Forest", Ui.Txt("The town at the end of Route 14 can be exported and shared with another game.", "muted wrap"),
+        Control? city = Data is not SAV5BW bw ? null : Ui.Section("Black City or White Forest", Ui.Txt("The town at the end of Route 14 can be exported and shared with another game", "muted wrap"),
             Parts.Transfer(F, "Forest City", "fc5", () => bw.Forest.ForestCity.ToArray(), d => { if (d.Length != WhiteBlack5BW.ForestCitySize) return false; bw.SetData(bw.Forest.ForestCity.Span, d); return true; }));
         return Page(Parts.TrainerCards([unlocks], [Ui.Section("Quick actions", actions), city]),
             Ui.Section("Entree Forest", Lists.MasterDetail(F, () => slots, (f, i) => Ui.V(0, f.Label(() => Label(i)), Ui.Txt(Area(i), "faint caption")), Detail, 260, 560, null, _open, i => _open = i)));
@@ -206,7 +206,7 @@ public sealed class Musical5Editor : SaveEditor<SAV5>
         var names = Util.GetStringList("props", GameInfo.CurrentLanguage);
         var props = names.Select((n, i) => new FlagItem(i, n.Length == 0 ? $"Prop {i}" : n)).ToList();
         return Page(Parts.TrainerCards(
-            [Ui.SectionWith("Props", Ui.Btn("Every prop", () => Do(m.UnlockAllMusicalProps), "sparkles", "small").Id("musical-all"), Lists.Flags(F, props, m.GetHasProp, (i, v) => m.SetHasProp(i, v), 460))],
+            [Ui.SectionWith("Props", Ui.Btn("Every prop", () => Do(m.UnlockAllMusicalProps), null, "small").Id("musical-all"), Lists.Flags(F, props, m.GetHasProp, (i, v) => m.SetHasProp(i, v), 460))],
             [Ui.Section("Downloaded musical", F.Row("Name", F.Text(() => m.MusicalName, v => m.MusicalName = v, Musical5.MusicalNameMaxLength, 220)),
                 F.Row("Available", F.Toggle(null, () => m.IsAvailableMusicalDLC, v => m.IsAvailableMusicalDLC = v)),
                 Parts.Transfer(F, "musical", MusicalShow5.Extension, () => Data.MusicalDownloadData.ToArray(), d =>
@@ -271,7 +271,7 @@ public sealed class Downloads5 : SaveEditor<SAV5>
                 s.SetBattleVideo(i, d);
                 return true;
             })), labelWidth: 150))));
-        var links = Ui.Section("Memory Link", Ui.Txt("Memories carried over from Black or White into Black 2 or White 2.", "muted wrap"),
+        var links = Ui.Section("Memory Link", Ui.Txt("Memories carried over from Black or White into Black 2 or White 2", "muted wrap"),
             F.Row("First", Parts.Transfer(F, "Memory Link 1", "ml5", () => s.Link1Data.ToArray(), d => { if (d.Length != s.Link1Data.Length) return false; s.SetLink1Data(d); return true; })),
             F.Row("Second", Parts.Transfer(F, "Memory Link 2", "ml5", () => s.Link2Data.ToArray(), d => { if (d.Length != s.Link2Data.Length) return false; s.SetLink2Data(d); return true; })),
             F.Row("Battle test", Parts.Transfer(F, "battle test", BattleTest5.Extension, () => s.BattleTest.ToArray(), d =>
@@ -308,7 +308,7 @@ public sealed class Downloads5 : SaveEditor<SAV5>
     {
         var bg = Background(Data.CGearSkinData.ToArray());
         if (!Data.CGearSkinData.Span.ContainsAnyExcept<byte>(0))
-            return Ui.Txt("No skin yet.", "muted");
+            return Ui.Txt("No skin yet", "muted");
         byte[] pixels;
         try { pixels = bg.GetImageData(); }
         catch (Exception ex) when (ex is ArgumentException or IndexOutOfRangeException)

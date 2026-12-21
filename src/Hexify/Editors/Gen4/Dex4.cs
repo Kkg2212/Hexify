@@ -113,7 +113,7 @@ public sealed class Dex4 : DexEditor
         var lang = () => EveryLanguage ? Zukan4.SetDexArgs.SetAllLanguages : Zukan4.SetDexArgs.SetSingleLanguage;
         return
         [
-            Mark("Complete everything", CompleteAll, "sparkles"),
+            Mark("Complete everything", CompleteAll, "list-checks"),
             Mark("Everyone caught", () => Each(Zukan4.SetDexArgs.SeenAll | Zukan4.SetDexArgs.CaughtAll | lang()), "circle-check"),
             Mark("Everyone seen", () => Each(Zukan4.SetDexArgs.SeenAll), "eye"), Ui.Sep(),
             Mark("Nobody caught", () => Each(Zukan4.SetDexArgs.CaughtNone), "circle-x"), Mark("Nobody seen", () => Each(Zukan4.SetDexArgs.None), "eye-off"), Ui.Sep(), LanguageOption,

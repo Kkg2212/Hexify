@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Media.Imaging;
 using Hexify.Services;
@@ -22,14 +21,10 @@ public sealed record Backdrop(string Id, string Name, string Scene, string Accen
 public sealed class BackdropImages : IDisposable
 {
     public required Bitmap Sharp { get; init; }
-    /// <summary>Frosted glass for the sidebar and the Pokémon editor, already blurred and darkened.</summary>
-    public Bitmap? Pane { get; init; }
-    /// <summary>Frosted glass for cards, a little lighter than <see cref="Pane"/>.</summary>
-    public Bitmap? Card { get; init; }
     /// <summary>How much the picture is darkened on screen, 0 to 1.</summary>
     public double Dim { get; init; }
     public Point Focus { get; init; }
-    public void Dispose() { Sharp.Dispose(); Pane?.Dispose(); Card?.Dispose(); }
+    public void Dispose() => Sharp.Dispose();
 }
 
 public static class Backdrops
@@ -73,30 +68,21 @@ public static class Backdrops
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
-    // Sizes. The glass is blurred at a small size and stretched, which is what makes it soft.
-    public const int MaxWidth = 2560, ImportMax = 3200, GlassWidth = 480;
+    // Sizes. Brightness is measured on a small copy.
+    public const int MaxWidth = 2560, ImportMax = 3200, SampleWidth = 480;
     private const long MaxPixels = 60_000_000;
-    // Brightness limits (0 to 255) for text to stay readable: the picture under most page text, and the two kinds of glass.
-    public const double PictureLimit = 72, CardLimit = 50, PaneLimit = 42;
-    internal const double CardTint = 0.40, PaneTint = 0.50;
-    private static readonly SKColor Tint = new(14, 17, 22);
+    /// <summary>The brightest the picture may be (0 to 255) under the page title and the sidebar, for text to stay readable.</summary>
+    public const double PictureLimit = 72;
 
-    /// <summary>Decodes, darkens and frosts a theme. Slow enough to run off the interface thread.</summary>
-    public static BackdropImages Load(Backdrop b, int dimPercent, GlassBlur blur, int maxWidth = MaxWidth)
+    /// <summary>Decodes and measures a theme. Slow enough to run off the interface thread.</summary>
+    public static BackdropImages Load(Backdrop b, int dimPercent, int maxWidth = MaxWidth)
     {
         using var stream = Open(b) ?? throw new FileNotFoundException($"The picture for {b.Name} is missing.");
         using var sharp = Decode(stream, maxWidth);
-        using var small = Shrink(sharp, GlassWidth);
-        Bitmap? pane = null, card = null;
-        if (blur != GlassBlur.Off)
-        {
-            using var frosted = Frost(small, blur);
-            using (var p = Tinted(frosted, PaneTint, PaneLimit)) pane = SpriteStore.ToAvalonia(p);
-            using (var c = Tinted(frosted, CardTint, CardLimit)) card = SpriteStore.ToAvalonia(c);
-        }
+        using var small = Shrink(sharp, SampleWidth);
         return new BackdropImages
         {
-            Sharp = SpriteStore.ToAvalonia(sharp), Pane = pane, Card = card, Focus = b.Focus,
+            Sharp = SpriteStore.ToAvalonia(sharp), Focus = b.Focus,
             Dim = Math.Max(Math.Clamp(dimPercent, 0, 85) / 100.0, NeededDim(small)),
         };
     }
@@ -233,44 +219,6 @@ public static class Backdrops
 
     internal static SKBitmap Shrink(SKBitmap src, int width)
         => Resize(src, width, Math.Max(1, (int)Math.Round(src.Height * (double)width / src.Width)));
-
-    internal static SKBitmap Frost(SKBitmap small, GlassBlur blur)
-    {
-        float sigma = blur switch { GlassBlur.Light => 3f, GlassBlur.Medium => 6f, _ => 11f };
-        var dst = new SKBitmap(small.Info);
-        using var c = new SKCanvas(dst);
-        // A little extra colour, as frosted glass seems to have, and edges that don't fade to black.
-        using var paint = new SKPaint { ImageFilter = SKImageFilter.CreateBlur(sigma, sigma, SKShaderTileMode.Clamp), ColorFilter = SKColorFilter.CreateColorMatrix(Saturation(1.25f)) };
-        c.DrawBitmap(small, 0, 0, paint);
-        return dst;
-    }
-
-    private static float[] Saturation(float s)
-    {
-        float r = 0.2126f * (1 - s), g = 0.7152f * (1 - s), b = 0.0722f * (1 - s);
-        return [r + s, g, b, 0, 0, r, g + s, b, 0, 0, r, g, b + s, 0, 0, 0, 0, 0, 1, 0];
-    }
-
-    /// <summary>Darkens frosted glass by at least <paramref name="tint"/>, and more where the picture is bright, so that no
-    /// part of it is brighter than <paramref name="limit"/>.</summary>
-    internal static SKBitmap Tinted(SKBitmap frosted, double tint, double limit)
-    {
-        var copy = frosted.Copy();
-        var px = MemoryMarshal.CreateSpan(ref MemoryMarshal.GetReference(copy.GetPixelSpan()), copy.ByteCount);
-        double tv = Luma(Tint.Red, Tint.Green, Tint.Blue);
-        for (int i = 0; i < px.Length; i += 4)
-        {
-            double b = px[i], g = px[i + 1], r = px[i + 2];
-            double v = Luma(r, g, b), a = tint;
-            if (v - (v - tv) * a > limit)
-                a = Math.Min(1, (v - limit) / (v - tv));
-            px[i] = (byte)Math.Round(b + (Tint.Blue - b) * a);
-            px[i + 1] = (byte)Math.Round(g + (Tint.Green - g) * a);
-            px[i + 2] = (byte)Math.Round(r + (Tint.Red - r) * a);
-            px[i + 3] = 255;
-        }
-        return copy;
-    }
 
     /// <summary>How much a picture needs darkening so that nine tenths of it is no brighter than <see cref="PictureLimit"/>.</summary>
     internal static double NeededDim(SKBitmap small)

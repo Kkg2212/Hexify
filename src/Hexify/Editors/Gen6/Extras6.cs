@@ -46,7 +46,7 @@ public sealed class Puffs : SaveEditor<SAV6>
         var items = names.Select((n, i) => new ComboItem(n.Length == 0 ? "None" : n, i)).ToArray();
         var slots = Enumerable.Range(0, P.GetPuffs().Length).ToList();
         return Page(Ui.Section("Poké Puffs", Ui.Wrap(8,
-                Ui.Btn("Fill with everything", () => Tell(() => P.MaxCheat()), "sparkles", "small").Id("puff-all"), Ui.Btn("Fill with the best", () => Tell(() => P.MaxCheat(true)), "star", "small"), Ui.Btn("Sort", () => Tell(() => P.Sort()), "arrow-down-up", "small"),
+                Ui.Btn("Fill with everything", () => Tell(() => P.MaxCheat()), null, "small").Id("puff-all"), Ui.Btn("Fill with the best", () => Tell(() => P.MaxCheat(true)), "star", "small"), Ui.Btn("Sort", () => Tell(() => P.Sort()), "arrow-down-up", "small"),
                 Ui.Btn("Sort reversed", () => Tell(() => P.Sort(true)), "arrow-down-up", "small"), Ui.Btn("Reset", () => Tell(P.Reset), "rotate-ccw", "small")),
             F.Row("Total made", F.Num(() => P.PuffCount, v => P.PuffCount = v, 0, int.MaxValue, 130), tip: "Counted for the in-game rank"),
             Lists.Table<int>(F, () => slots, 520, new("Slot", "50", (_, i) => Ui.Txt($"{i + 1}", "faint num")), new("Puff", "*", (f, i) => f.Pick(items, () => Math.Min((int)P.GetPuffs()[i], items.Length - 1), v => { var all = P.GetPuffs().ToArray(); all[i] = (byte)v; P.SetPuffs(all); }).Named($"Puff {i + 1}")))));
@@ -82,7 +82,7 @@ public sealed class Roamer : SaveEditor<SAV6XY>
             F.Row("Pokémon", F.Pick(birds, () => r.Species == 0 ? expected : r.Species, v => r.Species = (ushort)v, null, true, 190)),
             F.Row("Status", F.PickEnum(() => r.RoamStatus, v => { if (r.Species == 0) r.Species = expected; r.RoamStatus = v; }, 190)),
             F.Row("Times met", F.Num(() => (decimal)r.TimesEncountered, v => r.TimesEncountered = (uint)v, 0, 11, 70), tip: "After the eleventh meeting it settles in Sea Spirit's Den"),
-            Ui.Txt($"Your starter makes {GameInfo.Strings.Species[expected]} roam.", "faint small wrap")))));
+            Ui.Txt($"Your starter makes {GameInfo.Strings.Species[expected]} roam", "faint small wrap")))));
     }
 }
 
@@ -122,8 +122,8 @@ public sealed class Pokeblocks : SaveEditor<SAV6AO>
         var names = GameInfo.Strings.pokeblocks;
         Control Field(int i) => F.Row(names[94 + i], F.Num(() => (decimal)Data.Contest.GetBlockCount(i), v => Data.Contest.SetBlockCount(i, (uint)v), 0, Contest6.MaxBlock, 80), labelWidth: 190);
         void All(uint v) => Do(() => { for (int i = 0; i < Contest6.CountBlock; i++) Data.Contest.SetBlockCount(i, v); });
-        return Page(Ui.SectionWith("Pokéblocks", Ui.Hz(6, Ui.Btn("999 of each", () => All(999), "sparkles", "small").Id("block-all"), Ui.Btn("None", () => All(0), "x", "small")), Ui.Cols(2, 10, Enumerable.Range(0, Contest6.CountBlock).Select(Field))),
-            Ui.Section("Berry plots", Ui.Txt("Plants a random berry in every plot and makes it ready to pick.", "muted wrap"), Ui.Btn("Plant random berries", async () =>
+        return Page(Ui.SectionWith("Pokéblocks", Ui.Hz(6, Ui.Btn("999 of each", () => All(999), null, "small").Id("block-all"), Ui.Btn("None", () => All(0), "x", "small")), Ui.Cols(2, 10, Enumerable.Range(0, Contest6.CountBlock).Select(Field))),
+            Ui.Section("Berry plots", Ui.Txt("Plants a random berry in every plot and makes it ready to pick", "muted wrap"), Ui.Btn("Plant random berries", async () =>
             {
                 if (!await Dialogs.Confirm("Replace every berry plot?", "Berries already growing will be lost.", "Plant")) return;
                 Do(() => Data.BerryField.ResetAndRandomize(Util.Rand, ItemStorage6XY.Berry));
@@ -185,7 +185,7 @@ public sealed class Passerby : SaveEditor<SAV6>
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException) { picture = null; } // not a complete picture
         }
-        return Page(picture, text.Split('\n').Length <= 10 ? Ui.Section("Player Search System", Ui.Txt("This save hasn't met anyone online or nearby.", "muted"))
+        return Page(picture, text.Split('\n').Length <= 10 ? Ui.Section("Player Search System", Ui.Txt("This save hasn't met anyone online or nearby", "muted"))
             : Ui.Section("Player Search System", Ui.Btn("Copy", () => Files.Copy(text, "Copied the list").Forget(), "clipboard-copy", "small"), new SelectableTextBlock { Text = text, TextWrapping = Avalonia.Media.TextWrapping.Wrap, LineHeight = 20 }));
     }
 }

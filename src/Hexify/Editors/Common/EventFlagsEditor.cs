@@ -43,7 +43,7 @@ public sealed class EventFlagsEditor<TSave, TWork>(TSave source, GameVersion ver
         tabs.SelectedIndex = Math.Min(Tabs.GetValueOrDefault(key), pages.Count - 1);
         tabs.SelectionChanged += (_, _) => Show();
         Show();
-        return Ui.G("*", "Auto,*", tabs.Pad(20, 4, 20, 14).At(0), host.Pad(20, 0, 20, 20).At(1));
+        return Ui.G("*", "Auto,*", tabs.Pad(24, 8, 24, 16).At(0), host.Pad(24, 0, 24, 24).At(1));
     }
 
     private static Picker GroupFilter<T>(IEnumerable<T> items, Func<T, NamedEventType> type, Action<NamedEventType?> changed)

@@ -23,7 +23,7 @@ internal static class Tabs
         tabs.SelectedIndex = Math.Clamp(get(), 0, pages.Count - 1);
         tabs.SelectionChanged += (_, _) => Show();
         Show();
-        return Ui.G("*", "Auto,*", tabs.Pad(20, 4, 20, 6).At(0), host.At(1));
+        return Ui.G("*", "Auto,*", tabs.Pad(24, 8, 24, 8).At(0), host.At(1));
     }
 }
 
@@ -44,7 +44,7 @@ public sealed class Raids9 : SaveEditor<SAV9SV>
     private Control Area(string name, Func<RaidSpawnList9> list)
     {
         var raids = Enumerable.Range(0, list().CountUsed).ToList();
-        Control? seeds = !list().HasSeeds ? null : Ui.Section("Seeds", Ui.Txt("Today's and tomorrow's raids come from these numbers.", "muted wrap"),
+        Control? seeds = !list().HasSeeds ? null : Ui.Section("Seeds", Ui.Txt("Today's and tomorrow's raids come from these numbers", "muted wrap"),
             F.Row("Today", F.Hex(() => list().CurrentSeed, v => { var l = list(); l.CurrentSeed = v; }, 16, 200)),
             F.Row("Tomorrow", F.Hex(() => list().TomorrowSeed, v => { var l = list(); l.TomorrowSeed = v; }, 16, 200)));
         string Label(int i) { var r = list().GetRaid(i); return r.IsEnabled ? $"{Loc.Words(r.Content.ToString())} · area {r.AreaID}" : "Off"; }
@@ -96,7 +96,7 @@ public sealed class Fashion9 : SaveEditor
     private Control Block(SCBlockAccessor blocks, uint key, string[] flagNames)
     {
         if (!blocks.TryGetBlock(key, out var block))
-            return Ui.Txt("This save doesn't have this list.", "muted").Pad(20);
+            return Ui.Txt("This save doesn't have this list", "muted").Pad(20);
         int count = block.Data.Length / 8;
         uint Value(int i) => ReadUInt32LittleEndian(block.Data[(i * 8)..]);
         uint Flags(int i) => ReadUInt32LittleEndian(block.Data[((i * 8) + 4)..]);

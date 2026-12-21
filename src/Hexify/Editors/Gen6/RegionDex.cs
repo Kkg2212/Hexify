@@ -107,7 +107,7 @@ public sealed class RegionDex : DexEditor
             Five?.SeenNone(); Six?.SeenNone();
             for (ushort s = 1; s <= Sav.MaxSpeciesID; s++) { Five?.ClearDisplayed(s); Six?.ClearDisplayed(s); }
         }
-        yield return Mark("Complete everything", CompleteAll, "sparkles");
+        yield return Mark("Complete everything", CompleteAll, "list-checks");
         yield return Mark("Everyone caught", () => { SeenAll(); CaughtAll(); }, "circle-check");
         yield return Mark("Everyone seen", SeenAll, "eye");
         yield return Ui.Sep();

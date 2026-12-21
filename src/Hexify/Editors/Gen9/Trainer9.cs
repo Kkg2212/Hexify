@@ -27,7 +27,7 @@ public sealed class Trainer9 : SaveEditor<SAV9SV>
                 Give("All fly points", "Unlocked every fly point", "map-pin", () => { foreach (var k in FlyFlags) if (A.Accessor.TryGetBlock(k, out var b)) b.ChangeBooleanType(SCTypeCode.Bool2); }),
                 Give("Ride upgrades", "Unlocked every ride ability", "bike", Ride), Give("All TM recipes", "Unlocked every TM recipe", "circle-dot", A.UnlockAllTMRecipes), Give("All stakes", "Collected every stake", "pin", A.CollectAllStakes),
                 Give("Clothing", "Unlocked the clothing", "shirt", () => PlayerFashionUnlock9.UnlockBase(A.Accessor, A.Gender)),
-                A.SaveRevision < 2 ? null : Give("Snacksworth's legendaries", "Activated every legendary", "sparkles", A.ActivateSnacksworthLegendaries),
+                A.SaveRevision < 2 ? null : Give("Snacksworth's legendaries", "Activated every legendary", "lock-open", A.ActivateSnacksworthLegendaries),
                 A.SaveRevision < 2 ? null : Give("Every coach", "Invited every coach", "users", A.UnlockAllCoaches), A.SaveRevision < 2 ? null : Give("Throwing styles", "Unlocked every style", "target", A.UnlockAllThrowStyles))),
             Ui.Section("Position", F.Row("X", Parts.Coordinate(F, () => A.X, v => A.SetCoordinates(v, A.Y, A.Z))), F.Row("Y", Parts.Coordinate(F, () => A.Y, v => A.SetCoordinates(A.X, v, A.Z))), F.Row("Z", Parts.Coordinate(F, () => A.Z, v => A.SetCoordinates(A.X, A.Y, v))),
                 F.Row("Facing", Parts.Facing(F, () => (A.RZ, A.RW), (z, w) => A.SetPlayerRotation(0, z, 0, w)))),

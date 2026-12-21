@@ -26,10 +26,10 @@ public static partial class LegalityView
 
     public static Control Badge(LegalityAnalysis analysis)
     {
-        if (!analysis.Parsed) return Ui.Chip("No comparison", "accent", "info");
+        if (!analysis.Parsed) return Ui.Chip("No comparison", "", "info");
         if (analysis.Valid) return Ui.Chip("Standard encounter", "ok", "check");
         var count = CountProblems(analysis);
-        return Ui.Chip(count <= 1 ? "1 note" : $"{count} notes", "accent", "info").Tip(Explanation);
+        return Ui.Chip(count <= 1 ? "1 note" : $"{count} notes", "warn", "info").Tip(Explanation);
     }
 
     // Use structured checks so translated diagnostic prefixes never become error labels.

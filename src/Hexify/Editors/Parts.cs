@@ -58,7 +58,7 @@ public static class Parts
             row.Children.Add(f.Pill(Ui.Hz(6, Ui.Ico("badge-check", 15), Ui.Txt(names[i])), () => (get() & bit) != 0, _ => set(get() ^ bit), names[i]));
         }
         var all = (1 << count) - 1;
-        var progress = f.Label(() => $"{System.Numerics.BitOperations.PopCount((uint)(get() & all))} of {count} earned", "strong num accent");
+        var progress = f.Label(() => $"{System.Numerics.BitOperations.PopCount((uint)(get() & all))} of {count} earned", "muted num");
         return Ui.V(10, row, Ui.Hz(8, progress, Ui.Btn("All", () => f.Set(() => set(get() | all)), null, "small"), Ui.Btn("None", () => f.Set(() => set(get() & ~all)), null, "small")));
     }
 
@@ -106,14 +106,13 @@ public static class Parts
         cards.InsertRange(Math.Min(1, cards.Count), right.OfType<Control>());
         foreach (var card in cards.OfType<Border>())
         {
-            card.Padding = new Thickness(16, 14);
-            if (card.Child is StackPanel panel) panel.Spacing = 9;
+            if (card.Child is StackPanel panel) panel.Spacing = 8;
         }
-        return AdaptiveGrid.Create(486, 3, cards, balance: true);
+        return AdaptiveGrid.Create(486, 3, cards, 24, balance: true);
     }
 
     /// <summary>Two independent columns of cards.</summary>
-    public static Control Two(IEnumerable<Control?> left, IEnumerable<Control?> right) => Ui.Row("*,*", 16, Ui.V(16, left).Top(), Ui.V(16, right).Top());
+    public static Control Two(IEnumerable<Control?> left, IEnumerable<Control?> right) => Ui.Row("*,*", 24, Ui.V(16, left).Top(), Ui.V(16, right).Top());
 
     public static Control Coordinate(Form f, Func<float> get, Action<float> set, double width = 150) => f.Dec(get, set, -1e9f, 1e9f, 4, width);
 

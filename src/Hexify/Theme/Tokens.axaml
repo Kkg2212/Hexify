@@ -1,21 +1,28 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- Hexify design tokens. Chrome stays neutral so sprites and type colours carry the colour. -->
+  <!-- Hexify design tokens. The chrome is a quiet graphite, a little warm, like a handheld's matte plastic.
+       Colour comes from the content: sprites, box wallpapers, type badges, and the game's own colour as the accent. -->
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Light">
-      <SolidColorBrush x:Key="Bg" Color="#F3F4F6" />
-      <SolidColorBrush x:Key="SidebarBg" Color="#E9EBEF" />
+      <SolidColorBrush x:Key="Bg" Color="#F5F5F3" />
+      <SolidColorBrush x:Key="SidebarBg" Color="#EDEDEA" />
       <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
       <SolidColorBrush x:Key="Raised" Color="#FFFFFF" />
       <SolidColorBrush x:Key="Control" Color="#FFFFFF" />
       <SolidColorBrush x:Key="DialogBg" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="Field" Color="#F6F7F9" />
-      <SolidColorBrush x:Key="Hover" Color="#EDEFF3" />
-      <SolidColorBrush x:Key="Pressed" Color="#E2E5EB" />
-      <SolidColorBrush x:Key="Line" Color="#E1E4EA" />
-      <SolidColorBrush x:Key="LineStrong" Color="#C9CFD9" />
-      <SolidColorBrush x:Key="Text" Color="#15181E" />
-      <SolidColorBrush x:Key="Muted" Color="#545D6D" />
-      <SolidColorBrush x:Key="Faint" Color="#7C8698" />
+      <SolidColorBrush x:Key="Field" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Hover" Color="#EAEAE7" />
+      <SolidColorBrush x:Key="Pressed" Color="#E0E0DC" />
+      <SolidColorBrush x:Key="NavActive" Color="#E0E0DC" />
+      <SolidColorBrush x:Key="Line" Color="#E3E3E0" />
+      <SolidColorBrush x:Key="LineStrong" Color="#CFCFCB" />
+      <SolidColorBrush x:Key="Text" Color="#1A1A18" />
+      <SolidColorBrush x:Key="Muted" Color="#55554F" />
+      <SolidColorBrush x:Key="Faint" Color="#6E6E68" />
+      <!-- Primary buttons are ink, not colour: the accent is kept for what is selected. -->
+      <SolidColorBrush x:Key="Ink" Color="#1A1A18" />
+      <SolidColorBrush x:Key="InkHover" Color="#33332F" />
+      <SolidColorBrush x:Key="InkPressed" Color="#000000" />
+      <SolidColorBrush x:Key="OnInk" Color="#FFFFFF" />
       <SolidColorBrush x:Key="Ok" Color="#0E8A4F" />
       <SolidColorBrush x:Key="OkSoft" Color="#1F0E8A4F" />
       <SolidColorBrush x:Key="Bad" Color="#CF2F3D" />
@@ -24,54 +31,60 @@
       <SolidColorBrush x:Key="WarnSoft" Color="#24E39A11" />
       <SolidColorBrush x:Key="SlotBg" Color="#B8FFFFFF" />
       <SolidColorBrush x:Key="SlotLine" Color="#66FFFFFF" />
-      <SolidColorBrush x:Key="Scrim" Color="#66101420" />
+      <SolidColorBrush x:Key="Scrim" Color="#661A1A18" />
       <SolidColorBrush x:Key="Male" Color="#1E78D6" />
       <SolidColorBrush x:Key="Female" Color="#D23F74" />
-      <SolidColorBrush x:Key="Outline" Color="#14101828" />
-      <BoxShadows x:Key="ShadowCard">0 1 2 -1 #14101828, 0 2 4 0 #0A101828</BoxShadows>
-      <BoxShadows x:Key="ShadowControl">0 1 2 0 #0F101828</BoxShadows>
-      <BoxShadows x:Key="ShadowPill">0 0 0 1 #14101828, 0 1 2 0 #1F101828</BoxShadows>
-      <BoxShadows x:Key="ShadowMenu">0 4 8 -2 #29101828, 0 1 2 0 #14101828</BoxShadows>
-      <BoxShadows x:Key="ShadowPop">0 24 48 -12 #40101828, 0 8 16 -6 #24101828, 0 1 2 0 #14101828</BoxShadows>
+      <SolidColorBrush x:Key="Outline" Color="#141A1A18" />
+      <!-- Depth comes from surface steps and hairlines. Only things that float get a shadow. -->
+      <BoxShadows x:Key="ShadowControl">0 1 1 0 #0A1A1A18</BoxShadows>
+      <BoxShadows x:Key="ShadowPill">0 0 0 1 #141A1A18, 0 1 2 0 #121A1A18</BoxShadows>
+      <BoxShadows x:Key="ShadowMenu">0 8 24 -4 #1F1A1A18, 0 1 2 0 #141A1A18</BoxShadows>
+      <BoxShadows x:Key="ShadowPop">0 24 48 -12 #331A1A18, 0 2 6 0 #141A1A18</BoxShadows>
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
-      <SolidColorBrush x:Key="Bg" Color="#0E1013" />
-      <SolidColorBrush x:Key="SidebarBg" Color="#121418" />
-      <SolidColorBrush x:Key="Surface" Color="#16191E" />
-      <SolidColorBrush x:Key="Raised" Color="#1D2127" />
-      <SolidColorBrush x:Key="Control" Color="#1D2127" />
-      <SolidColorBrush x:Key="DialogBg" Color="#16191E" />
-      <SolidColorBrush x:Key="Field" Color="#101317" />
-      <SolidColorBrush x:Key="Hover" Color="#242931" />
-      <SolidColorBrush x:Key="Pressed" Color="#2C323C" />
-      <SolidColorBrush x:Key="Line" Color="#272C35" />
-      <SolidColorBrush x:Key="LineStrong" Color="#3A424F" />
-      <SolidColorBrush x:Key="Text" Color="#EDEFF3" />
-      <SolidColorBrush x:Key="Muted" Color="#A0A9B8" />
-      <SolidColorBrush x:Key="Faint" Color="#768092" />
+      <SolidColorBrush x:Key="Bg" Color="#141415" />
+      <SolidColorBrush x:Key="SidebarBg" Color="#0F0F10" />
+      <SolidColorBrush x:Key="Surface" Color="#19191B" />
+      <SolidColorBrush x:Key="Raised" Color="#232325" />
+      <SolidColorBrush x:Key="Control" Color="#232325" />
+      <SolidColorBrush x:Key="DialogBg" Color="#19191B" />
+      <SolidColorBrush x:Key="Field" Color="#111112" />
+      <SolidColorBrush x:Key="Hover" Color="#2A2A2D" />
+      <SolidColorBrush x:Key="Pressed" Color="#313134" />
+      <SolidColorBrush x:Key="NavActive" Color="#232325" />
+      <SolidColorBrush x:Key="Line" Color="#14FFFFFF" />
+      <SolidColorBrush x:Key="LineStrong" Color="#24FFFFFF" />
+      <SolidColorBrush x:Key="Text" Color="#EDEDED" />
+      <SolidColorBrush x:Key="Muted" Color="#A1A1A6" />
+      <SolidColorBrush x:Key="Faint" Color="#85858B" />
+      <SolidColorBrush x:Key="Ink" Color="#EDEDED" />
+      <SolidColorBrush x:Key="InkHover" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="InkPressed" Color="#D2D2D2" />
+      <SolidColorBrush x:Key="OnInk" Color="#141415" />
       <SolidColorBrush x:Key="Ok" Color="#45D08A" />
       <SolidColorBrush x:Key="OkSoft" Color="#2245D08A" />
       <SolidColorBrush x:Key="Bad" Color="#FF7480" />
       <SolidColorBrush x:Key="BadSoft" Color="#24FF7480" />
       <SolidColorBrush x:Key="Warn" Color="#F4BC4F" />
       <SolidColorBrush x:Key="WarnSoft" Color="#24F4BC4F" />
-      <SolidColorBrush x:Key="SlotBg" Color="#6614171C" />
+      <SolidColorBrush x:Key="SlotBg" Color="#66141415" />
       <SolidColorBrush x:Key="SlotLine" Color="#2EFFFFFF" />
-      <SolidColorBrush x:Key="Scrim" Color="#A6050608" />
+      <SolidColorBrush x:Key="Scrim" Color="#A6050506" />
       <SolidColorBrush x:Key="Male" Color="#6FB1FF" />
       <SolidColorBrush x:Key="Female" Color="#FF8DB4" />
       <SolidColorBrush x:Key="Outline" Color="#14FFFFFF" />
-      <BoxShadows x:Key="ShadowCard">0 1 2 -1 #4D000000, 0 2 4 0 #33000000</BoxShadows>
-      <BoxShadows x:Key="ShadowControl">0 1 2 0 #40000000</BoxShadows>
-      <BoxShadows x:Key="ShadowPill">0 0 0 1 #1FFFFFFF, 0 1 2 0 #66000000</BoxShadows>
-      <BoxShadows x:Key="ShadowMenu">0 4 8 -2 #8C000000, 0 1 2 0 #59000000</BoxShadows>
-      <BoxShadows x:Key="ShadowPop">0 24 48 -12 #B3000000, 0 8 16 -6 #80000000, 0 1 2 0 #59000000</BoxShadows>
+      <BoxShadows x:Key="ShadowControl">inset 0 1 0 0 #0DFFFFFF</BoxShadows>
+      <BoxShadows x:Key="ShadowPill">0 0 0 1 #1AFFFFFF, 0 1 2 0 #66000000</BoxShadows>
+      <BoxShadows x:Key="ShadowMenu">0 8 24 -4 #99000000, 0 1 2 0 #59000000</BoxShadows>
+      <BoxShadows x:Key="ShadowPop">0 24 48 -12 #B3000000, 0 2 6 0 #59000000</BoxShadows>
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
 
-  <FontFamily x:Key="AppFont">fonts:Inter#Inter, $Default</FontFamily>
-  <FontFamily x:Key="MonoFont">SF Mono, Menlo, Cascadia Mono, Consolas, DejaVu Sans Mono, monospace</FontFamily>
-  <!-- Corners: 5 inside a frame, 6 controls, 8 insets and slots, 10 cards and menus, 12 dialogs.
+  <!-- Figtree for the interface, JetBrains Mono for figures that come straight from the save (IDs, PIDs, seeds, hex). Both SIL OFL, bundled in Assets/Fonts. -->
+  <FontFamily x:Key="AppFont">fonts:Hexify#Figtree, $Default</FontFamily>
+  <FontFamily x:Key="MonoFont">fonts:Hexify#JetBrains Mono, SF Mono, Menlo, Cascadia Mono, Consolas, DejaVu Sans Mono, monospace</FontFamily>
+  <FontFamily x:Key="ContentControlThemeFontFamily">fonts:Hexify#Figtree, $Default</FontFamily>
+  <!-- Corners: 4 tags and chips, 6 controls and slots, 8 insets and tab strips, 10 panels, menus and dialogs.
        A shape inside another one gets the outer radius minus the gap, so both curves stay parallel. -->
   <CornerRadius x:Key="ControlCornerRadius">6</CornerRadius>
   <CornerRadius x:Key="OverlayCornerRadius">10</CornerRadius>

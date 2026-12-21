@@ -8,8 +8,6 @@ namespace Hexify.Services;
 
 public enum AppTheme { System, Light, Dark }
 public enum StripeMode { None, BottomStripe, FullBackground, TopStripe }
-/// <summary>How much the glass panels blur the picture behind them.</summary>
-public enum GlassBlur { Off, Light, Medium, Strong }
 
 /// <summary>A picture the user added as a theme. The file is kept in the themes folder next to the settings.</summary>
 public sealed class CustomBackdrop
@@ -23,7 +21,7 @@ public sealed class CustomBackdrop
 public sealed class AppearanceSettings
 {
     [Description("Follow the system, or always use light or dark.")] public AppTheme Theme { get; set; } = AppTheme.System;
-    [Description("Highlight colour used for selection and primary buttons.")] public string Accent { get; set; } = "Cobalt";
+    [Description("Colour for what is selected. Game uses the colour of the open game.")] public string Accent { get; set; } = App.GameAccent;
     [Description("Enlarge or shrink the whole interface, in percent.")] public int Scale { get => field; set => field = Math.Clamp(value, 80, 160); } = 100;
     public bool ReduceMotion { get; set; }
     [Browsable(false)] public bool SidebarCollapsed { get; set; }
@@ -34,9 +32,22 @@ public sealed class AppearanceSettings
     [Browsable(false)] public string Backdrop { get; set; } = "";
     /// <summary>How much the picture is darkened, in percent. Bright pictures are darkened more when needed to keep text readable.</summary>
     [Browsable(false)] public int BackdropDim { get => field; set => field = Math.Clamp(value, 0, 85); } = 40;
-    [Browsable(false)] public GlassBlur Glass { get; set; } = GlassBlur.Medium;
     [Browsable(false)] public bool ShowPartner { get; set; } = true;
     [Browsable(false)] public List<CustomBackdrop> CustomBackdrops { get; set; } = [];
+    /// <summary>Which changes to the look older settings have been moved to. 1: the accent follows the game (1.7.0).</summary>
+    [Browsable(false)] public int StyleRevision { get; set; }
+
+    /// <summary>Moves settings from an older version to the current look, once.</summary>
+    public void Upgrade()
+    {
+        if (StyleRevision < 1)
+        {
+            // "Cobalt" was the default before 1.7.0: whoever never chose a colour gets the game's colour.
+            if (Accent == "Cobalt" && Backdrop.Length == 0)
+                Accent = App.GameAccent;
+            StyleRevision = 1;
+        }
+    }
 }
 
 public sealed class StartupSettings : IStartupSettings
@@ -164,6 +175,7 @@ public sealed class AppSettings : IProgramSettings
                 System.Diagnostics.Trace.WriteLine($"Could not back up settings: {copyError.Message}");
             }
         }
+        cfg.Appearance.Upgrade();
         cfg.LocalResources.SetLocalPath(AppPaths.Root);
         return cfg;
     }

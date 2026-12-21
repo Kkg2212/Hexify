@@ -27,7 +27,7 @@ public static class CommandPalette
             new("Import Showdown set", "Action", "clipboard-paste", () => Files.ImportShowdown().Forget()), new("Copy as Showdown set", "Action", "clipboard-copy", () => Files.CopyShowdown([shell.Editor.PreparePKM()]).Forget()),
             new("Read QR code", "Action", "scan-line", () => QrView.Import().Forget()), new("Overview", "Page", "house", () => shell.Navigate("home")), new("Boxes", "Page", "boxes", () => shell.Navigate("boxes")), new("All tools", "Page", "layout-grid", () => shell.Navigate("tools")),
             new("Pokémon database", "Page", "database", () => shell.Navigate("db")), new("Encounters", "Page", "map-pin", () => shell.Navigate("encounters")), new("Mystery Gift database", "Page", "gift", () => shell.Navigate("giftdb")),
-            new("Batch editor", "Page", "wand-sparkles", () => shell.Navigate("batch")), new("Box report", "Page", "table-2", () => shell.Navigate("report")), new("Settings", "Page", "settings", () => shell.Navigate("settings")), new("About and licenses", "Page", "info", () => shell.Navigate("about")),
+            new("Batch editor", "Page", "layers", () => shell.Navigate("batch")), new("Box report", "Page", "table-2", () => shell.Navigate("report")), new("Settings", "Page", "settings", () => shell.Navigate("settings")), new("About and licenses", "Page", "info", () => shell.Navigate("about")),
         };
         commands.AddRange(EditorRegistry.For(s.Sav).Select(t => new Entry(t.DisplayTitle, "Tool", t.Icon, () => shell.Navigate("tool:" + t.Id))));
         if (s.Sav.HasBox)

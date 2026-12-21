@@ -26,7 +26,7 @@ public sealed class Shell : Window
     private readonly StackPanel _nav = Ui.V(2);
     private readonly StackPanel _navBottom = Ui.V(2);
     private readonly ContentControl _page = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
-    private readonly TextBlock _title = Ui.Txt("", "h1").Also(t => t.FontSize = 20);
+    private readonly TextBlock _title = Ui.Txt("", "h1");
     private readonly StackPanel _actions = Ui.Hz(8).Mid();
     private readonly Button _undo, _redo, _save, _toggleEntity;
     private readonly ContentControl _saveCard = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
@@ -35,6 +35,8 @@ public sealed class Shell : Window
         .Res(Border.BackgroundProperty, "AccentSoft").Res(Border.BorderBrushProperty, "Line").Id("update-bar");
     private readonly LayoutTransformControl _zoom = new();
     private readonly BackdropView _backdrop = new();
+    /// <summary>Under the page column: clear at the top, so a picture theme shows behind the title, then solid page colour.</summary>
+    private readonly Border _pageFade = new Border { IsHitTestVisible = false }.Id("page-fade");
     private readonly ScrollViewer _navScroll;
     private readonly Image _partner = new Image { Width = 136, Height = 112, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false, IsVisible = false }.Id("partner");
     private readonly EntityEditor _editor = new();
@@ -65,11 +67,11 @@ public sealed class Shell : Window
         // Sidebar. A picture theme's Pokémon stands under the navigation when there is room for it.
         _navScroll = Ui.Scroll(_nav);
         RenderOptions.SetBitmapInterpolationMode(_partner, Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality);
-        _side = Glass.Pane(new Border
+        _side = new Border
         {
             Width = 226, BorderThickness = new Thickness(0, 0, 1, 0), Padding = new Thickness(12, mac ? 44 : 14, 12, 12),
             Child = Ui.G("*", "Auto,*,Auto", _saveCard.At(0), new Panel { Children = { _navScroll, _partner } }.Pad(0, 12, 0, 8).At(1), _navBottom.At(2)),
-        }.Res(Border.BackgroundProperty, "SidebarBg").Res(Border.BorderBrushProperty, "Line"), "SidebarBg");
+        }.Res(Border.BackgroundProperty, "SidebarBg").Res(Border.BorderBrushProperty, "Line");
         MakeDraggable(_side);
         MakeDraggable(_updateBar);
 
@@ -81,13 +83,13 @@ public sealed class Shell : Window
         var find = Ui.IconBtn("search", $"Find anything ({(mac ? "⌘" : "Ctrl+")}K)", () => CommandPalette.Show(this).Forget()).Id("palette");
         var bar = new Border
         {
-            Height = 60, Padding = new Thickness(20, 0, 16, 0),
+            Height = 60, Padding = new Thickness(24, 0, 16, 0),
             Child = Ui.Row("*,Auto,Auto", 12, _title, _actions, Ui.Hz(4, find, _undo, _redo, _toggleEntity, _save.Pad(6, 0, 0, 0))),
         };
         MakeDraggable(bar);
 
-        _entityPanel = Glass.Pane(new Border { Width = 486, BorderThickness = new Thickness(1, 0, 0, 0), Child = _editor }.Res(Border.BackgroundProperty, "Surface").Res(Border.BorderBrushProperty, "Line"), "Surface");
-        var layout = Ui.G("Auto,*,Auto", "Auto,*", _side.At(0, 0, 2), bar.At(0, 1), _page.At(1, 1), _entityPanel.At(0, 2, 2));
+        _entityPanel = new Border { Width = 486, BorderThickness = new Thickness(1, 0, 0, 0), Child = _editor }.Res(Border.BackgroundProperty, "Surface").Res(Border.BorderBrushProperty, "Line");
+        var layout = Ui.G("Auto,*,Auto", "Auto,*", _side.At(0, 0, 2), _pageFade.At(0, 1, 2), bar.At(0, 1), _page.At(1, 1), _entityPanel.At(0, 2, 2));
         var dialogs = new Panel();
         var toasts = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 24) };
         Dialogs.Layer = dialogs;
@@ -108,8 +110,7 @@ public sealed class Shell : Window
         RenderOptions.SetBitmapInterpolationMode(root, Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality);
         Content = root;
         // After every layout pass (the window itself never raises this; its content does).
-        root.LayoutUpdated += (_, _) => { Glass.Align(); UpdatePartnerRoom(); };
-        AddHandler(ScrollViewer.ScrollChangedEvent, (_, _) => Glass.Align(), RoutingStrategies.Bubble, handledEventsToo: true);
+        root.LayoutUpdated += (_, _) => UpdatePartnerRoom();
         layout.SizeChanged += (_, _) =>
         {
             bool compact = layout.Bounds.Width < 1260;
@@ -153,12 +154,12 @@ public sealed class Shell : Window
         Files.NavigateRequested -= Navigate;
         Updater.Changed -= OnUpdateChanged;
         _appearanceGeneration++;
-        Glass.Leave(_backdrop);
+        _backdrop.Images = null;
         _images?.Dispose();
         (_images, _imagesKey) = (null, null);
-        if (Application.Current is App { GlassOn: true } app)
+        if (Application.Current is App { PictureOn: true } app)
         {
-            app.SetGlass(false);
+            app.SetPicture(false);
             app.SetAccent(S.Settings.Appearance.Accent);
         }
         base.OnClosed(e);
@@ -194,7 +195,7 @@ public sealed class Shell : Window
         if (s.Version != now)
         {
             if (Version.TryParse(s.Version, out var before) && before < Updater.Current)
-                Dialogs.Toast($"Hexify was updated to {now}.", "sparkles", "What's new", () => OpenWeb($"{Updater.ProjectPage}/releases/tag/v{now}"));
+                Dialogs.Toast($"Updated to Hexify {now}", "circle-check", "What's new", () => OpenWeb($"{Updater.ProjectPage}/releases/tag/v{now}"));
             s.Version = now;
             S.Settings.Save();
         }
@@ -264,7 +265,7 @@ public sealed class Shell : Window
     {
         if (Updater.OtherCopyRunning())
         {
-            Dialogs.Toast("Close the other Hexify window first, then press Restart now.", "triangle-alert", bad: true);
+            Dialogs.Toast("Close the other Hexify window first, then press Restart now", "triangle-alert", bad: true);
             return;
         }
         Updater.RestartAfterInstall = true;
@@ -279,6 +280,8 @@ public sealed class Shell : Window
 
     private void OnSaveLoaded()
     {
+        if (S.Settings.Appearance.Accent == App.GameAccent) // the accent is the open game's colour
+            (Application.Current as App)?.SetAccent(App.GameAccent);
         BuildNav();
         UpdateState();
     }
@@ -319,7 +322,7 @@ public sealed class Shell : Window
         if (sav.HasBox)
         {
             Head("Bulk");
-            Add(_nav, "batch", Loc.T("Main.Menu_BatchEditor", "Batch editor"), "wand-sparkles");
+            Add(_nav, "batch", Loc.T("Main.Menu_BatchEditor", "Batch editor"), "layers");
             Add(_nav, "report", Loc.T("Main.Menu_Report", "Box report"), "table-2");
         }
         if (_updateHidden && Updater.State is (UpdateStatus.Available or UpdateStatus.Ready or UpdateStatus.Manual)) // "Not now" leaves a way back
@@ -430,12 +433,12 @@ public sealed class Shell : Window
     {
         bool real = S.HasRealSave;
         var status = !real ? "No save open" : _draftPending ? "Unapplied edits" : sav.State.Edited ? "Unsaved changes" : "Saved";
-        var dot = new Avalonia.Controls.Shapes.Ellipse { Width = 7, Height = 7, VerticalAlignment = VerticalAlignment.Center }.Res(Avalonia.Controls.Shapes.Shape.FillProperty, !real ? "Faint" : sav.State.Edited || _draftPending ? "Warn" : "Ok");
+        var dot = new Avalonia.Controls.Shapes.Ellipse { Width = 6, Height = 6, VerticalAlignment = VerticalAlignment.Center }.Res(Avalonia.Controls.Shapes.Shape.FillProperty, !real ? "Faint" : sav.State.Edited || _draftPending ? "Warn" : "Ok");
         var b = new Button
         {
-            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(12, 9), CornerRadius = new CornerRadius(8),
-            Content = Ui.Row("*,Auto", 6, Ui.V(3, Ui.Txt(real ? $"{sav.OT}" : "Blank save", "strong").Also(t => t.TextTrimming = TextTrimming.CharacterEllipsis),
-                Ui.Txt(Loc.Game(sav.Version), "muted small").Also(t => t.TextTrimming = TextTrimming.CharacterEllipsis), Ui.Hz(6, dot, Ui.Txt(status, "faint caption"))), Ui.Ico("chevrons-up-down", 14).Res(Controls.Icon.ForegroundProperty, "Faint")),
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(10, 8, 12, 8), CornerRadius = new CornerRadius(8),
+            Content = Ui.Row("Auto,*,Auto", 10, GameStrip(sav.Version, real), Ui.V(2, Ui.Txt(real ? $"{sav.OT}" : "No save open", "strong").Also(t => t.TextTrimming = TextTrimming.CharacterEllipsis),
+                Ui.Txt(real ? Loc.Game(sav.Version) : $"Blank {Loc.Game(sav.Version)}", "muted small").Also(t => t.TextTrimming = TextTrimming.CharacterEllipsis), real ? Ui.Hz(6, dot, Ui.Txt(status, "faint caption")) : null), Ui.Ico("chevrons-up-down", 14).Res(Controls.Icon.ForegroundProperty, "Faint")),
         }.Named("Save file menu").Id("save-card");
         if (_compact)
         {
@@ -445,6 +448,17 @@ public sealed class Shell : Window
         }
         b.Click += (_, _) => Ui.OpenMenu(b, SaveMenu());
         return b;
+    }
+
+    /// <summary>A thin bar in the colour the game is known by, like the label on its cartridge.</summary>
+    public static Border GameStrip(GameVersion version, bool real = true, double height = double.NaN)
+    {
+        var strip = new Border { Width = 4, Height = height, CornerRadius = new CornerRadius(2), VerticalAlignment = double.IsNaN(height) ? VerticalAlignment.Stretch : VerticalAlignment.Center }.Id("game-strip");
+        if (real && Sprites.GameColors.Version(version) is { } c)
+            strip.Background = new SolidColorBrush(c);
+        else
+            strip.Res(Border.BackgroundProperty, "LineStrong");
+        return strip;
     }
 
     private static IEnumerable<Control> SaveMenu()
@@ -479,7 +493,7 @@ public sealed class Shell : Window
             else if (OperatingSystem.IsWindows()) Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { File.Exists(path) ? $"/select,{path}" : path } });
             else Process.Start(new ProcessStartInfo("xdg-open") { ArgumentList = { File.Exists(path) ? Path.GetDirectoryName(path)! : path } });
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { Dialogs.Toast("Couldn't open the folder.", "triangle-alert", bad: true); }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { Dialogs.Toast("Couldn't open the folder", "triangle-alert", bad: true); }
     }
 
     // Appearance
@@ -495,7 +509,7 @@ public sealed class Shell : Window
     {
         var a = S.Settings.Appearance;
         _theme = Backdrops.Find(a, a.Backdrop);
-        // Picture themes are dark: the glass darkens the picture so light text stays readable on it.
+        // Picture themes are dark: the picture is darkened so light text stays readable on it.
         Application.Current!.RequestedThemeVariant = _theme is not null ? ThemeVariant.Dark
             : a.Theme switch { AppTheme.Light => ThemeVariant.Light, AppTheme.Dark => ThemeVariant.Dark, _ => ThemeVariant.Default };
         (Application.Current as App)?.SetAccent(a.Accent);
@@ -509,17 +523,16 @@ public sealed class Shell : Window
     private async Task ShowBackdrop(Backdrop? theme, AppearanceSettings a)
     {
         int generation = ++_appearanceGeneration;
-        var key = theme is null ? null : $"{theme.Id}|{a.BackdropDim}|{a.Glass}";
+        var key = theme is null ? null : $"{theme.Id}|{a.BackdropDim}";
         if (key == _imagesKey)
             return;
         BackdropImages? images = null;
         if (theme is not null)
         {
             int dim = a.BackdropDim;
-            var glass = a.Glass;
             try
             {
-                images = await Task.Run(() => Backdrops.Load(theme, dim, glass));
+                images = await Task.Run(() => Backdrops.Load(theme, dim));
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
             {
@@ -542,14 +555,30 @@ public sealed class Shell : Window
         }
         if (Application.Current is App app)
         {
-            app.SetGlass(images is not null);
+            app.SetPicture(images is not null);
             app.SetAccent(a.Accent);
         }
         var old = _images;
         (_images, _imagesKey) = (images, key);
-        Glass.Show(_backdrop, images);
+        _backdrop.Images = images;
+        _pageFade.Background = images is null ? null : PageFade();
         old?.Dispose();
     }
+
+    /// <summary>The picture shows behind the page title and fades into the solid page colour, so nothing you read sits on it.</summary>
+    private IBrush PageFade()
+    {
+        var bg = Color.FromRgb(0x14, 0x14, 0x15); // the dark "Bg" colour, which is clear itself while a picture shows
+        Color At(double a) => Color.FromArgb((byte)Math.Round(a * 255), bg.R, bg.G, bg.B);
+        return new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Absolute), EndPoint = new RelativePoint(0, FadeHeight, RelativeUnit.Absolute),
+            GradientStops = { new GradientStop(At(0), 0), new GradientStop(At(0.3), 0.45), new GradientStop(At(1), 1) },
+        };
+    }
+
+    /// <summary>How far down the page column the picture shows, in pixels.</summary>
+    public const double FadeHeight = 240;
 
     private void UpdatePartner()
     {

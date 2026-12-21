@@ -209,7 +209,7 @@ public sealed class EntityEditor : UserControl, IEntityEditor
     {
         if (Target is not { } slot)
         {
-            Dialogs.Toast("Select a slot first, then apply.", "info", bad: true);
+            Dialogs.Toast("Select a slot first, then apply", "info", bad: true);
             return false;
         }
         if (!HasUnappliedChanges && MatchesOriginal(slot) && !IsNew) return true;

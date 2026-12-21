@@ -21,7 +21,7 @@ public static class MainTab
 
         // Species and form
         var species = f.Pick(() => GameInfo.FilteredSources.Species, () => ed.Pk.Species == 0 ? int.MinValue : ed.Pk.Species, v => ChangeSpecies(ed, (ushort)v), v => v <= 0 ? null : SpriteArt.Of((ushort)v, context: ctx, scale: 2)?.Image, true).Id("species").Also(p => p.Chooser = SpeciesChooser.Show);
-        species.Placeholder = "Choose a species…";
+        species.Placeholder = "Choose a species";
         var form = f.Pick(() => FormItems(ed.Pk), () => ed.Pk.Form, v => ChangeForm(ed, (byte)v)).Id("form");
         bool HasForms() => FormItems(ed.Pk).Count > 1;
 
@@ -87,7 +87,7 @@ public static class MainTab
             ed.Row("CHK_Nicknamed", "Nickname", nickRow),
             glyphs,
             f.Row("Shiny", Ui.V(4, shinyRow,
-                Ui.Txt(format <= 2 ? "Changing this also adjusts IVs." : "Switching changes the PID. Options can keep it.", "muted small wrap")), tip: format <= 2 ? "Shininess is determined by IVs." : "The switch updates the PID. Options can change the secret ID instead."),
+                Ui.Txt(format <= 2 ? "Also changes the IVs" : "Changes the PID unless Options keeps it", "muted small wrap")), tip: format <= 2 ? "In this game, IVs decide whether a Pokémon is shiny." : "The switch updates the PID. Options can change the secret ID instead."),
             format >= 3 ? ed.Row("Label_PID", "PID", Ui.Hz(6, pid, reroll), () => !S.Settings.Privacy.HideSecretDetails, "Personality ID") : null,
             format >= 2 || S.Settings.EntityEditor.ShowGenderGen1 ? f.Row("Gender", gender) : null,
             ed.Row("Label_CurLevel", "Level", S.Settings.EntityEditor.ShowExperienceBar ? Ui.V(5, levelRow, bar) : levelRow),
@@ -108,10 +108,9 @@ public static class MainTab
             ed.Pk is PK5 ? f.Row(Loc.T("Main.L_NSparkle", "N's Sparkle"), f.Toggle(null, () => ((PK5)ed.Pk).NSparkle, v => ((PK5)ed.Pk).NSparkle = v)) : null,
             ed.Pk is IShadowCapture ? ShadowRows(ed) : null);
 
-        var prompt = Ui.Card(Ui.Hz(8, Ui.Ico("plus", 18), Ui.Txt("Create a Pokémon", "h3")),
-            Ui.Txt("Choose a species above and edit its details. Add places it in the selected slot. Save writes your changes to the file.", "muted wrap"),
-            Ui.Txt("Already copied a Pokémon? Use Paste below or drop a Pokémon file onto the slot.", "muted small wrap"),
-            Ui.Btn("Import Showdown set", () => Files.ImportShowdown().Forget(), "clipboard-paste").Left());
+        var prompt = Ui.V(8,
+            Ui.Btn("Import Showdown set", () => Files.ImportShowdown().Forget()).Left().Id("entity-import-showdown"),
+            Ui.Txt("You can also paste a copied Pokémon, or drop a Pokémon file onto the slot", "muted small wrap")).Pad(0, 4, 0, 0);
         return Ui.V(10, ed.Row("Label_Species", "Species", species),
             f.When(prompt, () => ed.Pk.Species == 0), f.When(details, () => ed.Pk.Species != 0));
     }
@@ -395,11 +394,11 @@ public static class MainTab
     {
         if (pk.Format <= 2 || pk.Version is 0 or >= GameVersion.X) return true;
         if ((gender ?? pk.Gender) > 1 && PersonalTable.B2W2[pk.Species].IsDualGender)
-            Dialogs.Toast("Choose male or female before generating a PID.", "triangle-alert", bad: true);
+            Dialogs.Toast("Choose male or female before generating a PID", "triangle-alert", bad: true);
         else if ((pk.Version.IsGen3() || pk.Version.IsGen4()) && (byte)(nature ?? pk.Nature) >= 25)
-            Dialogs.Toast("Choose a valid nature before generating a PID.", "triangle-alert", bad: true);
+            Dialogs.Toast("Choose a valid nature before generating a PID", "triangle-alert", bad: true);
         else if (pk.Version is GameVersion.FR or GameVersion.LG && pk.Species == (int)Species.Unown && pk.Form >= 28)
-            Dialogs.Toast("Choose a valid Unown form before generating a PID.", "triangle-alert", bad: true);
+            Dialogs.Toast("Choose a valid Unown form before generating a PID", "triangle-alert", bad: true);
         else return true;
         return false;
     }
@@ -524,7 +523,7 @@ public static class MainTab
             StatusType.Poison => StatusCondition.Poison, _ => StatusCondition.None,
         };
         var pick = ed.F.Pick(options, () => ed.Pk.Status_Condition, v => ed.Pk.Status_Condition = v, v => Sprite.Status(IconOf(v))).Id("status");
-        var heal = Ui.Btn("Heal", () => ed.Change(p => { p.Status_Condition = 0; p.Stat_HPCurrent = p.Stat_HPMax; }), "heart", "small").Tip("Restore HP and clear the status condition");
+        var heal = Ui.Btn("Heal", () => ed.Change(p => { p.Status_Condition = 0; p.Stat_HPCurrent = p.Stat_HPMax; }), null, "small").Tip("Restore HP and clear the status condition");
         var hp = ed.F.Label(() =>
         {
             var p = ed.Pk;

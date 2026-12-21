@@ -33,7 +33,7 @@ public sealed class Progress4 : SaveEditor<SAV4>
             s is SAV4Sinnoh sn ? F.Row("Underground flags", Parts.MaxNum(F, () => sn.UG_FlagsCaptured, v => sn.UG_FlagsCaptured = (uint)v, SAV4Sinnoh.UG_MAX), tip: "Flags captured from other players' bases") : null);
         Control? map = s is not SAV4HGSS j ? null : Ui.Section("Pokégear map",
             F.Row("Map", F.Pick(["Johto", "Johto, upgraded", "Johto and Kanto"], () => (int)(j.MapUnlockState >= MapUnlockState4.Invalid ? MapUnlockState4.JohtoKanto : j.MapUnlockState), v => j.MapUnlockState = (MapUnlockState4)v, 200)));
-        var travel = Ui.Section("Fly destinations", Ui.Txt("Towns you can fly to.", "muted wrap"), Lists.Flags(F, fly, s.GetEventFlag, s.SetEventFlag, 360));
+        var travel = Ui.Section("Fly destinations", Ui.Txt("Towns you can fly to", "muted wrap"), Lists.Flags(F, fly, s.GetEventFlag, s.SetEventFlag, 360));
         return Page(Parts.TrainerCards([points, map], [travel]));
     }
 }
@@ -87,7 +87,7 @@ public sealed class Poketch4 : SaveEditor<SAV4Sinnoh>
             F.Row("Showing", F.Pick([.. list.Select(a => new ComboItem(a.Name, a.Index))], () => s.CurrentPoketchApp, v => s.CurrentPoketchApp = (sbyte)v, width: 220)),
             F.Row("Step counter", F.Num(() => (decimal)s.PoketchStepCounter, v => s.PoketchStepCounter = (uint)v, 0, 9999, 100)),
             Lists.Flags(F, list, i => s.GetPoketchAppUnlocked((PoketchApp)i), SetApp, 330));
-        return Page(Parts.TrainerCards([appsCard], [Ui.Section("Dot Artist", Ui.Txt("Click a dot to change its shade.", "muted wrap"), DotArtist(s),
+        return Page(Parts.TrainerCards([appsCard], [Ui.Section("Dot Artist", Ui.Txt("Click a dot to change its shade", "muted wrap"), DotArtist(s),
             Ui.Hz(8, Ui.Btn("Clear", () => Do(() => s.SetPoketchDotArtistData(new byte[Width * Height / 4])), "x", "small")))]));
     }
 
@@ -143,7 +143,7 @@ public sealed class Frontier4 : SaveEditor<SAV4>
         var facilities = Facilities;
         var cards = facilities.Select((f, i) => Card(i, f)).ToList();
         var bp = F.Row("Battle Points", Parts.MaxNum(F, () => Data.BP, v => Data.BP = (ushort)v, 9999));
-        Control? prints = Data is SAV4DP ? null : Ui.Section("Battle Points and prints", bp, Ui.Txt("Commemorative prints from each Frontier Brain.", "muted wrap"),
+        Control? prints = Data is SAV4DP ? null : Ui.Section("Battle Points and prints", bp, Ui.Txt("Commemorative prints from each Frontier Brain", "muted wrap"),
             Ui.V(8, facilities.Select((f, i) => F.Row(f.Name, F.Pick(["None", "Silver ready", "Silver received", "Gold ready", "Gold received"], () => Math.Clamp((int)Data.GetWork(PrintStart + i), 0, 4), v => Data.SetWork(PrintStart + i, (ushort)v), 170), labelWidth: 130))),
             Ui.Btn("All gold", () => Do(() => { for (int i = 0; i < facilities.Length; i++) Data.SetWork(PrintStart + i, (ushort)BattleFrontierPrintStatus4.SecondReceived); }), "medal", "small").Left().Id("bf4-gold"));
         cards.Insert(0, prints ?? Ui.Section("Battle Points", bp));
@@ -243,7 +243,7 @@ public sealed class Frontier4 : SaveEditor<SAV4>
         int Ofs(int m, int r) => f.Start + (f.Stride * m) + 0x0A + (r << 1);
         var rows = Enumerable.Range(0, modes.Length).Select(m => F.Row(modes[m], Ui.Hz(10, ranks.Select((r, i) =>
             (Control)Ui.Hz(6, Ui.Txt(r, "muted small"), F.Num(() => Math.Clamp((short)U16(Ofs(m, i)), (short)0, (short)max[i]), v => SetU16(Ofs(m, i), (ushort)v), 0, max[i], 56).Named($"Castle {modes[m]} {r}")))), labelWidth: 90));
-        return Ui.Section("Battle Castle ranks", Ui.Txt("Ranks raised with Castle Points.", "muted wrap"), Ui.V(8, rows));
+        return Ui.Section("Battle Castle ranks", Ui.Txt("Ranks raised with Castle Points", "muted wrap"), Ui.V(8, rows));
     }
 }
 
@@ -271,8 +271,8 @@ public sealed class Seals4 : SaveEditor<SAV4>
         var names = GameInfo.Strings.seals;
         var rows = Enumerable.Range(0, (int)Seal4.MAX).ToList();
         void All(int count, bool unreleased) => Do(() => { for (int i = 0; i < (int)Seal4.MAX; i++) Data.SetSealCount((Seal4)i, (byte)(i <= (int)(unreleased ? Seal4.MAX - 1 : Seal4.MAXLEGAL) ? count : 0)); });
-        return Page(Ui.SectionWith("Seals", Ui.Hz(6, Ui.Btn("99 of each", () => All(SAV4.SealMaxCount, false), "sparkles", "small").Id("seals-all"), Ui.Btn("Include unreleased", () => All(SAV4.SealMaxCount, true), null, "small"), Ui.Btn("None", () => All(0, true), "x", "small")),
-            Ui.Txt("Stickers for decorating Poké Ball capsules.", "muted wrap"),
+        return Page(Ui.SectionWith("Seals", Ui.Hz(6, Ui.Btn("99 of each", () => All(SAV4.SealMaxCount, false), null, "small").Id("seals-all"), Ui.Btn("Include unreleased", () => All(SAV4.SealMaxCount, true), null, "small"), Ui.Btn("None", () => All(0, true), "x", "small")),
+            Ui.Txt("Stickers for decorating Poké Ball capsules", "muted wrap"),
             Lists.Table<int>(F, () => rows, 560, new("Seal", "*", (_, i) => Ui.Txt(i < names.Length ? names[i] : $"Seal {i + 1}", i > (int)Seal4.MAXLEGAL ? "faint" : "")),
                 new("Count", "110", (rf, i) => rf.Num(() => Data.GetSealCount((Seal4)i), v => Data.SetSealCount((Seal4)i, (byte)v), 0, SAV4.SealMaxCount).Cls("compact").Named(i < names.Length ? names[i] : $"Seal {i}")))));
     }
@@ -288,7 +288,7 @@ public sealed class Accessories4 : SaveEditor<SAV4>
         var items = Enumerable.Range(0, AccessoryInfo.Count).ToList();
         int Max(int i) => i <= AccessoryInfo.MaxMulti ? AccessoryInfo.AccessoryMaxCount : 1;
         void AllAccessories(bool unreleased) => Do(() => { for (int i = 0; i < AccessoryInfo.Count; i++) Data.SetAccessoryOwnedCount((Accessory4)i, (byte)(i <= (unreleased ? AccessoryInfo.Count - 1 : AccessoryInfo.MaxLegal) ? Max(i) : 0)); });
-        var accessories = Ui.SectionWith("Accessories", Ui.Hz(6, Ui.Btn("All", () => AllAccessories(false), "sparkles", "small").Id("acc-all"), Ui.Btn("Include unreleased", () => AllAccessories(true), null, "small"), Ui.Btn("None", () => Do(() => { for (int i = 0; i < AccessoryInfo.Count; i++) Data.SetAccessoryOwnedCount((Accessory4)i, 0); }), "x", "small")),
+        var accessories = Ui.SectionWith("Accessories", Ui.Hz(6, Ui.Btn("All", () => AllAccessories(false), null, "small").Id("acc-all"), Ui.Btn("Include unreleased", () => AllAccessories(true), null, "small"), Ui.Btn("None", () => Do(() => { for (int i = 0; i < AccessoryInfo.Count; i++) Data.SetAccessoryOwnedCount((Accessory4)i, 0); }), "x", "small")),
             Lists.Table<int>(F, () => items, 520, new("Accessory", "*", (_, i) => Ui.Txt(i < names.Length ? names[i] : $"Accessory {i + 1}", i > AccessoryInfo.MaxLegal ? "faint" : "")),
                 new("Owned", "100", (rf, i) => rf.Num(() => Data.GetAccessoryOwnedCount((Accessory4)i), v => Data.SetAccessoryOwnedCount((Accessory4)i, (byte)v), 0, Max(i)).Cls("compact").Named(i < names.Length ? names[i] : $"Accessory {i}"))));
 
@@ -308,8 +308,8 @@ public sealed class Accessories4 : SaveEditor<SAV4>
             Store(list);
         }
         var flags = all.Select(i => new FlagItem(i, i < backdrops.Length ? backdrops[i] : $"Backdrop {i + 1}")).ToList();
-        var backdropCard = Ui.SectionWith("Backdrops", Ui.Hz(6, Ui.Btn("All", () => Do(() => Store([.. all.Where(i => i <= (int)BackdropInfo.MaxLegal).Select(i => (Backdrop4)i)])), "sparkles", "small"), Ui.Btn("Include unreleased", () => Do(() => Store([.. all.Select(i => (Backdrop4)i)])), null, "small")),
-            Ui.Txt("New backdrops go to the end of the list, the way the game adds them.", "muted wrap"),
+        var backdropCard = Ui.SectionWith("Backdrops", Ui.Hz(6, Ui.Btn("All", () => Do(() => Store([.. all.Where(i => i <= (int)BackdropInfo.MaxLegal).Select(i => (Backdrop4)i)])), null, "small"), Ui.Btn("Include unreleased", () => Do(() => Store([.. all.Select(i => (Backdrop4)i)])), null, "small")),
+            Ui.Txt("New backdrops go to the end of the list, the way the game adds them", "muted wrap"),
             Lists.Flags(F, flags, i => Data.GetBackdropUnlocked((Backdrop4)i), Own, 420));
         return Page(Parts.TrainerCards([accessories], [backdropCard]));
     }

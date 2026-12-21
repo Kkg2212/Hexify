@@ -61,7 +61,7 @@ public static class Dialogs
         var card = new Border
         {
             Width = width, MaxHeight = Math.Max(300, layer.Bounds.Height - 64), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            CornerRadius = new CornerRadius(12), Padding = new Thickness(20), BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10), Padding = new Thickness(24), BorderThickness = new Thickness(1),
             Child = build(Close),
         }.Res(Border.BackgroundProperty, "DialogBg").Res(Border.BorderBrushProperty, "LineStrong").Res(Border.BoxShadowProperty, "ShadowPop").Cls("solid");
         AutomationProperties.SetAutomationId(card, "dialog");
@@ -111,13 +111,13 @@ public static class Dialogs
                 Padding = new Thickness(10), MaxHeight = 220,
                 Child = Ui.Scroll(new SelectableTextBlock { Text = details, TextWrapping = TextWrapping.Wrap, FontSize = 12 }.Also(t => t.Classes.Add("mono"))),
             }.Cls("inset");
-            var head = Ui.Hz(10, icon is null ? null : Ui.Ico(icon, 20).Res(Icon.ForegroundProperty, danger ? "Bad" : "AccentText"), Ui.Txt(title, "h2 wrap"));
+            var head = Ui.Hz(10, icon is null ? null : Ui.Ico(icon, 20).Res(Icon.ForegroundProperty, danger ? "Bad" : "Muted"), Ui.Txt(title, "h2 wrap"));
             return Ui.V(14, head, body is null ? null : new ScrollViewer { Content = body, MaxHeight = 320 }, extra, row.Pad(0, 4, 0, 0));
         });
         return result is int n ? n : -1;
     }
 
-    public static Task Alert(string title, string message = "", string? details = null) => Ask(title, message, ["OK"], details: details, icon: "info");
+    public static Task Alert(string title, string message = "", string? details = null) => Ask(title, message, ["OK"], details: details);
     public static Task Error(string title, string message = "", string? details = null) => Ask(title, message, ["OK"], danger: true, details: details, icon: "triangle-alert");
     public static async Task<bool> Confirm(string title, string message = "", string ok = "Continue", string cancel = "Cancel", bool danger = false)
         => await Ask(title, message, [ok, cancel], danger: danger, icon: danger ? "triangle-alert" : null) == 0;

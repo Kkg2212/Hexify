@@ -241,6 +241,30 @@ public static class GameColors
         0xE62829, 0x2980EF, 0x3FA129, 0xFAC000, 0xEF4179, 0x3FD8FF, 0x5061E1, 0x50413F, 0xEF71EF,
     ];
 
+    /// <summary>The colour each game is known by (its box art and logo), or null for games without one.
+    /// Hexify uses it as the accent when the accent is set to match the game.</summary>
+    public static Color? Version(GameVersion v) => v switch
+    {
+        GameVersion.RD or GameVersion.R or GameVersion.Y or GameVersion.OR => Color.Parse("#C8303A"),
+        GameVersion.FR or GameVersion.SL => Color.Parse("#D2582A"),
+        GameVersion.GN or GameVersion.LG or GameVersion.E => Color.Parse("#2E9B5C"),
+        GameVersion.BU or GameVersion.S or GameVersion.X or GameVersion.AS or GameVersion.D or GameVersion.BD => Color.Parse("#2F63B8"),
+        GameVersion.YW or GameVersion.GP => Color.Parse("#D9A51C"),
+        GameVersion.GD or GameVersion.HG => Color.Parse("#C0952A"),
+        GameVersion.SI or GameVersion.SS or GameVersion.Pt or GameVersion.W or GameVersion.W2 => Color.Parse("#8C97A6"),
+        GameVersion.C => Color.Parse("#3E9DB0"),
+        GameVersion.P or GameVersion.SP => Color.Parse("#C4709C"),
+        GameVersion.B or GameVersion.B2 => Color.Parse("#5B6474"),
+        GameVersion.SN or GameVersion.US => Color.Parse("#E07A1F"),
+        GameVersion.MN or GameVersion.UM or GameVersion.VL => Color.Parse("#6A55B8"),
+        GameVersion.GE => Color.Parse("#A56A35"),
+        GameVersion.SW => Color.Parse("#1C9FD6"),
+        GameVersion.SH => Color.Parse("#C7307A"),
+        GameVersion.PLA => Color.Parse("#4F8592"),
+        GameVersion.ZA => Color.Parse("#3FA37A"),
+        _ => null,
+    };
+
     public static Color Type(byte type) => type < Types.Length ? Color.FromUInt32(0xFF000000 | Types[type]) : Color.FromRgb(0x35, 0xC2, 0xB2);
     public static Color Tera(byte type) => type == TeraTypeUtil.Stellar ? Colors.LightYellow : Type(type);
 

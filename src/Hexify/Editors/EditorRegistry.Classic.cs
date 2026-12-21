@@ -22,7 +22,7 @@ public static partial class EditorRegistry
         Add("joyful3", "Pokémon Jump and Berry Picking", "cherry", Extras, "Minigame high scores and Berry Powder", s => s is SAV3 { SmallBlock: ISaveBlock3SmallExpansion }, () => new Joyful3());
         Add("frontier3", "Battle Frontier", "castle", Extras, "Symbols, the Frontier Pass and every streak", s => s is SAV3E, () => new Frontier3());
         Add("islands3", "Ferry and islands", "map", World, "Event tickets, island visits and Mirage Island", s => s is SAV3E or SAV3 { SmallBlock: ISaveBlock3SmallHoenn }, () => new Islands3());
-        Add("pokeblocks3", "Pokéblocks", "candy", Extras, "Pokéblocks in the Pokéblock Case", Hoenn, () => new Pokeblocks3());
+        Add("pokeblocks3", "Pokéblocks", "candy", Extras, "What is in the Pokéblock Case", Hoenn, () => new Pokeblocks3());
         Add("decorations3", "Decorations", "house", World, "Furniture for your Secret Base", Hoenn, () => new Decorations3());
         Add("paintings3", "Museum paintings", "image", Extras, "Portraits from Master Rank contests", Hoenn, () => new Paintings3Editor());
         Add("secret-base3", "Secret Bases", "tent", World, "Bases you made or met, and their teams", Hoenn, () => new SecretBases3(), "B_OpenSecretBase");
@@ -40,7 +40,7 @@ public static partial class EditorRegistry
         Add("walker4", "Pokéwalker", "footprints", Extras, "Watts, steps and routes", Johto, () => new Walker4());
         Add("seals4", "Seals", "sticker", Extras, "Stickers for Ball Capsules", s => s is SAV4, () => new Seals4());
         Add("accessories4", "Accessories and backdrops", "shirt", Extras, "Dress-up accessories and backdrops", s => s is SAV4, () => new Accessories4());
-        Add("poffins4", "Poffins", "cookie", Extras, "Poffins in the Poffin Case", Sinnoh, () => new Poffins4());
+        Add("poffins4", "Poffins", "cookie", Extras, "What is in the Poffin Case", Sinnoh, () => new Poffins4());
         Add("pokegear4", "Phone numbers", "phone", Player, "Numbers saved in the Pokégear", Johto, () => new PokeGear4());
         Add("honey4", "Honey trees", "trees", World, "What is waiting in each honey tree", Sinnoh, () => new HoneyTrees4(), "B_OpenHoneyTreeEditor");
         Add("underground4", "Underground", "pickaxe", World, "Goods, spheres, traps, treasures and counters", Sinnoh, () => new Underground4(), "B_OpenUGSEditor");

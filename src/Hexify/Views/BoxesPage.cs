@@ -77,25 +77,24 @@ public sealed class BoxesPage : AppPage
         Control? party = null;
         if (sav.HasParty)
         {
-            party = new Border { Child = Ui.V(10, Ui.Row("*,Auto", 4, Ui.Txt(Loc.T("Main.Tab_PartyBattle", "Party"), "h3"), PartyMenu()), _party) }.Cls("card").Also(b => b.Padding = new Thickness(12));
+            party = new Border { Child = Ui.V(8, Ui.Row("*,Auto", 4, Ui.Txt(Loc.T("Main.Tab_PartyBattle", "Party"), "h3").Pad(4, 0, 0, 0), PartyMenu()), _party) }.Cls("panel");
             party.VerticalAlignment = VerticalAlignment.Top;
         }
         if (!sav.HasBox)
-            return Ui.Scroll(Ui.V(16, party, _extra).Pad(20, 6, 20, 20));
+            return Ui.Scroll(Ui.V(16, party, _extra).Pad(24, 8, 24, 32));
 
         var left = Ui.IconBtn("chevron-left", "Previous box", () => Step(-1)).Id("box-prev");
         var right = Ui.IconBtn("chevron-right", "Next box", () => Step(1)).Id("box-next");
         var view = Ui.IconBtn("layout-grid", "Show all boxes", ToggleAll).Id("box-all");
-        var tools = Ui.MenuBtn("Organize", "wand-sparkles", OrganizeMenu, "small").Id("box-organize");
+        var tools = Ui.MenuBtn("Organize", "arrow-down-up", OrganizeMenu, "small").Id("box-organize");
         var data = Ui.MenuBtn(null, "ellipsis", DataMenu, "ghost", "Import and export");
         var bar = Ui.Row("Auto,Auto,*,Auto,Auto,Auto", 5, view, left, _names, right, tools, data);
         var main = Ui.G("*", "Auto,*", bar.Pad(0, 0, 0, 10).At(0), _center.At(1));
         var body = Ui.Row(party is null ? "*" : "Auto,*", 12, party is null ? [main] : [party, main]);
-        var search = Ui.Row("*,Auto,Auto", 6, _search, Ui.Hz(4, _matches, _previous, _next), _space);
         var add = Ui.Btn("Add Pokémon", SelectEmpty, "plus", "primary").Id("box-add")
-            .Tip("Select the first available slot in this box");
-        var hint = Ui.Row("Auto,*", 12, add, Ui.Txt("Or select any empty slot to create or paste a Pokémon", "muted small wrap"));
-        return Ui.Scroll(Ui.V(12, search, hint, body, _extra).Pad(16, 4, 16, 20));
+            .Tip("Select the first empty slot in this box");
+        var search = Ui.Row("*,Auto,Auto,Auto", 8, _search, Ui.Hz(4, _matches, _previous, _next), _space, add);
+        return Ui.Scroll(Ui.V(16, search, body, _extra).Pad(24, 8, 24, 32));
     }
 
     private void SelectEmpty()
@@ -104,7 +103,7 @@ public sealed class BoxesPage : AppPage
         var empty = view.Slots.FirstOrDefault(v => v.IsEmpty && !v.ReadOnly && v.Slot?.CanWriteTo(S.Sav) == true);
         if (empty is null)
         {
-            Dialogs.Toast("No available slots in this box. Choose another box.", "info");
+            Dialogs.Toast("This box is full. Choose another box", "info");
             return;
         }
         empty.Focus(NavigationMethod.Tab);
@@ -116,7 +115,7 @@ public sealed class BoxesPage : AppPage
     {
         // Let the grid use the height that is left, so a whole box is visible without scrolling.
         if (double.IsFinite(availableSize.Height))
-            _box.MaxGridHeight = availableSize.Height - 164;
+            _box.MaxGridHeight = availableSize.Height - 136;
         return base.MeasureOverride(availableSize);
     }
 
@@ -153,7 +152,7 @@ public sealed class BoxesPage : AppPage
         _extra.Children.Clear();
         _others.Clear();
         var sav = S.Sav;
-        var cards = Ui.Wrap(14);
+        var cards = Ui.Wrap(16);
 
         if (sav.State.Exportable)
         {
@@ -174,7 +173,7 @@ public sealed class BoxesPage : AppPage
                 var slots = group.ToList();
                 view.ShowSlots([.. slots.Select(s => ((ISlotInfo)s, (string?)null))], Math.Min(6, slots.Count), 84);
                 _others.Add(view);
-                cards.Children.Add(new Border { Child = Ui.V(10, Ui.Hz(8, Ui.Txt(group.Key, "h3"), slots.All(s => s.Mutable) || Session.HaX ? null : Lock()), view) }.Cls("card").Also(b => b.Padding = new Thickness(12)));
+                cards.Children.Add(new Border { Child = Ui.V(8, Ui.Hz(8, Ui.Txt(group.Key, "h3"), slots.All(s => s.Mutable) || Session.HaX ? null : Lock()), view) }.Cls("panel"));
             }
         }
         if (cards.Children.Count != 0)
@@ -209,7 +208,7 @@ public sealed class BoxesPage : AppPage
             rows.Children.Add(State(Loc.T("Main.DayCare_HasEgg", "Egg waiting"), () => egg.IsEggAvailable));
         if (Seed(d, f) is { } seed)
             rows.Children.Add(Ui.Hz(8, Ui.Txt(Loc.T("Main.L_DaycareSeed", "Egg seed"), "muted small"), seed.Also(b => b.IsReadOnly = true)));
-        return new Border { Child = Ui.V(10, Ui.Hz(8, Ui.Txt(title, "h3"), Lock()), Ui.Hz(12, view, rows)) }.Cls("card readonly").Id("daycare").Also(b => b.Padding = new Thickness(12));
+        return new Border { Child = Ui.V(8, Ui.Hz(8, Ui.Txt(title, "h3"), Lock()), Ui.Hz(12, view, rows)) }.Cls("panel readonly").Id("daycare");
     }
 
     private static TextBox? Seed(IDaycareStorage d, Form f) => d switch

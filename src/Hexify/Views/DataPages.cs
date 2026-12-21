@@ -17,7 +17,7 @@ public abstract class TablePage : AppPage
     public override bool ShowsEntity => false;
 
     protected void Layout(Control top, Control table, TextBlock? status = null)
-        => Content = Ui.G("*", "Auto,Auto,*", top.Pad(20, 4, 20, 10).At(0), (status ?? new TextBlock()).Pad(20, 0, 20, 8).At(1), table.Pad(20, 0, 20, 20).At(2));
+        => Content = Ui.G("*", "Auto,Auto,*", top.Pad(24, 8, 24, 12).At(0), (status ?? new TextBlock()).Pad(24, 0, 24, 8).At(1), table.Pad(24, 0, 24, 24).At(2));
 
     protected static TextBlock Cell(string? text, string cls = "") => Ui.Txt(text, cls).Also(t => { t.TextTrimming = TextTrimming.CharacterEllipsis; t.Tip(text); });
 
@@ -181,7 +181,7 @@ public sealed class DatabasePage : TablePage
             new("", "40", (rf, r) => Parts.Mini(r.Pk.Species, r.Pk.Form, r.Pk.Context, r.Pk.IsShiny)), new("Nickname", "*", (rf, r) => Cell(r.Pk.Nickname)), new("Species", "*", (rf, r) => Cell(GameInfo.Strings.Species[r.Pk.Species])), new("Lv.", "40", (rf, r) => Cell(r.Pk.CurrentLevel.ToString(), "num")),
             new("Format", "70", (rf, r) => Cell(r.Pk.GetType().Name, "muted")), new("Moves", "2*", (rf, r) => Cell(Where(r.Pk), "small")), new("OT", "90", (rf, r) => Cell(r.Pk.OriginalTrainerName)),
             new("", "76", (rf, r) => Ui.Hz(4, Ui.IconBtn("pencil", "Open", () => Files.OpenPokemon(r.Pk.Clone()).Forget(), "ghost small"), Ui.IconBtn("trash-2", "Delete", () => Delete(r).Forget(), "ghost small")))),
-            F.Label(() => _all.Count == 0 ? "Nothing here yet. Add .pk files, or copy everyone from your boxes." : $"{_shown.Count:N0} of {_all.Count:N0} Pokémon", "muted"));
+            F.Label(() => _all.Count == 0 ? "The database is empty. Add .pk files, or copy everyone from your boxes." : $"{_shown.Count:N0} of {_all.Count:N0} Pokémon", "muted"));
     }
 
     private void Load()
@@ -256,7 +256,7 @@ public sealed class BatchPage : AppPage
         Content = Ui.Scroll(Ui.V(16, Ui.Section("Instructions", Ui.Txt("Lines that start with = or ! choose which Pokémon to change; lines that start with . change them. Undo brings everyone back.", "muted wrap"), builder, _text,
                 f.Row("Change", f.Pick(["Boxes", "Party"], () => boxes ? 0 : 1, v => boxes = v == 0, 150)), Ui.Btn("Run", () => Run(boxes), "play", "primary").Left().Id("batch-run"), _result),
             Ui.Section("Examples", Ui.Wrap(8, Ui.Btn("Everyone to level 100", () => Example(".CurrentLevel=100"), null, "small"), Ui.Btn("Perfect IVs", () => Example(string.Join('\n', new[] { "HP", "ATK", "DEF", "SPA", "SPD", "SPE" }.Select(s => $".IV_{s}=31"))), null, "small"), Ui.Btn("Max friendship", () => Example(".OriginalTrainerFriendship=255"), null, "small"),
-                Ui.Btn("Suggested moves", () => Example(".Moves=$suggest"), null, "small"), Ui.Btn("Make shiny", () => Example(".PID=$shiny"), null, "small")))).Pad(20, 6, 20, 24).MaxW(900));
+                Ui.Btn("Suggested moves", () => Example(".Moves=$suggest"), null, "small"), Ui.Btn("Make shiny", () => Example(".PID=$shiny"), null, "small")))).Pad(24, 8, 24, 32).MaxW(900));
     }
 
     private void Run(bool boxes)

@@ -270,7 +270,7 @@ public sealed class MailBoxEditor : SaveEditor
                 grid.Children.Add(f.Num(() => M().GetMessage(row, col), v => Edit(i, m => m.SetMessage(row, col, (ushort)v)), 0, ushort.MaxValue).Named($"Line {row + 1} word {col + 1}").At(row, col));
             }
         }
-        return Ui.Section("Message", Ui.Txt("Each line is made of easy-chat words, stored as numbers.", "muted wrap"), grid,
+        return Ui.Section("Message", Ui.Txt("Each line is made of easy-chat words, stored as numbers", "muted wrap"), grid,
             M() is Mail5 ? f.Row("Ending", f.Num(() => ((Mail5)M()).MessageEnding, v => Edit(i, m => ((Mail5)m).MessageEnding = (ushort)v), 0, ushort.MaxValue, 100)) : null);
     }
 

@@ -20,8 +20,8 @@ public static class MovesTab
             current.Children.Add(MoveRow(ed, i));
 
         var tools = Ui.Hz(6,
-            Ui.Btn("Fill PP", () => ed.Change(Heal), "heart", "small"),
-            Ui.Btn("Suggest", () => SuggestMoves(ed, false).Forget(), "wand-sparkles", "small").Id("suggest-moves"),
+            Ui.Btn("Fill PP", () => ed.Change(Heal), null, "small"),
+            Ui.Btn("Suggest", () => SuggestMoves(ed, false).Forget(), null, "small").Id("suggest-moves"),
             Ui.MenuBtn(null, "ellipsis", () =>
             [
                 Ui.Item("Random suggested moves", () => SuggestMoves(ed, true).Forget(), "shuffle"),
@@ -36,7 +36,7 @@ public static class MovesTab
             var list = Ui.V(7);
             for (int i = 0; i < 4; i++)
                 list.Children.Add(RelearnRow(ed, i));
-            relearn = EntityEditor.Group(Loc.T("Main.GB_RelearnMoves", "Relearn moves"), Ui.Btn("Suggest", () => SuggestRelearn(ed).Forget(), "wand-sparkles", "small"), list);
+            relearn = EntityEditor.Group(Loc.T("Main.GB_RelearnMoves", "Relearn moves"), Ui.Btn("Suggest", () => SuggestRelearn(ed).Forget(), null, "small"), list);
         }
 
         var records = Ui.Wrap(8,
@@ -83,7 +83,7 @@ public static class MovesTab
             var result = la.Info.Moves[i];
             bool dummied = result.Valid && MoveInfo.IsDummiedMove(ed.Pk, i);
             icon.NameKey = !result.Valid || dummied ? "info" : ed.Pk.GetMove(i) == 0 ? "minus" : "check";
-            icon.Res(Icon.ForegroundProperty, !result.Valid || dummied ? "AccentText" : ed.Pk.GetMove(i) == 0 ? "Faint" : "Ok");
+            icon.Res(Icon.ForegroundProperty, !result.Valid || dummied ? "Warn" : ed.Pk.GetMove(i) == 0 ? "Faint" : "Ok");
             ToolTip.SetTip(icon, !result.Valid ? LegalityView.MoveNote(ed.Pk.GetMove(i), i) : dummied ? "This move is outside the usual move list for this game." : LegalityLocalizationContext.Create(la, Loc.Language).FormatMove(result, i + 1, ed.Pk.Context));
         });
         var info = f.Label(() =>
@@ -111,7 +111,7 @@ public static class MovesTab
             var bad = !Session.HaX && la is { Parsed: true } && !la.Info.Relearn[i].Valid;
             icon.Opacity = bad ? 1 : 0;
             icon.NameKey = "info";
-            icon.Res(Icon.ForegroundProperty, "AccentText");
+            icon.Res(Icon.ForegroundProperty, "Warn");
             ToolTip.SetTip(icon, bad ? LegalityView.MoveNote(ed.Pk.GetRelearnMove(i), i, true) : null);
         });
         return Ui.Row("*,Auto", 6, move, mark);
@@ -136,14 +136,14 @@ public static class MovesTab
         ed.PreparePKM().GetMoveSet(moves, random);
         if (moves[0] == 0)
         {
-            Dialogs.Toast("No move suggestions for this Pokémon.", "info");
+            Dialogs.Toast("No move suggestions for this Pokémon", "info");
             return;
         }
         var now = new ushort[4];
         ed.Pk.GetMoves(now);
         if (ed.Pk.IsEgg ? now.SequenceEqual(moves) : moves.All(now.Contains))
         {
-            Dialogs.Toast("The current moves match the suggestions.", "check");
+            Dialogs.Toast("The current moves match the suggestions", "check");
             return;
         }
         if (!await Dialogs.Confirm("Use these moves?", Names(moves), "Use them"))
@@ -168,7 +168,7 @@ public static class MovesTab
         ed.Pk.GetRelearnMoves(now);
         if (moves.SequenceEqual(now))
         {
-            Dialogs.Toast("The relearn moves match the suggestions.", "shield-check");
+            Dialogs.Toast("The relearn moves match the suggestions", "shield-check");
             return;
         }
         var names = Names(moves);

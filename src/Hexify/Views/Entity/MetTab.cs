@@ -32,7 +32,7 @@ public static class MetTab
         var eggDate = f.Date(() => ed.Pk.EggMetDate?.ToDateTime(default), v => ed.Pk.EggMetDate = v is { } d ? DateOnly.FromDateTime(d) : null);
         bool WasEgg() => EncounterStateUtil.IsMetAsEgg(ed.Pk);
 
-        var suggest = Ui.Btn("Suggest", () => Suggest(ed).Forget(), "wand-sparkles", "small").Tip("Fill in a met location and level that match a standard encounter");
+        var suggest = Ui.Btn("Suggest", () => Suggest(ed).Forget(), null, "small").Tip("Fill in a met location and level that match a standard encounter");
         return Ui.V(8,
             format >= 3 ? ed.Row("Label_OriginGame", "Origin game", game) : null,
             battle is null ? null : ed.Row("L_BattleVersion", "Battle version", battle),
@@ -125,7 +125,7 @@ public static class MetTab
             location = 0;
         if (pk.CurrentLevel >= min && pk.MetLevel == level && MetLocation(pk) == location && (!enc.HasGroundTile(pk.Format) || ((IGroundTile)pk).GroundTile == enc.GetSuggestedGroundTile()))
         {
-            Dialogs.Toast("The met data already matches a standard encounter.", "shield-check");
+            Dialogs.Toast("The met data already matches a standard encounter", "shield-check");
             return;
         }
         var lines = EntitySuggestionUtil.GetMetLocationSuggestionMessage(pk, level, location, min, enc.Encounter);

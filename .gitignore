@@ -9,3 +9,5 @@ docs/LOCAL.md
 /test.txt
 *.sav
 *.bak
+# Design audit notes kept on this computer only
+docs/UI-AUDIT.md

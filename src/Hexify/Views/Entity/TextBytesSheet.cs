@@ -94,7 +94,7 @@ public static class TextBytesSheet
         var symbols = Ui.Wrap(4);
         bool gameFont = pk.Context is EntityContext.Gen6 or EntityContext.Gen7 or EntityContext.Gen7b;
         if (gameFont)
-            name.FontFamily = new FontFamily($"fonts:Inter#Inter, {SymbolFont}");
+            name.FontFamily = new FontFamily($"fonts:Hexify#Figtree, {SymbolFont}");
         foreach (var value in Symbols(pk.Context))
         {
             var button = Ui.Btn(null, () =>

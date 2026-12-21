@@ -96,7 +96,7 @@ public static class QrView
         var image = Ui.Img(bitmap, size, size).Center().Named("Pokémon QR code");
         RenderOptions.SetBitmapInterpolationMode(image, BitmapInterpolationMode.None);
         var body = Ui.Scroll(Ui.V(10, image, Ui.Txt(string.Join(Environment.NewLine, pk.GetQRLines()), "small wrap"),
-            Ui.Txt("This code includes the original trainer’s details.", "muted small wrap")));
+            Ui.Txt("This code includes the original trainer’s details", "muted small wrap")));
         var save = Ui.Btn("Save PNG", () => Files.SaveBytes("Save QR code", $"{pk.FileName}.png", "png", png).Forget(), "file-down");
         await Dialogs.Sheet("Pokémon QR code", body, 500, "qr-code", save);
     }

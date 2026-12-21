@@ -94,7 +94,7 @@ public static class Lists
         Mark.Good => Ui.Chip("Standard", "ok"),
         Mark.Current => Ui.Chip("Known", "accent"),
         Mark.Hint => Ui.Chip("By evolution", "warn"),
-        Mark.Bad => Ui.Chip("Non-standard", "accent"),
+        Mark.Bad => Ui.Chip("Non-standard", "warn"),
         _ => null,
     };
 
@@ -136,7 +136,7 @@ public static class Lists
             if (list.SelectedItem is not T item)
             {
                 if (list.ItemCount == 0)
-                    (host.Content, current, open) = (Ui.Txt("Nothing matches.", "muted").Pad(4, 10), null, default);
+                    (host.Content, current, open) = (Ui.Txt("Nothing matches", "muted").Pad(4, 10), null, default);
                 return;
             }
             if (current is not null && EqualityComparer<T>.Default.Equals(open, item))

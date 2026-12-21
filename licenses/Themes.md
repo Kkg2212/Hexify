@@ -2,7 +2,7 @@
 
 The pictures behind Hexify's built-in themes are photos shared under free licences on Wikimedia Commons. None of them comes from Nintendo, Creatures, GAME FREAK or The Pokémon Company. The files are in `src/Hexify.Assets/themes` in the source and are built into `Hexify.Assets.dll`.
 
-Changes made for Hexify, the same for each photo: cropped to a 16:9 frame where needed, resized to 2560 × 1440 pixels, saved again as a JPEG, with the camera information removed. On screen the app also darkens and blurs them. The changed versions of the CC BY-SA photos are shared under the same licence as the originals.
+Changes made for Hexify, the same for each photo: cropped to a 16:9 frame where needed, resized to 2560 × 1440 pixels, saved again as a JPEG, with the camera information removed. On screen the app also darkens them. The changed versions of the CC BY-SA photos are shared under the same licence as the originals.
 
 The partner Pokémon shown with each theme are PKHeX's artwork sprites (`a_*.png`), which Hexify already ships. Like all game images in Hexify, they belong to Nintendo, Creatures Inc. and GAME FREAK inc., are not covered by these licences or by the GPL, and no permission from their owners is claimed.
 

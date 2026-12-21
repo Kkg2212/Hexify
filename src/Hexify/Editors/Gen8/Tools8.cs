@@ -28,7 +28,7 @@ public sealed class Raids8 : SaveEditor<SAV8SWSH>
         tabs.SelectedIndex = _origin;
         tabs.SelectionChanged += (_, _) => Show();
         Show();
-        return Ui.G("*", "Auto,*", tabs.Pad(20, 4, 20, 6).At(0), host.At(1));
+        return Ui.G("*", "Auto,*", tabs.Pad(24, 8, 24, 8).At(0), host.At(1));
     }
 
     private Control Den(string name, Func<RaidSpawnList8> list)
@@ -36,7 +36,7 @@ public sealed class Raids8 : SaveEditor<SAV8SWSH>
         var dens = Enumerable.Range(0, list().CountUsed).ToList();
         void Tell(string text, Action a) { Do(a); Dialogs.Toast(text, "swords"); }
         var actions = Ui.Wrap(6,
-            Ui.Btn("Light up every den", () => Tell("Every den has a raid", () => list().ActivateAllRaids(false, false)), "sparkles", "small").Id($"raids-on-{name}"),
+            Ui.Btn("Light up every den", () => Tell("Every den has a raid", () => list().ActivateAllRaids(false, false)), null, "small").Id($"raids-on-{name}"),
             Ui.Btn("With rare beams", () => Tell("Every den has a rare raid", () => list().ActivateAllRaids(true, false)), null, "small"),
             Ui.Btn("With event raids", () => Tell("Every den has an event raid", () => list().ActivateAllRaids(false, true)), null, "small"),
             Ui.Btn("Clear every den", () => Tell("Cleared every den", () => list().DectivateAllRaids()), "x", "small"));
@@ -96,7 +96,7 @@ public sealed class Events8b : SaveEditor<SAV8BS>
         tabs.SelectedIndex = Math.Clamp(_tab, 0, pages.Length - 1);
         tabs.SelectionChanged += (_, _) => Show();
         Show();
-        return Ui.G("*", "Auto,*", tabs.Pad(20, 4, 20, 14).At(0), host.Pad(20, 0, 20, 20).At(1));
+        return Ui.G("*", "Auto,*", tabs.Pad(24, 8, 24, 16).At(0), host.Pad(24, 0, 24, 24).At(1));
     }
 }
 
@@ -142,7 +142,7 @@ public sealed class Underground8b : SaveEditor<SAV8BS>
         IReadOnlyList<int> shown = rows;
         search.TextChanged += (_, _) => { var q = Picker.Fold(search.Text ?? ""); shown = q.Length == 0 ? rows : [.. rows.Where(i => Picker.Fold(names[i]).Contains(q))]; F.Refresh(); };
         return Page(Ui.SectionWith("Underground items", Ui.Hz(6,
-                Ui.Btn("Fill every item", () => Do(() => Change(all => { foreach (var i in rows) all[i].Count = all[i].MaxValue; })), "sparkles", "small").Id("ug8b-all"),
+                Ui.Btn("Fill every item", () => Do(() => Change(all => { foreach (var i in rows) all[i].Count = all[i].MaxValue; })), null, "small").Id("ug8b-all"),
                 Ui.Btn("None", () => Do(() => Change(all => { foreach (var i in rows) { all[i].Count = 0; all[i].HideNewFlag = true; all[i].IsFavoriteFlag = false; } })), "x", "small")),
             search,
             Lists.Table<int>(F, () => shown, 560,

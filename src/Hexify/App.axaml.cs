@@ -13,7 +13,7 @@ public sealed class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
-        SetAccent("Cobalt");
+        SetAccent("Graphite");
         // Covers menus, drop-downs and tooltips too: each one is a window of its own.
         Control.LoadedEvent.AddClassHandler<TopLevel>((t, _) =>
         {
@@ -32,15 +32,33 @@ public sealed class App : Application
         s.Settings.ApplyToEngine();
     }
 
+    /// <summary>"Game" follows the open save: the colour its game is known by. The others are fixed.</summary>
+    public const string GameAccent = "Game";
+
     public static readonly (string Name, uint Light, uint Dark)[] Accents =
     [
-        ("Cobalt", 0xFF2F62EA, 0xFF5B8CFF),
-        ("Teal", 0xFF0B7F7B, 0xFF2FC7BD),
-        ("Violet", 0xFF6A45DB, 0xFF9B7CFF),
+        (GameAccent, 0, 0),
+        ("Cobalt", 0xFF2F5FB8, 0xFF7FA2E6),
+        ("Teal", 0xFF0B7F7B, 0xFF3CC2B8),
+        ("Violet", 0xFF6B4AA8, 0xFFA992E0),
         ("Amber", 0xFFA65F00, 0xFFF0AD3C),
         ("Rose", 0xFFC22B5E, 0xFFFF7BA3),
-        ("Graphite", 0xFF3E4756, 0xFFA7B1C2),
+        ("Graphite", 0xFF4A4A45, 0xFFB5B5AE),
     ];
+
+    /// <summary>The accent's light and dark colours. For "Game" that is the open game's colour, lighter on dark backgrounds.</summary>
+    public static (Color Light, Color Dark) AccentColors(string name)
+    {
+        if (name == GameAccent)
+        {
+            var game = Services.Session.Current.Sav is { } sav ? Sprites.GameColors.Version(sav.Version) : null;
+            if (game is { } g)
+                return (g, Mix(g, Colors.White, 0.22));
+            name = "Graphite";
+        }
+        var (_, light, dark) = Accents.FirstOrDefault(a => a.Name == name && a.Light != 0, Accents[1]);
+        return (Color.FromUInt32(light), Color.FromUInt32(dark));
+    }
 
     /// <summary>Points the stock controls' colours at Hexify's own tokens.</summary>
     private static readonly (string Keys, string Token)[] ControlColors =
@@ -58,23 +76,21 @@ public sealed class App : Application
         ("ScrollBarTrackFill ScrollBarTrackFillPointerOver", "Bg"),
     ];
 
-    /// <summary>Dark colours that let a picture theme show through. Menus, tooltips and dialogs stay solid.</summary>
-    private static readonly (string Key, uint Color)[] GlassTokens =
+    /// <summary>Dark colours for a picture theme: the window and sidebar let the picture through, everything you read on stays solid.</summary>
+    private static readonly (string Key, uint Color)[] PictureTokens =
     [
-        ("Bg", 0x00000000), ("SidebarBg", 0x990E1013), ("Surface", 0xA816191E), ("Control", 0x1FFFFFFF), ("Field", 0x4D000000),
-        ("Hover", 0x1AFFFFFF), ("Pressed", 0x2BFFFFFF), ("Line", 0x24FFFFFF), ("LineStrong", 0x3DFFFFFF), ("Faint", 0xFF8C96A8),
-        ("SlotBg", 0x660B0D10), ("SlotLine", 0x33FFFFFF), ("DialogBg", 0xF5181B21),
+        ("Bg", 0x00000000), ("SidebarBg", 0xA80F0F10), ("NavActive", 0x2EFFFFFF), ("Hover", 0x1FFFFFFF),
     ];
 
-    /// <summary>Whether the glass colours are in use. Picture themes are always dark.</summary>
-    public bool GlassOn { get; private set; }
+    /// <summary>Whether a picture theme is on. Picture themes are always dark.</summary>
+    public bool PictureOn { get; private set; }
 
-    /// <summary>Switches the dark colours to their see-through versions for a picture theme, or back. Call <see cref="SetAccent"/> after it.</summary>
-    public void SetGlass(bool on)
+    /// <summary>Switches the dark colours to the ones a picture theme needs, or back. Call <see cref="SetAccent"/> after it.</summary>
+    public void SetPicture(bool on)
     {
-        GlassOn = on;
+        PictureOn = on;
         var d = Resources.ThemeDictionaries.TryGetValue(ThemeVariant.Dark, out var existing) ? (Avalonia.Controls.ResourceDictionary)existing : [];
-        foreach (var (key, color) in GlassTokens)
+        foreach (var (key, color) in PictureTokens)
         {
             if (on) d[key] = new SolidColorBrush(Color.FromUInt32(color));
             else d.Remove(key);
@@ -85,13 +101,13 @@ public sealed class App : Application
     /// <summary>Applies an accent colour to every token and to the built-in control theme.</summary>
     public void SetAccent(string name)
     {
-        var (_, light, dark) = Accents.FirstOrDefault(a => a.Name == name, Accents[0]);
-        foreach (var (variant, value) in new[] { (ThemeVariant.Light, light), (ThemeVariant.Dark, dark) })
+        var (light, dark) = AccentColors(name);
+        foreach (var (variant, c) in new[] { (ThemeVariant.Light, light), (ThemeVariant.Dark, dark) })
         {
-            var c = Color.FromUInt32(value);
             var d = Resources.ThemeDictionaries.TryGetValue(variant, out var existing) ? (Avalonia.Controls.ResourceDictionary)existing : [];
             d["Accent"] = new SolidColorBrush(c);
-            d["AccentText"] = new SolidColorBrush(c);
+            // Text in the accent colour reads at 4.5:1 on panels, whatever colour the game has.
+            d["AccentText"] = new SolidColorBrush(Readable(c, variant == ThemeVariant.Light ? Colors.White : Color.FromRgb(0x19, 0x19, 0x1B)));
             d["AccentHover"] = new SolidColorBrush(Mix(c, variant == ThemeVariant.Light ? Colors.Black : Colors.White, 0.12));
             d["AccentPressed"] = new SolidColorBrush(Mix(c, Colors.Black, 0.18));
             d["AccentSoft"] = new SolidColorBrush(Color.FromArgb(variant == ThemeVariant.Light ? (byte)0x1C : (byte)0x2E, c.R, c.G, c.B));
@@ -112,10 +128,29 @@ public sealed class App : Application
         }
     }
 
-    private static Color Mix(Color a, Color b, double t)
+    public static Color Mix(Color a, Color b, double t)
         => Color.FromArgb(a.A, (byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
 
-    private static double Luminance(Color c)
+    /// <summary>The colour, darkened or lightened just enough to reach 4.5:1 contrast on <paramref name="back"/>.</summary>
+    public static Color Readable(Color c, Color back)
+    {
+        bool darken = Luminance(back) > 0.5;
+        for (double t = 0; t <= 1; t += 0.04)
+        {
+            var m = Mix(c, darken ? Colors.Black : Colors.White, t);
+            if (Contrast(m, back) >= 4.5)
+                return m;
+        }
+        return darken ? Colors.Black : Colors.White;
+    }
+
+    public static double Contrast(Color a, Color b)
+    {
+        double x = Luminance(a), y = Luminance(b);
+        return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
+    }
+
+    public static double Luminance(Color c)
     {
         static double L(byte v) { var s = v / 255.0; return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4); }
         return 0.2126 * L(c.R) + 0.7152 * L(c.G) + 0.0722 * L(c.B);

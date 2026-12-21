@@ -1,5 +1,5 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="using:Hexify.Controls">
-  <!-- Button: secondary by default; classes primary, ghost, danger, icon, small, link, tile change its look. -->
+  <!-- Button: secondary by default; classes primary, ghost, danger, icon, small, link, nav and row change its look. -->
   <ControlTheme x:Key="{x:Type Button}" TargetType="Button">
     <Setter Property="Background" Value="{DynamicResource Control}" />
     <Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" />
@@ -27,13 +27,14 @@
     <Style Selector="^:pointerover /template/ Border#PART_Root"><Setter Property="Background" Value="{DynamicResource Hover}" /></Style>
     <Style Selector="^:pressed /template/ Border#PART_Root"><Setter Property="Background" Value="{DynamicResource Pressed}" /><Setter Property="BoxShadow" Value="none" /></Style>
     <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.45" /><Style Selector="^ /template/ Border#PART_Root"><Setter Property="BoxShadow" Value="none" /></Style></Style>
+    <!-- The main action is ink, like the text: the accent stays for what is selected. -->
     <Style Selector="^.primary">
-      <Setter Property="Background" Value="{DynamicResource Accent}" />
+      <Setter Property="Background" Value="{DynamicResource Ink}" />
       <Setter Property="BorderBrush" Value="Transparent" /><!-- the fill reaches the edge, so hover and disabled show no second outline -->
-      <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Style Selector="^:pointerover /template/ Border#PART_Root"><Setter Property="Background" Value="{DynamicResource AccentHover}" /></Style>
-      <Style Selector="^:pressed /template/ Border#PART_Root"><Setter Property="Background" Value="{DynamicResource AccentPressed}" /></Style>
+      <Setter Property="Foreground" Value="{DynamicResource OnInk}" />
+      <Style Selector="^ /template/ Border#PART_Root"><Setter Property="BoxShadow" Value="none" /></Style>
+      <Style Selector="^:pointerover /template/ Border#PART_Root"><Setter Property="Background" Value="{DynamicResource InkHover}" /></Style>
+      <Style Selector="^:pressed /template/ Border#PART_Root"><Setter Property="Background" Value="{DynamicResource InkPressed}" /></Style>
       <Style Selector="^.destructive">
         <Setter Property="Background" Value="{DynamicResource Bad}" />
         <Style Selector="^:pointerover /template/ Border#PART_Root"><Setter Property="Background" Value="{DynamicResource Bad}" /><Setter Property="Opacity" Value="0.9" /></Style>
@@ -64,7 +65,7 @@
     </Style>
     <Style Selector="^.small">
       <Setter Property="MinHeight" Value="26" />
-      <Setter Property="Padding" Value="9,0" />
+      <Setter Property="Padding" Value="8,0" />
       <Setter Property="FontSize" Value="12" />
       <Setter Property="CornerRadius" Value="5" />
     </Style>
@@ -73,13 +74,16 @@
       <Setter Property="Height" Value="26" />
       <Setter Property="Padding" Value="0" />
     </Style>
+    <!-- A quiet text button, for "Open boxes", "Source" and the like. -->
     <Style Selector="^.link">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderBrush" Value="Transparent" />
-      <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
-      <Setter Property="Padding" Value="4,0" />
-      <Setter Property="MinHeight" Value="22" />
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      <Setter Property="Padding" Value="6,0" />
+      <Setter Property="MinHeight" Value="24" />
+      <Setter Property="CornerRadius" Value="5" />
       <Style Selector="^ /template/ Border#PART_Root"><Setter Property="BoxShadow" Value="none" /></Style>
+      <Style Selector="^:pointerover"><Setter Property="Foreground" Value="{DynamicResource Text}" /></Style>
     </Style>
     <Style Selector="^.nav">
       <Setter Property="Background" Value="Transparent" />
@@ -87,29 +91,30 @@
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="Padding" Value="10,0" />
-      <Setter Property="MinHeight" Value="34" />
+      <Setter Property="MinHeight" Value="32" />
       <Setter Property="Foreground" Value="{DynamicResource Muted}" />
       <Style Selector="^ /template/ Border#PART_Root"><Setter Property="BoxShadow" Value="none" /></Style>
       <Style Selector="^:pointerover"><Setter Property="Foreground" Value="{DynamicResource Text}" /></Style>
     </Style>
+    <!-- The page you are on: one surface step, with the game's colour on its icon only. -->
     <Style Selector="^.nav.active">
-      <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
-      <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Style Selector="^:pointerover /template/ Border#PART_Root"><Setter Property="Background" Value="{DynamicResource AccentSoft}" /></Style>
+      <Setter Property="Background" Value="{DynamicResource NavActive}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+      <Style Selector="^:pointerover /template/ Border#PART_Root"><Setter Property="Background" Value="{DynamicResource NavActive}" /></Style>
+      <Style Selector="^ c|Icon"><Setter Property="Foreground" Value="{DynamicResource AccentText}" /></Style>
     </Style>
-    <Style Selector="^.tile">
-      <Setter Property="Padding" Value="14,12" />
-      <Setter Property="CornerRadius" Value="10" />
+    <!-- A row in a list of places to go, like the tools: no box, a surface step under the pointer. -->
+    <Style Selector="^.row">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Padding" Value="8,7" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="FontWeight" Value="Normal" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
       <Setter Property="VerticalContentAlignment" Value="Top" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="VerticalAlignment" Value="Stretch" />
-      <Setter Property="Background" Value="{DynamicResource Surface}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
-      <Setter Property="FocusAdorner"><FocusAdornerTemplate><Border BorderBrush="{DynamicResource Accent}" BorderThickness="2" CornerRadius="13" Margin="-3" /></FocusAdornerTemplate></Setter>
-      <Style Selector="^ /template/ Border#PART_Root"><Setter Property="BoxShadow" Value="{DynamicResource ShadowCard}" /></Style>
-      <Style Selector="^:pointerover /template/ Border#PART_Root"><Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" /></Style>
+      <Style Selector="^ /template/ Border#PART_Root"><Setter Property="BoxShadow" Value="none" /></Style>
     </Style>
     <Style Selector="^.on">
       <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
@@ -155,7 +160,7 @@
     <Setter Property="Foreground" Value="{DynamicResource Muted}" />
     <Setter Property="FontSize" Value="13" />
     <Setter Property="FontWeight" Value="Medium" />
-    <Setter Property="Padding" Value="11,0" />
+    <Setter Property="Padding" Value="12,0" />
     <Setter Property="MinHeight" Value="28" />
     <Setter Property="Margin" Value="0" />
     <Setter Property="ClipToBounds" Value="False" />
@@ -170,7 +175,6 @@
     <Style Selector="^:pointerover"><Setter Property="Foreground" Value="{DynamicResource Text}" /></Style>
     <Style Selector="^:selected">
       <Setter Property="Foreground" Value="{DynamicResource Text}" />
-      <Setter Property="FontWeight" Value="SemiBold" />
       <Style Selector="^ /template/ Border#Pill"><Setter Property="Background" Value="{DynamicResource Raised}" /><Setter Property="BoxShadow" Value="{DynamicResource ShadowPill}" /></Style>
     </Style>
   </ControlTheme>

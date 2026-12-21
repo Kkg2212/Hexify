@@ -108,13 +108,14 @@ public sealed class SlotView : Control
     private static readonly IBrush Gold = new ImmutableSolidColorBrush(Color.FromRgb(0xFF, 0xC8, 0x33));
     private static readonly IBrush Ink = new ImmutableSolidColorBrush(Color.FromArgb(0xB0, 0x10, 0x12, 0x18));
     private static readonly IBrush White = Brushes.White;
-    private static readonly IBrush Blue = new ImmutableSolidColorBrush(Color.FromRgb(0x25, 0x63, 0xCF));
+    private static readonly IBrush Amber = new ImmutableSolidColorBrush(Color.FromRgb(0xF4, 0xBC, 0x4F));
+    private static readonly IBrush AmberInk = new ImmutableSolidColorBrush(Color.FromRgb(0x3A, 0x2A, 0x05));
 
     public override void Render(DrawingContext g)
     {
         var settings = Session.Current.Settings;
         var r = new Rect(Bounds.Size).Deflate(1);
-        double radius = Compact ? 4 : 8;
+        double radius = Compact ? 4 : 6;
         // Fill and outline share the control's own edge, which layout rounding keeps on whole pixels.
         var edge = new Rect(Bounds.Size);
         bool drop = _drop;
@@ -147,12 +148,11 @@ public sealed class SlotView : Control
             Icon.Draw(g, "triangle-alert", new Rect(r.Center.X - 10, r.Center.Y - 10, 20, 20), Brush("Bad"));
         }
 
-        else if (IsEmpty && !ReadOnly && (!Compact || _hover || IsFocused) && Slot?.CanWriteTo(Session.Current.Sav) == true)
+        // An empty slot is just empty, as in the games. The plus appears where it can be used: under the pointer, on the selected slot and with the keyboard.
+        else if (IsEmpty && !ReadOnly && (_hover || _selected || IsFocused || drop) && Slot?.CanWriteTo(Session.Current.Sav) == true)
         {
-            var size = Math.Min(_hover || _selected ? 26 : 18, area.Height * 0.55);
-            using var alpha = g.PushOpacity(_hover || _selected || IsFocused ? 1 : 0.58);
-            Icon.Draw(g, "plus", new Rect(area.Center.X - size / 2, area.Center.Y - size / 2, size, size),
-                Brush(_hover || _selected ? "AccentText" : "Muted"));
+            var size = Math.Min(Compact ? 14 : 22, area.Height * 0.55);
+            Icon.Draw(g, "plus", new Rect(area.Center.X - size / 2, area.Center.Y - size / 2, size, size), Brush(_selected ? "AccentText" : "Muted"));
         }
 
         if (Caption is { } caption)
@@ -189,7 +189,7 @@ public sealed class SlotView : Control
         if (pk.IsShiny)
             Badge(g, new Rect(r.X + m, r.Y + m, s, s), ShinyExtensions.GetType(pk) == Shiny.AlwaysSquare ? "square" : "sparkles", Ink, Gold);
         if (_legal == false && settings.Display.FlagIllegal && !Session.HaX)
-            Badge(g, new Rect(r.X + m, r.Bottom - m - s - (Caption is null ? 0 : 20), s, s), "info", Blue, White);
+            Badge(g, new Rect(r.X + m, r.Bottom - m - s - (Caption is null ? 0 : 20), s, s), "info", Amber, AmberInk);
 
         double x = r.Right - m - s;
         void Right(string icon, IBrush back, IBrush fore) { Badge(g, new Rect(x, r.Y + m, s, s), icon, back, fore); x -= s + 2; }

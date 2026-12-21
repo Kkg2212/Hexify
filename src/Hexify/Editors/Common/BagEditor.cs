@@ -50,8 +50,8 @@ public sealed class BagEditor : SaveEditor
         }
         _search.TextChanged += (_, _) => F.Refresh();
         host.Content = Pocket();
-        var pockets = new Border { Child = Ui.Scroll(tabs), Width = 202, Padding = new Thickness(8) }.Cls("card").Top();
-        return Ui.G("Auto,*", "*", pockets.At(0, 0), host.Pad(14, 0, 0, 0).At(0, 1)).Pad(18, 4, 18, 18);
+        var pockets = new Border { Child = Ui.Scroll(tabs), Width = 202, Padding = new Thickness(8) }.Cls("panel").Top();
+        return Ui.G("Auto,*", "*", pockets.At(0, 0), host.Pad(16, 0, 0, 0).At(0, 1)).Pad(24, 8, 24, 24);
     }
 
     private static bool Used(InventoryItem i) => i.Index != 0 && i.Count != 0;
@@ -121,21 +121,21 @@ public sealed class BagEditor : SaveEditor
         if (!Fixed)
             cols.Add(new("", "34", (_, i) => Ui.IconBtn("x", "Remove", () => Do(() => { pouch.Items[i] = pouch.GetEmpty(); Store(); }), "ghost small")));
 
-        var add = new Picker { Placeholder = "Add an item…", Value = int.MinValue, Items = choices, IconOf = Icon, Width = 240, DropWidth = 300 }.Named("Add an item").Id("bag-add");
+        var add = new Picker { Placeholder = "Add an item", Value = int.MinValue, Items = choices, IconOf = Icon, Width = 240, DropWidth = 300 }.Named("Add an item").Id("bag-add");
         var addCount = new NumberBox { Min = 1, Max = Math.Max(1, pouch.MaxCount), Value = 1, Width = 72 }.Named("How many");
         add.Edited += v =>
         {
             add.Value = int.MinValue; // ready for the next one
             var i = Array.FindIndex(pouch.Items, x => x.Index == v);
             if (i < 0) i = Array.FindIndex(pouch.Items, x => !Used(x));
-            if (i < 0) { Dialogs.Toast("This pocket is full.", "info", bad: true); return; }
+            if (i < 0) { Dialogs.Toast("This pocket is full", "info", bad: true); return; }
             Do(() => { Change(pouch, i, v, (int)addCount.Value); Store(); });
             Dialogs.Toast($"Added {NameOf(v)}", "plus");
         };
         var used = form.Label(() => $"{pouch.Items.Count(Used):N0} / {pouch.Items.Length:N0} slots   ·   {pouch.Items.Where(Used).Sum(i => (long)i.Count):N0} items", "muted num");
         var heading = Ui.Row("Auto,*,Auto", 12, Ui.Img(Sprite.Program(Picture(pouch.Type), 2), 38, 38),
             Ui.V(3, Ui.Txt(Name(pouch.Type), "h2"), used),
-            Ui.Hz(6, Ui.MenuBtn("Give all", "sparkles", () => GiveMenu(pouch)).Id("bag-give"),
+            Ui.Hz(6, Ui.MenuBtn("Give all", "list-checks", () => GiveMenu(pouch)).Id("bag-give"),
                 Ui.MenuBtn("Sort", "arrow-down-up", () => SortMenu(pouch))));
         var actions = Fixed ? null : Ui.Row("*,Auto,Auto", 10, add.Also(p => p.Width = double.NaN), Ui.Txt("Quantity", "muted"), addCount);
         var table = InventoryTable(form, Rows, cols);
@@ -202,7 +202,7 @@ public sealed class BagEditor : SaveEditor
         bool usual = pouch.Type is not (InventoryType.PCItems or InventoryType.FreeSpace) || Sav is SAV8LA || Session.HaX;
         if (usual)
         {
-            yield return Ui.Item($"Every item, {Math.Max(1, pouch.MaxCount - 4):N0} each", () => GiveAll(pouch, Math.Max(1, pouch.MaxCount - 4)).Forget(), "sparkles");
+            yield return Ui.Item($"Every item, {Math.Max(1, pouch.MaxCount - 4):N0} each", () => GiveAll(pouch, Math.Max(1, pouch.MaxCount - 4)).Forget(), "list-checks");
             yield return Ui.Item("Every item, choose how many…", async () => { if (int.TryParse(await Dialogs.Input("How many of each?", $"Up to {pouch.MaxCount:N0}.", "99"), out var n)) await GiveAll(pouch, n); }, "list-checks");
             yield return Ui.Item("Set the count of items you have…", async () => { if (int.TryParse(await Dialogs.Input("How many of each?", $"Up to {pouch.MaxCount:N0}.", "99"), out var n)) Do(() => { pouch.ModifyAllCount(_bag, n); Store(); }); }, "hash");
             yield return Ui.Sep();
@@ -220,7 +220,7 @@ public sealed class BagEditor : SaveEditor
             if (pick == 1) Util.Rand.Shuffle(items);
         }
         Do(() => { pouch.GiveAllItems(_bag, items, count); Store(); });
-        Dialogs.Toast($"Filled {Name(pouch.Type)}", "sparkles");
+        Dialogs.Toast($"Filled {Name(pouch.Type)}", "circle-check");
     }
 
     private IEnumerable<Control> SortMenu(InventoryPouch pouch)

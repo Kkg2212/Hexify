@@ -11,13 +11,14 @@ In the app, open **About and licenses** to read the notices. Each [release](http
 - PKHeX credits [PokéSprite](https://github.com/msikma/pokesprite) by msikma and contributors for shiny sprites. See [PokéSprite’s MIT notice](PokeSprite.txt).
 - PKHeX credits [National Pokédex – Icon Dex](https://www.deviantart.com/mbcmechachu/art/National-Pokedex---Icon-Dex-824897934) by MBCMechachu (linked as Pikafan2000 in PKHeX) and collaborators for Pokémon Legends: Arceus sprites. See the [project’s artist credits](https://docs.google.com/spreadsheets/d/1kI_PDXnbghxjN2LBvxA6Pz-QqMYlVGN3Z1EivXOYwNY/edit?usp=sharing).
 - The game images in src/Hexify.Assets/img come via PKHeX. Rights in the underlying artwork remain with their owners. These credits document the sources. Hexify claims no permission or ownership of that artwork.
-- The six theme photographs have separate terms. [Themes.md](Themes.md) lists authors, sources, licenses and modifications. The README’s All tools screenshot uses the CC0 photograph *Northern lights over a lake* by I’m Priscilla (artographybyp).
+- The six theme photographs have separate terms. [Themes.md](Themes.md) lists authors, sources, licenses and modifications.
 
 ## Fonts and interface icons
 
 - Hexify Symbols is built by scripts/build-symbol-font.py from Noto Sans Math and Noto Sans Symbols 2 by the Noto Project Authors, plus glyphs drawn for Hexify. It uses the SIL Open Font License in [HexifySymbols-OFL.txt](HexifySymbols-OFL.txt).
 - Lucide 1.94.0 icons were converted to paths. [Lucide-ISC.txt](Lucide-ISC.txt) includes the Feather attribution and MIT terms.
-- Inter by the Inter Project Authors uses the SIL Open Font License in [Inter.txt](Inter.txt).
+- [Figtree](https://github.com/erikdkennedy/figtree) 2.001 by the Figtree Project Authors, the interface typeface, uses the SIL Open Font License in [Figtree-OFL.txt](Figtree-OFL.txt). Hexify includes the unmodified Regular, Medium, SemiBold and Bold files.
+- [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) 2.304 by the JetBrains Mono Project Authors, for IDs, PIDs, hex and other values read from the save, uses the SIL Open Font License in [JetBrainsMono-OFL.txt](JetBrainsMono-OFL.txt). Hexify includes the unmodified Regular and Medium files.
 
 ## Application packages
 

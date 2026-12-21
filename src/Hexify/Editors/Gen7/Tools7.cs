@@ -15,7 +15,7 @@ public sealed class PokeBeans7 : SaveEditor<SAV7>
         var names = ResortSave7.GetBeanIndexNames();
         var rows = Enumerable.Range(0, ResortSave7.BEANS_MAX).ToList();
         return Page(Ui.SectionWith("Poké Beans", Ui.Hz(6, Ui.Btn("255 of each", () => Do(() => Data.ResortSave.FillBeans()), "bean", "small").Id("beans-all"), Ui.Btn("None", () => Do(() => Data.ResortSave.ClearBeans()), "x", "small")),
-            Ui.Txt("Beans grow Poké Pelago and make Pokémon there friendlier.", "muted wrap"),
+            Ui.Txt("Beans grow Poké Pelago and make Pokémon there friendlier", "muted wrap"),
             Lists.Table<int>(F, () => rows, double.NaN, new("Bean", "*", (_, i) => Ui.Txt(i < names.Length ? names[i] : $"Bean {i + 1}")),
                 new("Count", "110", (rf, i) => rf.Num(() => Data.ResortSave.GetBeans()[i], v => Data.ResortSave.GetBeans()[i] = (byte)v, 0, 255).Cls("compact").Named(i < names.Length ? names[i] : $"Bean {i + 1}")))));
     }
@@ -48,7 +48,7 @@ public sealed class ZygardeCells7 : SaveEditor<SAV7>
         return Page(Parts.TrainerCards(
             [Ui.Section("Cells", F.Row("Collected", F.Num(() => Data.EventWork.ZygardeCellCount, v => SetCount((ushort)v), 0, ushort.MaxValue, 100), tip: "Cells and Cores you are carrying"),
                 F.Row("Ever found", F.Num(() => Data.EventWork.ZygardeCellTotal, v => Data.EventWork.ZygardeCellTotal = (ushort)v, 0, ushort.MaxValue, 100)),
-                Ui.Btn("Collect every cell", () => { Do(CollectAll); Dialogs.Toast("Collected every cell", "sparkles"); }, "sparkles", "small").Left().Id("cells-all"))], []),
+                Ui.Btn("Collect every cell", () => { Do(CollectAll); Dialogs.Toast("Collected every cell", "circle-check"); }, null, "small").Left().Id("cells-all"))], []),
             Ui.Section("Where they are", Lists.Table<int>(F, () => rows, 560, new("", "40", (_, i) => Ui.Txt($"{i + 1}", "faint num")),
                 new("Place", "*", (_, i) => Ui.Txt(i < places.Length ? places[i] : $"Cell {i + 1}")),
                 new("State", "220", (rf, i) => rf.Pick(States, () => Math.Min(2, (int)Data.EventWork.GetZygardeCell(i)), v => Data.EventWork.SetZygardeCell(i, (ushort)v)).Named($"Cell {i + 1}")))));
@@ -171,7 +171,7 @@ public sealed class FestivalPlaza7 : SaveEditor<SAV7>
             F.Row("Coins spent", F.Num(() => Data.GetRecord(CoinsUsedRecord), v => Data.SetRecord(CoinsUsedRecord, v), 0, 9_999_999, 120)),
             F.Label(() => $"{(long)Data.Festa.FestaCoins + Data.GetRecord(CoinsUsedRecord):N0} coins collected in all", "muted small"),
             F.Row("Started", Parts.When(F, () => Data.Festa.FestaDate ?? new DateTime(2000, 1, 1), v => Data.Festa.FestaDate = v)));
-        var messages = Ui.Section("Your messages", Ui.Txt("Phrases you say to visitors, as message numbers.", "muted wrap"),
+        var messages = Ui.Section("Your messages", Ui.Txt("Phrases you say to visitors, as message numbers", "muted wrap"),
             Ui.V(8, MessageKinds.Select((k, i) => F.Row(k, F.Num(() => Data.Festa.GetFestaMessage(i), v => Data.Festa.SetFestaMessage(i, (ushort)v), 0, ushort.MaxValue, 100), labelWidth: 150))));
         var prizes = Ui.SectionWith("Rank prizes", Ui.Hz(6, Ui.Btn("All collected", () => Do(() => { for (int i = 0; i < Prizes.Length; i++) Data.Festa.SetFestaPrizeReceived(i, 2); }), null, "small"), Ui.Btn("All ready", () => Do(() => { for (int i = 0; i < Prizes.Length; i++) Data.Festa.SetFestaPrizeReceived(i, 1); }), null, "small")),
             Ui.V(8, Prizes.Select((p, i) => F.Row(p, F.Pick(PrizeStates, () => Math.Min(2, (int)Data.Festa.GetFestPrizeReceived(i)), v => Data.Festa.SetFestaPrizeReceived(i, (byte)v), 180), labelWidth: 200))));
@@ -179,7 +179,7 @@ public sealed class FestivalPlaza7 : SaveEditor<SAV7>
         var phraseItems = Enumerable.Range(0, Phrases.Length).Select(r => new FlagItem(r, r == 0 ? Phrases[^1] : Phrases[r - 1])).ToList();
         var phrases = Ui.Section("Phrases", Lists.Flags(F, phraseItems, r => Data.Festa.GetFestaPhraseUnlocked(Phrase(r)), (r, v) => Data.Festa.SetFestaPhraseUnlocked(Phrase(r), v), 380));
         var facilities = Enumerable.Range(0, (int)JoinFesta7.FestaFacilityCount).ToList();
-        var facilityCard = Ui.Section("Facilities", Ui.Txt("The shops in your plaza and the person running each one.", "muted wrap"),
+        var facilityCard = Ui.Section("Facilities", Ui.Txt("The shops in your plaza and the person running each one", "muted wrap"),
             Lists.MasterDetail(F, () => facilities, (f, i) => Ui.V(0, Ui.Txt($"Facility {i + 1}"), f.Label(() => Data.Festa.GetFestaFacility(i).OriginalTrainerName is { Length: > 0 } n ? n : "Nobody", "faint caption")),
                 (f, i) => Ui.V(12, PropertyPanel.Build(f, () => Data.Festa.GetFestaFacility(i), null, 0, "", 170),
                     Ui.V(8, MessageKinds.Select((k, m) => f.Row(k, f.Num(() => Data.Festa.GetFestaFacility(i).GetMessage(m), v => Data.Festa.GetFestaFacility(i).SetMessage(m, (ushort)v), 0, ushort.MaxValue, 100), labelWidth: 170)))),
@@ -218,7 +218,7 @@ public sealed class Captures7b : SaveEditor<SAV7b>
             F.Row("Caught", F.Num(() => (decimal)C().TotalCaptured, v => { var c = C(); c.TotalCaptured = (uint)v; }, 0, uint.MaxValue, 140)),
             F.Row("Sent to the Professor", F.Num(() => (decimal)C().TotalTransferred, v => { var c = C(); c.TotalTransferred = (uint)v; }, 0, uint.MaxValue, 140)),
             Ui.Wrap(6, Ui.Btn("Add up the totals", () => Do(() => { var c = C(); c.TotalCaptured = c.CalculateTotalCaptured(); c.TotalTransferred = c.CalculateTotalTransferred(); }), "calculator", "small"),
-                Ui.Btn("Set every Pokémon you've seen to 999", () => Do(() => { var c = C(); c.SetAllCaptured(999, Data.Blocks.Zukan); c.SetAllTransferred(999, Data.Blocks.Zukan); c.TotalCaptured = c.CalculateTotalCaptured(); c.TotalTransferred = c.CalculateTotalTransferred(); }), "sparkles", "small").Id("captures-all")));
+                Ui.Btn("Set every Pokémon you've seen to 999", () => Do(() => { var c = C(); c.SetAllCaptured(999, Data.Blocks.Zukan); c.SetAllTransferred(999, Data.Blocks.Zukan); c.TotalCaptured = c.CalculateTotalCaptured(); c.TotalTransferred = c.CalculateTotalTransferred(); }), null, "small").Id("captures-all")));
         var search = new TextBox { PlaceholderText = "Filter Pokémon" };
         IReadOnlyList<ComboItem> shown = species;
         search.TextChanged += (_, _) => { var q = Picker.Fold(search.Text ?? ""); shown = q.Length == 0 ? species : [.. species.Where(s => Picker.Fold(s.Text).Contains(q))]; F.Refresh(); };
@@ -266,6 +266,6 @@ public sealed class Events7b : SaveEditor<SAV7b>
         tabs.SelectedIndex = 0;
         tabs.SelectionChanged += (_, _) => Show();
         Show();
-        return Ui.G("*", "Auto,*", tabs.Pad(20, 4, 20, 14).At(0), host.Pad(20, 0, 20, 20).At(1));
+        return Ui.G("*", "Auto,*", tabs.Pad(24, 8, 24, 16).At(0), host.Pad(24, 0, 24, 24).At(1));
     }
 }

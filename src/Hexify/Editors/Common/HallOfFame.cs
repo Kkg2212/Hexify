@@ -70,7 +70,7 @@ public sealed class HallOfFame3 : SaveEditor<SAV3>
             Child = Ui.Row("Auto,*", 14, Parts.Live(f, () => (m.Species, m.DisplayForm(Data.Version), 0, m.IsShiny), EntityContext.Gen3, 64, 54).Top(), Ui.V(8,
                 Ui.Row("*,Auto,*", 8, Parts.Species(f, () => m.Species, v => Set(() => m.Species = (ushort)v), EntityContext.Gen3).Named($"Member {i + 1}"), f.Num(() => m.Level, v => Set(() => m.Level = v), 0, 100, 60).Named("Level"), f.Text(() => m.Nickname, v => Set(() => m.Nickname = v), 10).Named("Nickname")),
                 Ui.Hz(8, Ui.Txt("ID", "muted"), f.Num(() => m.TID16, v => Set(() => m.TID16 = (ushort)v), 0, 65535, 70, 5).Named("Trainer ID"), f.Num(() => m.SID16, v => Set(() => m.SID16 = (ushort)v), 0, 65535, 70, 5).Named("Secret ID"), Ui.Txt("PID", "muted"), f.Hex(() => m.PID, v => Set(() => m.PID = (uint)v), 8, 100).Named("PID"),
-                    f.When(Ui.Chip("Shiny", "accent", "sparkles"), () => m.Species != 0 && m.IsShiny)))),
+                    f.When(Ui.Chip("Shiny", "warn", "sparkles"), () => m.Species != 0 && m.IsShiny)))),
         }.Cls("card");
     }
 }

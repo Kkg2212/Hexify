@@ -222,7 +222,7 @@ public static class Files
         else if (changed)
             Dialogs.Toast($"Replaced {target}", "check", "Undo", S.History.UndoCurrent());
         else
-            Dialogs.Toast("Box contents are unchanged.", "info");
+            Dialogs.Toast("Box contents are unchanged", "info");
         return true;
     }
 
@@ -537,7 +537,7 @@ public static class Files
         var text = GetShowdown(pks);
         if (string.IsNullOrWhiteSpace(text))
         {
-            Dialogs.Toast("There are no Pokémon to copy.", "info", bad: true);
+            Dialogs.Toast("There are no Pokémon to copy", "info", bad: true);
             return;
         }
         await Copy(text, pks.Count(p => p.Species != 0) == 1 ? "Copied as a Showdown set" : "Copied as a Showdown team");

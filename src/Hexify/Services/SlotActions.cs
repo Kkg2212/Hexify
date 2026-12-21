@@ -48,7 +48,7 @@ public static class SlotActions
     {
         if (slot.Read(S.Sav).Species == 0 && !slot.CanWriteTo(S.Sav))
         {
-            Dialogs.Toast("This slot is read-only.", "lock");
+            Dialogs.Toast("This slot is read-only", "lock");
             return;
         }
         await Editor.Open(slot.Read(S.Sav), CopyPartySlot(slot));
@@ -73,7 +73,7 @@ public static class SlotActions
     {
         if (!Editor.EditsComplete)
         {
-            Dialogs.Toast("Choose a species first.", "triangle-alert", bad: true);
+            Dialogs.Toast("Choose a species first", "triangle-alert", bad: true);
             return false;
         }
         if (!verbatim && !Editor.HasUnappliedChanges && Editor.MatchesOriginal(slot) && slot.Read(S.Sav).Species != 0)
@@ -135,7 +135,7 @@ public static class SlotActions
     {
         if (!slot.CanWriteTo(S.Sav))
         {
-            Dialogs.Toast("This slot is read-only.", "lock");
+            Dialogs.Toast("This slot is read-only", "lock");
             return false;
         }
         switch (slot.CanWriteTo(S.Sav, pk))
@@ -209,7 +209,7 @@ public static class SlotActions
             return;
         if (!from.CanWriteTo(S.Sav) || !to.CanWriteTo(S.Sav))
         {
-            Dialogs.Toast("That slot is read-only.", "lock", bad: true);
+            Dialogs.Toast("That slot is read-only", "lock", bad: true);
             return;
         }
         bool verbatim = (keys & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;

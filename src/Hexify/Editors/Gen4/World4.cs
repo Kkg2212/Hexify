@@ -32,7 +32,7 @@ public sealed class HoneyTrees4 : SaveEditor<SAV4Sinnoh>
         }
         var list = Enumerable.Range(0, Trees.Length).ToList();
         Control Detail(Form f, int i) => Ui.V(14, Ui.Section(Trees[i],
-            rare.Contains((byte)i) ? Ui.Chip("Munchlax can appear here", "ok", "sparkles").Left() : null,
+            rare.Contains((byte)i) ? Ui.Chip("Munchlax can appear here", "ok").Left() : null,
             f.Row("Waiting", f.Label(() => SpeciesName(i), "strong")),
             f.Row("Minutes left", Ui.Row("*,Auto", 8, f.Num(() => Math.Min(1440u, T(i).Time), v => Change(i, t => t.Time = (uint)v), 0, 1440, 110), Ui.Btn("Ready now", () => f.Set(() => Change(i, t => t.Time = 1080)), "clock", "small")), tip: "Honey lasts a day; a Pokémon can be met from 1080 minutes left down to 1"),
             f.Row("Shakes", f.Num(() => Math.Min(3, T(i).Shake), v => Change(i, t => t.Shake = v), 0, 3, 80), tip: "How much the tree shakes, from still to wildly"),
@@ -170,8 +170,8 @@ public sealed class Apricorns4 : SaveEditor<SAV4HGSS>
         var items = GameInfo.Strings.GetItemStrings(EntityContext.Gen4);
         var rows = Enumerable.Range(0, Order.Length).ToList();
         void All(int v) => Do(() => { foreach (var i in rows) Data.SetApricornCount(i, v); });
-        return Page(Ui.SectionWith("Apricorn Box", Ui.Hz(6, Ui.Btn("99 of each", () => All(99), "sparkles", "small").Id("apricorn-all"), Ui.Btn("None", () => All(0), "x", "small")),
-            Ui.Txt("Kurt turns these into special Poké Balls.", "muted wrap"),
+        return Page(Ui.SectionWith("Apricorn Box", Ui.Hz(6, Ui.Btn("99 of each", () => All(99), null, "small").Id("apricorn-all"), Ui.Btn("None", () => All(0), "x", "small")),
+            Ui.Txt("Kurt turns these into special Poké Balls", "muted wrap"),
             Lists.Table<int>(F, () => rows, double.NaN,
                 new("Apricorn", "*", (_, i) => Ui.Hz(8, Ui.Img(Sprite.Item(FirstApricorn + Order[i], EntityContext.Gen4), 26, 26), Ui.Txt(items[FirstApricorn + Order[i]]))),
                 new("Count", "110", (rf, i) => rf.Num(() => Data.GetApricornCount(i), v => Data.SetApricornCount(i, v), 0, 99).Cls("compact").Named(items[FirstApricorn + Order[i]])))));
@@ -195,7 +195,7 @@ public sealed class Safari4 : SaveEditor<SAV4HGSS>
             F.Row("Area switcher", F.Toggle(null, () => zone.AreaSwitcherState == 1, v => zone.AreaSwitcherState = (byte)(v ? 1 : 0)), tip: "Whether you can rearrange the areas"),
             F.Row("Days to wait", F.Num(() => zone.DayDelay, v => zone.DayDelay = (byte)v, 0, 255, 80)),
             F.Row("Minutes played", F.Num(() => zone.ElapsedPlayMinutes, v => zone.ElapsedPlayMinutes = (ushort)v, 0, ushort.MaxValue, 100)));
-        Control Ages(SafariZoneAreaSet4 set, string who) => Ui.Section($"Days each area has been placed ({who})", Ui.Txt("Areas that stay in place longer attract rarer Pokémon.", "muted wrap"),
+        Control Ages(SafariZoneAreaSet4 set, string who) => Ui.Section($"Days each area has been placed ({who})", Ui.Txt("Areas that stay in place longer attract rarer Pokémon", "muted wrap"),
             Ui.Cols(2, 8, areas.Select(a => F.Row(a.Text, F.Num(() => set.GetMapAge((SafariZoneType4)a.Value), v => { set.SetMapAge((SafariZoneType4)a.Value, (byte)v); set.FlushMapAges(); }, 0, 255, 80).Named($"{who} {a.Text} days"), labelWidth: 110))));
         Control Layout(SafariZoneAreaSet4 set, string who)
         {
@@ -221,7 +221,7 @@ public sealed class Safari4 : SaveEditor<SAV4HGSS>
                     Ui.Row("*,Auto,Auto", 8, f.Label(() => $"{Placed().Count} of {SafariZoneArea4.BlockCount} objects placed", "muted small"),
                         f.EnabledWhen(Ui.Btn("Add object", () => f.Set(Add), "plus", "small"), () => Placed().Count < SafariZoneArea4.BlockCount),
                         Ui.Btn("Remove all", () => f.Set(() => Change(i, a => a.ClearObjects())), "x", "small")),
-                    Ui.Txt("An object at 0, 0 with height 0 counts as empty, so it is removed.", "faint small wrap"),
+                    Ui.Txt("An object at 0, 0 with height 0 counts as empty, so it is removed", "faint small wrap"),
                     Lists.Table<int>(f, Placed, 380,
                         new("Object", "*", (rf, n) => rf.Pick(objectTypes, () => (int)set.Configurations[i].Objects[n].Type, v => Change(i, a => a.Objects[n].Type = (SafariZoneObjectType4)v)).Named($"{who} area {i + 1} object {n + 1}")),
                         new("X", "64", (rf, n) => rf.Num(() => set.Configurations[i].Objects[n].X, v => Change(i, a => a.Objects[n].X = (byte)v), 0, 255).Cls("compact").Named($"{who} area {i + 1} object {n + 1} X")),
@@ -233,7 +233,7 @@ public sealed class Safari4 : SaveEditor<SAV4HGSS>
                 Lists.MasterDetail(F, () => slots, (f, i) => Ui.V(0, Ui.Txt($"Space {i + 1}"), f.Label(() => Loc.Words(set.Configurations[i].Map.ToString()), "faint caption")), Detail, 180, 520, null, _slot, i => _slot = i));
         }
         var leader = zone.LinkLeader;
-        var friend = Ui.Section("Linked friend", Ui.Txt("A friend's Safari Zone layout received over a link.", "muted wrap"),
+        var friend = Ui.Section("Linked friend", Ui.Txt("A friend's Safari Zone layout received over a link", "muted wrap"),
             F.Row("Linked", F.Toggle(null, () => leader.IsLinked, v => leader.IsLinked = v)),
             F.Row("Name", F.Text(() => leader.OriginalTrainerName, v => leader.OriginalTrainerName = v, 7, 200)),
             F.Row("Gender", Views.Entity.MainTab.GenderPicker(F, () => leader.Gender, v => leader.Gender = v)),
@@ -330,7 +330,7 @@ public sealed class BattleVideos4 : SaveEditor<SAV4>
         {
             var video = Copy(i);
             if (video is null)
-                return Ui.Txt("This slot isn't in use in this save.", "muted");
+                return Ui.Txt("This slot isn't in use in this save", "muted");
             var names = video.GetTrainerNames();
             var teams = video.GetTeams();
             var players = Enumerable.Range(0, BattleVideo4.TrainerCount).Where(t => teams[t].Length != 0 || t < 2).Select(t =>
@@ -342,7 +342,7 @@ public sealed class BattleVideos4 : SaveEditor<SAV4>
                 Ui.Hz(8, Ui.Btn("Import…", () => Import(i).Forget(), "file-up", "small"), Ui.Btn("Export…", () => Files.SaveBytes("Export battle video", $"{PathUtil.CleanFileName(video.GetName())}.{BattleVideo4.Extension}", BattleVideo4.Extension, Data.GetBattleVideo(i)!.Data.ToArray()).Forget(), "file-down", "small")),
                 Ui.Cols(2, 10, players));
         }
-        return Page(Ui.Section("Battle videos", Ui.Txt("Videos recorded at the Battle Frontier and in Wi-Fi battles.", "muted wrap"),
+        return Page(Ui.Section("Battle videos", Ui.Txt("Videos recorded at the Battle Frontier and in Wi-Fi battles", "muted wrap"),
             Lists.MasterDetail(F, () => slots, (f, i) => Ui.V(0, Ui.Txt($"Video {i + 1}"), f.Label(() => Title(i), "faint caption")), Detail, 230, 560, null, _open, i => _open = i)));
     }
 

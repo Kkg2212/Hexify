@@ -158,6 +158,6 @@ public sealed class BlocksEditor : SaveEditor
         search.TextChanged += (_, _) => Fill();
         Fill();
         return Page(Ui.Section("Save details", Warning(), search, host),
-            Ui.Section("Raw data", Ui.Txt($"{Sav.Data.Length:N0} bytes as they are kept in memory.", "muted"), HexView(F, () => Sav.Data)));
+            Ui.Section("Raw data", Ui.Txt($"{Sav.Data.Length:N0} bytes as they are kept in memory", "muted"), HexView(F, () => Sav.Data)));
     }
 }

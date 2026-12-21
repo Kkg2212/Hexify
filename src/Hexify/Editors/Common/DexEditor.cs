@@ -66,7 +66,7 @@ public abstract class DexEditor : SaveEditor
         var bar = new ProgressBar { Maximum = Math.Max(1, total), Height = 6, MinWidth = 120, CornerRadius = new CornerRadius(3) };
         F.Track(bar, b => { b.Value = _rows.Count(r => Counts(r) && Caught(r)); b.Classes.Set("started", b.Value > 0); });
         var counts = F.Label(() => { int c = _rows.Count(r => Counts(r) && Caught(r)), s = _rows.Count(r => Counts(r) && Seen(r)); return $"{c:N0} caught · {s:N0} seen · {total:N0} in all"; }, "num strong");
-        var complete = Ui.Btn("Complete Pokédex", CompletePokedex, "sparkles", "primary").Id("dex-complete-all")
+        var complete = Ui.Btn("Complete Pokédex", CompletePokedex, null, "primary").Id("dex-complete-all")
             .Tip("Mark every entry seen and caught, including supported forms, languages and completion flags. Undo restores your previous progress.");
         var progress = Ui.V(7, counts, bar);
         var actions = Ui.Wrap(8, complete,
@@ -75,7 +75,7 @@ public abstract class DexEditor : SaveEditor
 
         var start = Math.Max(0, _rows.ToList().FindIndex(r => r.Index == _index));
         var list = Lists.MasterDetail(F, () => _shown, Label, (f, r) => Ui.V(14, Detail(f, r)), 300, double.NaN, Ui.V(6, _search, _filter).Pad(8), start, r => _index = r.Index);
-        return Ui.G("*", "Auto,*", top.Pad(20, 4, 20, 14).At(0), list.Pad(20, 0, 8, 20).At(1));
+        return Ui.G("*", "Auto,*", top.Pad(24, 8, 24, 16).At(0), list.Pad(24, 0, 8, 24).At(1));
     }
 
     private void Filter()

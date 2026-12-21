@@ -29,7 +29,7 @@ public static class Troubleshoot
         List<ComboItem> Versions() => [.. GameUtil.GameVersions.Where(v => v.SaveFileType == pick.Type).Distinct().Select(v => new ComboItem(GameInfo.GetVersionName(v) is { Length: > 0 } n ? n : v.ToString(), (int)v))];
         var versions = Versions();
         var f = new Form();
-        var go = await Dialogs.Show<object>(close => Ui.V(16, Ui.Txt("Read it as which game?", "h2"), Ui.Txt("Use this when a save isn't recognised or opens as the wrong game.", "muted wrap"),
+        var go = await Dialogs.Show<object>(close => Ui.V(16, Ui.Txt("Read it as which game?", "h2"), Ui.Txt("Use this when a save isn't recognised or opens as the wrong game", "muted wrap"),
             f.Row("Save type", f.Pick([.. types.Select((t, i) => new ComboItem(Loc.Words(t.ToString()), i))], () => Array.IndexOf(types, pick.Type), v => { pick.Type = types[v]; versions = Versions(); pick.Version = versions.Count == 0 ? GameVersion.Any : (GameVersion)versions[0].Value; })),
             f.Row("Version", f.Pick(() => versions, () => (int)pick.Version, v => pick.Version = (GameVersion)v), () => versions.Count > 1),
             f.Row("Language", f.PickEnum(() => pick.Language, v => pick.Language = v)),

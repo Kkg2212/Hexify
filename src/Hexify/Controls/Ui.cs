@@ -135,7 +135,11 @@ public static class Ui
     }
     public static Border Line() => new Border().Cls("line");
 
+    /// <summary>A section of a page: its contents under a hairline (see Border.card in Styles.axaml).</summary>
     public static Border Card(params IEnumerable<Control?> children) => new Border { Child = V(12, children) }.Cls("card");
+
+    /// <summary>A filled box for things that hold something, like slots or a list to pick from.</summary>
+    public static Border Panel(params IEnumerable<Control?> children) => new Border { Child = V(12, children) }.Cls("panel");
 
     public static Border Section(string title, params IEnumerable<Control?> children)
         => Card([Txt(title, "h3"), .. children]);
@@ -158,7 +162,7 @@ public static class Ui
     {
         Control? content = (icon, text) switch
         {
-            (not null, not null) => Hz(7, Ico(icon, cls.Contains("small") ? 13 : 15), Txt(text)),
+            (not null, not null) => Hz(8, Ico(icon, cls.Contains("small") ? 13 : 15), Txt(text)),
             (not null, null) => Ico(icon, cls.Contains("small") ? 14 : 16),
             _ => Txt(text),
         };

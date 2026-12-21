@@ -84,7 +84,7 @@ public static class OtTab
             var sav = S.Sav;
             if (sav.OT.Length == 0 || sav.IsOriginalHandler(pk, false))
             {
-                Dialogs.Toast("You are its original trainer, so there is no other trainer to set.", "info");
+                Dialogs.Toast("You are its original trainer, so there is no other trainer to set", "info");
                 return;
             }
             pk.HandlingTrainerName = sav.OT;

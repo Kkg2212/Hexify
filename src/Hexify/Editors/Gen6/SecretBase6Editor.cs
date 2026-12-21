@@ -16,7 +16,7 @@ public sealed class SecretBase6Editor : SaveEditor<SAV6AO>
     {
         var all = Enumerable.Range(0, SecretBase6Block.OtherSecretBaseCount + 1).ToList();
         return Page(
-            Ui.Section("Secret Base", F.Row("Flags captured", F.Num(() => Data.Records.GetRecord(FlagRecord), v => Data.Records.SetRecord(FlagRecord, v), 0, 9_999_999, 110)), Ui.Btn("Own every decoration", () => { Do(Data.SecretBase.GiveAllGoods); Dialogs.Toast("Added every decoration", "sparkles"); }, "sparkles", "small").Left()),
+            Ui.Section("Secret Base", F.Row("Flags captured", F.Num(() => Data.Records.GetRecord(FlagRecord), v => Data.Records.SetRecord(FlagRecord, v), 0, 9_999_999, 110)), Ui.Btn("Own every decoration", () => { Do(Data.SecretBase.GiveAllGoods); Dialogs.Toast("Added every decoration", "circle-check"); }, null, "small").Left()),
             Ui.Section("Bases", Lists.MasterDetail(F, () => all, (f, i) => Ui.Row("Auto,*", 8, i == 0 ? Ui.Ico("house", 14) : Ui.Txt($"{i:00}", "faint num small"), f.Label(() => Get(i).TrainerName is { Length: > 0 } n ? n : "Empty")), Detail, 210, 760, null, _base, i => _base = i)));
     }
 

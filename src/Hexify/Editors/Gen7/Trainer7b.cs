@@ -23,7 +23,7 @@ public sealed class Trainer7b : SaveEditor<SAV7b>
             Position(),
         ]), Park());
 
-    private void Give(string text, Action a) { Do(a); Dialogs.Toast(text, "sparkles"); }
+    private void Give(string text, Action a) { Do(a); Dialogs.Toast(text, "circle-check"); }
 
     private Control Position()
     {
@@ -82,7 +82,7 @@ public sealed class Trainer7b : SaveEditor<SAV7b>
     private async Task ExportAll()
     {
         var all = A.Park.GetAllEntities().Where(z => z.Species != 0).ToArray();
-        if (all.Length == 0) { Dialogs.Toast("The GO Park is empty.", "info"); return; }
+        if (all.Length == 0) { Dialogs.Toast("The GO Park is empty", "info"); return; }
         if (await Files.PickFolder("Export GO Park Pokémon") is not { } folder) return;
         for (int i = 0; i < all.Length; i++)
         {

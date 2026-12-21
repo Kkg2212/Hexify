@@ -74,9 +74,9 @@ public sealed class Extras2 : SaveEditor<SAV2>
             F.When(Ui.Btn("Make the GS Ball available", () => { Do(s.EnableGSBallMobileEvent); Dialogs.Toast("The GS Ball is waiting", "gift"); }, "gift", "small").Left().Id("g2-gsball"), () => !s.IsEnabledGSBallMobileEvent));
         bool AllDecorations() { for (int i = FirstDecoration; i <= LastDecoration; i++) if (!s.GetEventFlag(i)) return false; return true; }
         Control decorations = Ui.Section("Decorations",
-            Ui.Txt("Furniture, dolls, posters and plants for your room.", "muted wrap"),
+            Ui.Txt("Furniture, dolls, posters and plants for your room", "muted wrap"),
             F.Row("Owned", F.Label(() => { int n = 0; for (int i = FirstDecoration; i <= LastDecoration; i++) if (s.GetEventFlag(i)) n++; return $"{n} of {LastDecoration - FirstDecoration + 1}"; })),
-            F.When(Ui.Btn("Get every decoration", () => { Do(s.UnlockAllDecorations); Dialogs.Toast("Every decoration is yours", "sparkles"); }, "sparkles", "small").Left().Id("g2-decor"), () => !AllDecorations()));
+            F.When(Ui.Btn("Get every decoration", () => { Do(s.UnlockAllDecorations); Dialogs.Toast("Added every decoration", "circle-check"); }, null, "small").Left().Id("g2-decor"), () => !AllDecorations()));
         return Page(Parts.TrainerCards([clock, decorations], [gsBall]));
     }
 }
@@ -92,8 +92,8 @@ public sealed class StadiumTeams : SaveEditor<SAV_STADIUM>
         var list = Enumerable.Range(0, teams.Length).ToList();
         var context = Data.Context;
         Control Slot(PKM pk, int i) => pk.Species == 0
-            ? Ui.Card(Ui.Txt("Empty", "faint")).Also(c => c.MinHeight = 120)
-            : Ui.Card(Ui.Row("Auto,*", 12, new SpriteView(SpriteArt.Of(pk.Species, pk.Form, pk.Gender, pk.IsShiny, context), 80, 64) { Zoom = 2.4 },
+            ? new Border { Child = Ui.Txt("Empty", "faint"), MinHeight = 120 }.Cls("panel")
+            : Ui.Panel(Ui.Row("Auto,*", 12, new SpriteView(SpriteArt.Of(pk.Species, pk.Form, pk.Gender, pk.IsShiny, context), 80, 64) { Zoom = 2.4 },
                 Ui.V(4, Ui.Txt(pk.Nickname, "strong"), Ui.Txt($"{GameInfo.Strings.Species[pk.Species]} · level {pk.CurrentLevel}", "muted small"),
                     Ui.Txt(string.Join(", ", pk.Moves.Where(m => m != 0).Select(m => GameInfo.Strings.Move[m])), "faint small wrap"),
                     Ui.Btn("Open", () => Files.OpenPokemon(pk.Clone()).Forget(), "pencil", "small").Left().Named($"Open {pk.Nickname} {i + 1}")).Mid()));

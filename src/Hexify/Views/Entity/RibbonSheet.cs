@@ -55,7 +55,7 @@ public static class RibbonSheet
             var all = RibbonInfo.GetRibbonInfo(ed.Pk).Where(r => q.Length == 0 || Picker.Fold(names.GetName(r.Name)).Contains(q)).ToList();
             foreach (var (state, title, note) in new[]
             {
-                (State.Wrong, "Non-standard ribbons", "accent"), (State.Missing, "Usually present", "accent"), (State.Possible, "Possible for this Pokémon", "ok"), (State.Mark, "Marks", ""), (State.Other, "Other ribbons", ""),
+                (State.Wrong, "Non-standard ribbons", "warn"), (State.Missing, "Usually present", ""), (State.Possible, "Possible for this Pokémon", "ok"), (State.Mark, "Marks", ""), (State.Other, "Other ribbons", ""),
             })
             {
                 var group = all.Where(r => states.GetValueOrDefault(r.Name, State.Other) == state).OrderBy(r => names.GetName(r.Name), StringComparer.CurrentCulture).ToList();

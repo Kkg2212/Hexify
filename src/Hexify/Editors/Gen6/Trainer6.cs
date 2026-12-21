@@ -61,7 +61,7 @@ public sealed class Trainer6 : SaveEditor<SAV6>
             return null;
         var choices = Enum.GetValues<TrainerSprite6>().Where(s => AO is not null || s <= TrainerSprite6.Trevor).Select(s => new ComboItem(Loc.Words(s.ToString()).Replace(" XY", " (X/Y)").Replace(" AO", " (OR/AS)"), (int)s)).ToArray();
         return Ui.Section("Trainer picture", Ui.Row("Auto,*", 18, F.Pic(() => Sprite.Trainer(Sav), 96, 96),
-            Ui.V(8, Ui.Txt("Shown to other players online.", "muted wrap"), F.Pick(choices, () => ms.MultiplayerSpriteID, v => ms.MultiplayerSpriteID = v, v => Sprite.Misc($"tr_{v:00}", 2))).Mid()));
+            Ui.V(8, Ui.Txt("Shown to other players online", "muted wrap"), F.Pick(choices, () => ms.MultiplayerSpriteID, v => ms.MultiplayerSpriteID = v, v => Sprite.Misc($"tr_{v:00}", 2))).Mid()));
     }
 
     private Control? Maison()
