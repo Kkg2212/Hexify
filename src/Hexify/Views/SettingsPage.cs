@@ -28,6 +28,9 @@ public sealed class SettingsPage : AppPage
 
     public override void Leaving() => Updater.Changed -= _updatesChanged;
 
+    /// <summary>Shows settings that were changed elsewhere, like in the top bar.</summary>
+    public void Refresh() => _form.Refresh();
+
     private void ShowUpdates(Shell shell)
     {
         var next = Updater.Update?.Version.ToString(3);
@@ -83,6 +86,7 @@ public sealed class SettingsPage : AppPage
             f.EnabledWhen(f.Row("Light or dark", f.PickEnum(() => a.Theme, v => a.Theme = v, 190), tip: "Picture themes are always dark, so this applies when no picture is chosen."), () => !Picture()), f.Row("Accent", accents),
             f.Row("Auto-apply edits", f.Toggle(null, () => a.AutoApply, v => a.AutoApply = v), tip: "Apply edits to the selected Pokémon after you pause typing. Adding or replacing a Pokémon still needs your confirmation. Save writes changes to the file."),
             f.Row("Size", f.Pick([.. new[] { 80, 90, 100, 110, 125, 140, 160 }.Select(p => new PKHeX.Core.ComboItem($"{p}%", p))], () => a.Scale, v => a.Scale = v, null, false, 190)),
+            f.Row("Fit to window", f.Toggle(null, () => a.FitWindow, v => a.FitWindow = v).Id("settings-fit"), tip: "Enlarges the interface to fill a big window. Size is applied on top."),
             f.Row("Language", f.Pick([.. Loc.Languages.Select(l => l.Name)], () => codes.IndexOf(s.Settings.Startup.Language), v => s.SetLanguage(codes[v]), 190), tip: "Names of Pokémon, moves, items and game text"));
 
         Control Part(string label, Func<bool> get, Action<bool> set, string tip) => f.EnabledWhen(f.Row(label, f.Toggle(null, get, set), tip: tip), () => !a.ReduceMotion);
@@ -103,7 +107,7 @@ public sealed class SettingsPage : AppPage
         ShowUpdates(shell);
         Updater.Changed += _updatesChanged = () => ShowUpdates(shell);
         var updates = Ui.Section("Updates", _updates);
-        Content = Ui.Scroll(Ui.V(16, themes, look, motion, updates, rest, folder).Pad(24, 8, 24, 32).MaxW(1500).Left());
+        Content = Ui.Scroll(Fit.Page(Ui.V(16, themes, look, motion, updates, rest, folder).Pad(24, 8, 24, 32), 1500));
     }
 
     // Themes
@@ -265,6 +269,6 @@ public sealed class AboutPage : AppPage
             Ui.Btn("Source code and downloads", () => Shell.OpenWeb(Updater.ProjectPage), "external-link").Left());
         var viewer = Ui.Section("Licenses and credits", Lists.MasterDetail(new Form(), () => files, p => Ui.Txt(Path.GetFileName(p) == "LICENSE" ? "Hexify and PKHeX (GPL-3.0)" : Path.GetFileNameWithoutExtension(p)),
             (_, p) => new SelectableTextBlock { Text = File.ReadAllText(p), TextWrapping = TextWrapping.Wrap, FontSize = 12, LineHeight = 18 }, 270, 520));
-        Content = Ui.Scroll(Ui.V(16, about, files.Count == 0 ? null : viewer).Pad(24, 8, 24, 32).MaxW(1500).Left());
+        Content = Ui.Scroll(Fit.Page(Ui.V(16, about, files.Count == 0 ? null : viewer).Pad(24, 8, 24, 32), 1500));
     }
 }

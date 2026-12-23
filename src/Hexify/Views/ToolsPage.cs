@@ -28,10 +28,10 @@ public sealed class ToolsPage : AppPage
             Content = Ui.Empty("wrench", q.Length == 0 ? "No save file is open" : "No tool matches", q.Length == 0 ? "Open a save to edit its trainer, bag, Pokédex and more." : $"Nothing is called “{_search.Text?.Trim()}”. Try a shorter word.", q.Length == 0 ? Ui.Btn("Open file…", () => Files.OpenDialog().Forget(), null, "primary") : null);
             return;
         }
-        Content = Ui.Scroll(Ui.V(24, EditorRegistry.Groups.Select(g =>
+        Content = Ui.Scroll(Fit.Page(Ui.V(24, EditorRegistry.Groups.Select(g =>
         {
             var list = tools.Where(t => t.Group == g).OrderBy(t => t.DisplayTitle, StringComparer.CurrentCulture).ToList();
-            return list.Count == 0 ? null : Ui.Section(g, Ui.Cols(3, 4, list.Select(t => (Control)HomePage.ToolRow(t))));
-        })).Pad(24, 8, 24, 32).Also(c => c.MaxWidth = 1120).Left());
+            return list.Count == 0 ? null : Ui.Section(g, AdaptiveGrid.Create(300, 5, list.Select(t => (Control)HomePage.ToolRow(t)), 4, even: true, aligned: true));
+        })).Pad(24, 8, 24, 32), 1120));
     }
 }

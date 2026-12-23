@@ -21,8 +21,8 @@ public abstract class SaveEditor
     /// <summary>Runs a button's change and refreshes every field.</summary>
     protected void Do(Action change) => F.Set(change);
 
-    /// <summary>Common page layout: cards in columns that don't stretch too wide to read.</summary>
-    protected static Control Page(params IEnumerable<Control?> cards) => Ui.Scroll(Ui.V(16, cards).Pad(24, 8, 24, 32).Also(c => c.MaxWidth = 1640).Left());
+    /// <summary>Common page layout: cards in columns that don't stretch too wide to read, unless the page should fit the window.</summary>
+    protected static Control Page(params IEnumerable<Control?> cards) => Ui.Scroll(Fit.Page(Ui.V(16, cards).Pad(24, 8, 24, 32), 1640));
 }
 
 public abstract class SaveEditor<T> : SaveEditor where T : class

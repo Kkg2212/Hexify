@@ -227,11 +227,20 @@ public sealed class SlotGrid : Panel
     public double Aspect { get; set; } = 1.16;
     public double MaxSlotWidth { get; set; } = 118;
     public double MaxGridHeight { get; set; } = double.PositiveInfinity;
+    /// <summary>With "Fit to window", slots take the whole width and stay as tall as <see cref="MaxSlotWidth"/> makes them.</summary>
+    public bool Wide { get; set; }
+
+    static SlotGrid() => AffectsMeasure<SlotGrid>(Fit.OnProperty);
 
     private Size Cell(double width)
     {
         var rows = Math.Max(1, (Children.Count + Columns - 1) / Columns);
-        var w = Math.Min(MaxSlotWidth, (width - Gap * (Columns - 1)) / Columns);
+        bool fit = GetValue(Fit.OnProperty);
+        var share = (width - Gap * (Columns - 1)) / Columns;
+        if (fit && Wide)
+            return new Size(Math.Max(16, Math.Floor(share)), Math.Round(Math.Max(16, Math.Min(MaxSlotWidth, share)) / Aspect));
+        // A box that knows how much height there is grows into it.
+        var w = fit && double.IsFinite(MaxGridHeight) ? share : Math.Min(MaxSlotWidth, share);
         if (double.IsFinite(MaxGridHeight))
             w = Math.Min(w, (MaxGridHeight - Gap * (rows - 1)) / rows * Aspect);
         w = Math.Max(16, Math.Floor(w));

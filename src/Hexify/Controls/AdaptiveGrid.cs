@@ -4,13 +4,14 @@ using Avalonia.Controls;
 namespace Hexify.Controls;
 
 /// <summary>Reflow cards at their readable width without rebuilding fields or losing focus.</summary>
-public sealed class AdaptiveGrid(double minimum, int maxColumns, double gap = 12, bool balance = false, bool even = false) : Panel
+public sealed class AdaptiveGrid(double minimum, int maxColumns, double gap = 12, bool balance = false, bool even = false, bool aligned = false) : Panel
 {
     /// <param name="balance">Puts each card in the shortest column.</param>
     /// <param name="even">Gives all cards in a row the height of the tallest one.</param>
-    public static AdaptiveGrid Create(double minimum, int maxColumns, IEnumerable<Control?> children, double gap = 12, bool balance = false, bool even = false)
+    /// <param name="aligned">Keeps empty columns, so several grids under each other line up.</param>
+    public static AdaptiveGrid Create(double minimum, int maxColumns, IEnumerable<Control?> children, double gap = 12, bool balance = false, bool even = false, bool aligned = false)
     {
-        var panel = new AdaptiveGrid(minimum, maxColumns, gap, balance, even);
+        var panel = new AdaptiveGrid(minimum, maxColumns, gap, balance, even, aligned);
         foreach (var child in children.OfType<Control>()) panel.Children.Add(child);
         return panel;
     }
@@ -18,7 +19,7 @@ public sealed class AdaptiveGrid(double minimum, int maxColumns, double gap = 12
     private double Layout(double width, bool measure)
     {
         if (Children.Count == 0) return 0;
-        int columns = Math.Clamp((int)((width + gap) / (minimum + gap)), 1, Math.Min(maxColumns, Children.Count));
+        int columns = Math.Clamp((int)((width + gap) / (minimum + gap)), 1, aligned ? maxColumns : Math.Min(maxColumns, Children.Count));
         var cell = Math.Max(0, (width - gap * (columns - 1)) / columns);
         var heights = new double[columns];
         var shown = Children.Where(c => c.IsVisible).ToList();
