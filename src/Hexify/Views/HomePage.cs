@@ -82,7 +82,7 @@ public sealed class HomePage : AppPage
         var pick = new Picker { Items = games, Value = (int)S.Settings.Startup.DefaultSaveVersion, Width = 240 };
         var blank = Ui.Section("Start without a save", Ui.Txt("Creates an empty save for the game you choose. Export Pokémon from it as files or Showdown sets.", "muted wrap"),
             Ui.Hz(8, pick, Ui.Btn("Create empty save", () => Files.NewBlank((GameVersion)pick.Value).Forget()).Id("start-blank")));
-        return Fit.Page(Ui.V(32, intro, AdaptiveGrid.Create(424, 2, [recents, blank], 32)), 1160);
+        return Ui.V(32, intro, AdaptiveGrid.Create(424, 2, [recents, blank], 32)).MaxW(1160).Left();
     }
 
     private static async Task FindSaves()
@@ -164,7 +164,7 @@ public sealed class HomePage : AppPage
                     caption = pk.IsEgg ? "Egg" : $"{GameInfo.Strings.Species[pk.Species]} · Lv {pk.CurrentLevel}";
                 return ((ISlotInfo)new SlotInfoParty(i), caption);
             }).ToList();
-            view.ShowSlots(slots, 6, 240, wide: true);
+            view.ShowSlots(slots, 6, 240);
             var members = party.Where(p => p.Species != 0 && !p.IsEgg).ToArray();
             var levels = members.Select(p => (int)p.CurrentLevel).ToArray();
             var health = members.Where(p => p.Stat_HPMax > 0).ToArray();
@@ -183,7 +183,7 @@ public sealed class HomePage : AppPage
         var quick = tools.Count == 0 ? null : Ui.SectionWith("Tools for this game", Ui.Btn("All tools", () => Files.GoTo("tools"), null, "link"),
             AdaptiveGrid.Create(250, 4, tools, 4, even: true));
         var figures = Ui.Card(AdaptiveGrid.Create(240, 3, facts, 32));
-        return Fit.Page(Ui.V(32, TrainerBanner(sav), team, figures, quick), 1480);
+        return Ui.V(32, TrainerBanner(sav), team, figures, quick).MaxW(1480).Left();
     }
 
     private static Control TrainerBanner(SaveFile sav)

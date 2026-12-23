@@ -28,7 +28,7 @@ public sealed class Shell : Window
     private readonly ContentControl _page = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
     private readonly TextBlock _title = Ui.Txt("", "h1");
     private readonly StackPanel _actions = Ui.Hz(8).Mid();
-    private readonly Button _undo, _redo, _save, _toggleEntity, _fit;
+    private readonly Button _undo, _redo, _save, _toggleEntity;
     private readonly ContentControl _saveCard = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly Border _entityPanel;
     private readonly Border _updateBar = new Border { IsVisible = false, MinHeight = 52, BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(OperatingSystem.IsMacOS() ? 92 : 20, 8, 16, 8) }
@@ -82,12 +82,11 @@ public sealed class Shell : Window
         _redo = Ui.IconBtn("redo-2", "Redo", () => S.History.Redo()).Id("redo");
         _save = Ui.Btn("Save", () => Files.Save().Forget(), "save", "primary").Id("save");
         _toggleEntity = Ui.IconBtn("panel-right", "Show or hide the Pokémon editor", () => { _entityHidden = !_entityHidden; UpdateEntityPanel(); });
-        _fit = Ui.Btn("Fit to window", ToggleFit, "maximize-2", "ghost small").Mid().Id("fit-window");
         var find = Ui.IconBtn("search", $"Find anything ({(mac ? "⌘" : "Ctrl+")}K)", () => CommandPalette.Show(this).Forget()).Id("palette");
         var bar = new Border
         {
             Height = 60, Padding = new Thickness(24, 0, 16, 0),
-            Child = Ui.Row("*,Auto,Auto", 12, _title, _actions, Ui.Hz(4, _fit, find, _undo, _redo, _toggleEntity, _save.Pad(6, 0, 0, 0))),
+            Child = Ui.Row("*,Auto,Auto", 12, _title, _actions, Ui.Hz(4, find, _undo, _redo, _toggleEntity, _save.Pad(6, 0, 0, 0))),
         };
         MakeDraggable(bar);
 
@@ -110,7 +109,6 @@ public sealed class Shell : Window
         S.SaveLoaded += Dialogs.ClearToast;
         // The theme picture lies behind everything and isn't zoomed with the interface.
         var root = new Panel { Children = { _backdrop, _zoom } };
-        root.SizeChanged += (_, _) => ApplyZoom();
         RenderOptions.SetBitmapInterpolationMode(root, Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality);
         Content = root;
         // After every layout pass (the window itself never raises this; its content does).
@@ -124,7 +122,6 @@ public sealed class Shell : Window
             _compact = compact;
             _side.Width = compact ? 68 : 226;
             UpdatePartnerRoom();
-            ShowFit();
             BuildNav();
             UpdateState();
         };
@@ -592,46 +589,11 @@ public sealed class Shell : Window
         (Application.Current as App)?.SetAccent(a.Accent);
         Motion.Apply(Application.Current!);
         MinWidth = Math.Max(1000, 1000 * a.Scale / 100.0);
-        ApplyZoom();
-        ShowFit();
+        _zoom.LayoutTransform = a.Scale == 100 ? null : new ScaleTransform(a.Scale / 100.0, a.Scale / 100.0);
         UpdatePartner();
         AppearanceReady = ShowBackdrop(_theme, a);
         AppearanceReady.Forget();
         if (cover is not null) Uncover(cover).Forget();
-    }
-
-    private double _zoomed = 1;
-
-    /// <summary>The chosen size, enlarged to fill the window when "Fit to window" is on.</summary>
-    private void ApplyZoom()
-    {
-        var a = S.Settings.Appearance;
-        var root = (Control)Content!;
-        root.SetValue(Fit.OnProperty, a.FitWindow);
-        var zoom = a.Scale / 100.0 * (a.FitWindow ? Fit.Factor(root.Bounds.Size) : 1);
-        if (Math.Abs(zoom - _zoomed) < 0.001)
-            return;
-        _zoomed = zoom;
-        _zoom.LayoutTransform = Math.Abs(zoom - 1) < 0.001 ? null : new ScaleTransform(zoom, zoom);
-    }
-
-    /// <summary>Turns "Fit to window" on or off, from the top bar of any screen.</summary>
-    public void ToggleFit()
-    {
-        S.Settings.Appearance.FitWindow = !S.Settings.Appearance.FitWindow;
-        ApplyAppearance();
-        S.Settings.Save();
-        (_current as SettingsPage)?.Refresh();
-    }
-
-    private void ShowFit()
-    {
-        bool on = S.Settings.Appearance.FitWindow;
-        if (_compact == _fit.Content is StackPanel) // a narrow window has room for the icon only
-            _fit.Content = _compact ? Ui.Ico("maximize-2", 14) : Ui.Hz(8, Ui.Ico("maximize-2", 13), Ui.Txt("Fit to window"));
-        _fit.Classes.Set("on", on);
-        _fit.Tip(on ? "The interface fills the window. Click for its normal size" : "Enlarge the interface to fill the window");
-        Avalonia.Automation.AutomationProperties.SetItemStatus(_fit, on ? "On" : "Off");
     }
 
     private (string, AppTheme, string, GlassBlur)? _look;
@@ -802,7 +764,7 @@ public sealed class Shell : Window
                 I("Copy Party as Showdown Sets", () => Files.CopyShowdown([.. S.Sav.HasParty ? S.Sav.PartyData : []]).Forget()), I("Copy Box as Showdown Sets", () => Files.CopyShowdown(S.Sav.HasBox ? S.Sav.GetBoxData(S.Sav.CurrentBox) : []).Forget())),
             Top("Data", I("Import Folder of Pokémon…", () => Files.LoadBoxes().Forget()), I("Export Pokémon as Files…", () => { if (S.Sav.HasBox) BoxExportSheet.Show(S.Sav.CurrentBox).Forget(); }), new NativeMenuItemSeparator(), I("Pokémon Database", () => Navigate("db"), Key.D4), I("Encounters", () => Navigate("encounters"), Key.D5), I("Mystery Gifts", () => Navigate("giftdb")),
                 new NativeMenuItemSeparator(), I("Batch Editor", () => Navigate("batch")), I("Box Report", () => Navigate("report"))),
-            Top("View", I("Find Anything…", () => CommandPalette.Show(this).Forget(), Key.K), I("Fit to Window", ToggleFit), new NativeMenuItemSeparator(), I("Overview", () => Navigate("home"), Key.D1), I("Boxes", () => Navigate("boxes"), Key.D2), I("All Tools", () => Navigate("tools"), Key.D3), new NativeMenuItemSeparator(), I("Settings", () => Navigate("settings"), Key.OemComma)),
+            Top("View", I("Find Anything…", () => CommandPalette.Show(this).Forget(), Key.K), new NativeMenuItemSeparator(), I("Overview", () => Navigate("home"), Key.D1), I("Boxes", () => Navigate("boxes"), Key.D2), I("All Tools", () => Navigate("tools"), Key.D3), new NativeMenuItemSeparator(), I("Settings", () => Navigate("settings"), Key.OemComma)),
         ];
     }
 

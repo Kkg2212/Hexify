@@ -33,7 +33,6 @@ The values live in `src/Hexify/Theme` (`Tokens.axaml`, `Styles.axaml`, `Controls
 - A filled box (`Ui.Panel`, `Border.panel`) is only for something that holds things: the party, slots, a list you pick from.
 - Space on a 4 px grid. Page padding `24, 8, 24, 32`; 32 between sections, 8 to 12 inside them.
 - Lists of places to go are rows (`Button.row`), not grids of tiles.
-- **Fit to window** (top bar, on by default) enlarges the interface to fill a big window and lets pages use its whole width. Wrap a page's contents in `Fit.Page(content, widest)` instead of setting `MaxWidth`, so the page follows it.
 
 **Icons**
 - Lucide at 16 px in the `Faint` colour, in the sidebar, the toolbar, menus and destructive actions. Buttons with clear words don't need one.

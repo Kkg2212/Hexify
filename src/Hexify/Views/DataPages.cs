@@ -253,10 +253,10 @@ public sealed class BatchPage : AppPage
         var builder = Ui.Wrap(8, f.Pick(kinds, () => kind, v => kind = v, 150), f.Pick(names, () => Array.IndexOf(names, property), v => property = names[v], 240), value,
             Ui.Btn("Add line", () => _text.Text = ((_text.Text ?? "").TrimEnd() + "\n" + "." [..(kind == 0 ? 1 : 0)] + (kind == 1 ? "=" : kind == 2 ? "!" : "") + property + "=" + value.Text).TrimStart(), "plus", "small"));
         void Example(string text) => _text.Text = text;
-        Content = Ui.Scroll(Fit.Page(Ui.V(16, Ui.Section("Instructions", Ui.Txt("Lines that start with = or ! choose which Pokémon to change; lines that start with . change them. Undo brings everyone back.", "muted wrap"), builder, _text,
+        Content = Ui.Scroll(Ui.V(16, Ui.Section("Instructions", Ui.Txt("Lines that start with = or ! choose which Pokémon to change; lines that start with . change them. Undo brings everyone back.", "muted wrap"), builder, _text,
                 f.Row("Change", f.Pick(["Boxes", "Party"], () => boxes ? 0 : 1, v => boxes = v == 0, 150)), Ui.Btn("Run", () => Run(boxes), "play", "primary").Left().Id("batch-run"), _result),
             Ui.Section("Examples", Ui.Wrap(8, Ui.Btn("Everyone to level 100", () => Example(".CurrentLevel=100"), null, "small"), Ui.Btn("Perfect IVs", () => Example(string.Join('\n', new[] { "HP", "ATK", "DEF", "SPA", "SPD", "SPE" }.Select(s => $".IV_{s}=31"))), null, "small"), Ui.Btn("Max friendship", () => Example(".OriginalTrainerFriendship=255"), null, "small"),
-                Ui.Btn("Suggested moves", () => Example(".Moves=$suggest"), null, "small"), Ui.Btn("Make shiny", () => Example(".PID=$shiny"), null, "small")))).Pad(24, 8, 24, 32), 900));
+                Ui.Btn("Suggested moves", () => Example(".Moves=$suggest"), null, "small"), Ui.Btn("Make shiny", () => Example(".PID=$shiny"), null, "small")))).Pad(24, 8, 24, 32).MaxW(900));
     }
 
     private void Run(bool boxes)

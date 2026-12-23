@@ -26,7 +26,6 @@ public sealed class AppearanceSettings
     [Description("Follow the system, or always use light or dark.")] public AppTheme Theme { get; set; } = AppTheme.System;
     [Description("Colour for what is selected. Game uses the colour of the open game.")] public string Accent { get; set; } = App.GameAccent;
     [Description("Enlarge or shrink the whole interface, in percent.")] public int Scale { get => field; set => field = Math.Clamp(value, 80, 160); } = 100;
-    [Description("Enlarge the interface to fill a big window, and let pages use its whole width.")] public bool FitWindow { get; set; } = true;
     /// <summary>Turns every animation off. The ones below choose which kinds play while this is off.</summary>
     public bool ReduceMotion { get; set; }
     [Browsable(false)] public AnimationSpeed AnimationSpeed { get; set; } = AnimationSpeed.Normal;

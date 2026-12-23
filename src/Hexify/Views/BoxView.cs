@@ -43,10 +43,8 @@ public sealed class BoxView : UserControl
         _frame.Background = new ImageBrush(Wallpaper.Get(sav, box)) { Stretch = Stretch.Fill };
     }
 
-    /// <param name="wide">With "Fit to window", the slots share the whole width.</param>
-    public void ShowSlots(IReadOnlyList<(ISlotInfo Slot, string? Caption)> slots, int columns, double maxSlot = 124, bool wide = false)
+    public void ShowSlots(IReadOnlyList<(ISlotInfo Slot, string? Caption)> slots, int columns, double maxSlot = 124)
     {
-        _grid.Wide = wide;
         _grid.Columns = columns;
         _grid.MaxSlotWidth = maxSlot;
         _frame.Padding = _frame.BorderThickness = new Thickness(0);

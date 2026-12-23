@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Controls.Primitives;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -15,6 +16,8 @@ public sealed class App : Application
         AvaloniaXamlLoader.Load(this);
         SetAccent(GameAccent);
         Theme.Motion.Apply(this);
+        // Menus, drop-downs and tooltips follow the Size setting, like the page they open from.
+        Popup.ChildProperty.Changed.AddClassHandler<Popup>((p, _) => p.InheritsTransform = true);
         // Covers menus, drop-downs and tooltips too: each one is a window of its own.
         Control.LoadedEvent.AddClassHandler<TopLevel>((t, _) =>
         {
