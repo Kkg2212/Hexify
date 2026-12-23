@@ -52,6 +52,9 @@ public abstract class MotionBase
         await Ux.Settle(settle);
     }
 
+    /// <summary>Presses a button without letting any time pass, so what it starts can be looked at on a slow computer too.</summary>
+    protected static void Press(Button b) => b.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+
     /// <summary>The colours on screen, four bytes for each pixel, and the same as a picture for looking at.</summary>
     protected static byte[] Frame(Shell shell, string? name = null)
     {
@@ -104,8 +107,8 @@ public class MotionTests : MotionBase
         var card = By<Button>(shell, "save-card");
         var full = Frame(shell);
         bool gone = false;
-        Motion.Leave(card, MotionPart.Popups, 0, 8, () => gone = true);
-        await Ux.Settle(3);
+        Motion.Leave(card, MotionPart.Popups, 0, 8, () => gone = true, 4000); // long, so a slow computer is still in the middle of it
+        await Ux.Settle(12);
         Assert.False(card.IsHitTestVisible);
         Assert.True(Differences(full, Frame(shell)) > 100);
         Motion.Enter(card, MotionPart.Popups, 0, 8);
@@ -157,7 +160,7 @@ public class MotionTests : MotionBase
         var page = (BoxesPage)shell.CurrentPage!;
         int slots = shell.GetVisualDescendants().OfType<SlotView>().Count();
         var next = By<Button>(shell, "box-next");
-        await Click(shell, next, 0);
+        Press(next);
         Assert.Equal(1, page.CurrentBox);
         Assert.Equal(1, Pictures(shell));
         Assert.Equal(slots, shell.GetVisualDescendants().OfType<SlotView>().Count()); // the old box is only a picture
@@ -205,7 +208,7 @@ public class MotionTests : MotionBase
         await SlotActions.View(new SlotInfoParty(0));
         await Ux.Settle(25);
         var toggle = shell.GetVisualDescendants().OfType<Button>().First(b => AutomationProperties.GetName(b) == "Show or hide the Pokémon editor");
-        await Click(shell, toggle, 0);
+        Press(toggle);
         Assert.False(shell.Editor.IsEffectivelyVisible);
         Assert.Equal(1, Pictures(shell));
         Frame(shell, "motion-panel-leaving");
