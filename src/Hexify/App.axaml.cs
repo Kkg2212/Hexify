@@ -13,7 +13,8 @@ public sealed class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
-        SetAccent("Graphite");
+        SetAccent(GameAccent);
+        Theme.Motion.Apply(this);
         // Covers menus, drop-downs and tooltips too: each one is a window of its own.
         Control.LoadedEvent.AddClassHandler<TopLevel>((t, _) =>
         {
@@ -38,7 +39,7 @@ public sealed class App : Application
     public static readonly (string Name, uint Light, uint Dark)[] Accents =
     [
         (GameAccent, 0, 0),
-        ("Cobalt", 0xFF2F5FB8, 0xFF7FA2E6),
+        ("Cobalt", 0xFF2440E0, 0xFF8193FF),
         ("Teal", 0xFF0B7F7B, 0xFF3CC2B8),
         ("Violet", 0xFF6B4AA8, 0xFFA992E0),
         ("Amber", 0xFFA65F00, 0xFFF0AD3C),
@@ -91,6 +92,7 @@ public sealed class App : Application
     public void SetGlass(bool on)
     {
         GlassOn = on;
+        _accentShown = null; // the tokens it copies from are about to change
         var d = Resources.ThemeDictionaries.TryGetValue(ThemeVariant.Dark, out var existing) ? (Avalonia.Controls.ResourceDictionary)existing : [];
         foreach (var (key, color) in GlassTokens)
         {
@@ -104,6 +106,11 @@ public sealed class App : Application
     public void SetAccent(string name)
     {
         var (light, dark) = AccentColors(name);
+        // Every control on screen looks its colours up again after this, so only when they are different.
+        var wanted = (light, dark, name == GameAccent, GlassOn);
+        if (_accentShown == wanted)
+            return;
+        _accentShown = wanted;
         foreach (var (variant, c) in new[] { (ThemeVariant.Light, light), (ThemeVariant.Dark, dark) })
         {
             var d = Resources.ThemeDictionaries.TryGetValue(variant, out var existing) ? (Avalonia.Controls.ResourceDictionary)existing : [];
@@ -114,7 +121,23 @@ public sealed class App : Application
             d["AccentPressed"] = new SolidColorBrush(Mix(c, Colors.Black, 0.18));
             d["AccentSoft"] = new SolidColorBrush(Color.FromArgb(variant == ThemeVariant.Light ? (byte)0x1C : (byte)0x2E, c.R, c.G, c.B));
             d["FocusRing"] = new BoxShadows(new BoxShadow { Spread = 3, Color = Color.FromArgb(variant == ThemeVariant.Light ? (byte)0x2E : (byte)0x47, c.R, c.G, c.B) });
-            d["OnAccent"] = new SolidColorBrush(Luminance(c) > 0.42 ? Color.FromRgb(0x10, 0x13, 0x18) : Colors.White);
+            var on = On(c);
+            d["OnAccent"] = new SolidColorBrush(on);
+            // Main buttons are ink while the colour follows the game, and take the colour once someone chooses one.
+            if (name == GameAccent)
+            {
+                foreach (var key in InkTokens)
+                    d.Remove(key);
+            }
+            else
+            {
+                // Hover and press move away from the text on the button, so it stays as readable.
+                var away = on == Colors.White ? Colors.Black : Colors.White;
+                d["Ink"] = new SolidColorBrush(c);
+                d["InkHover"] = new SolidColorBrush(Mix(c, away, 0.12));
+                d["InkPressed"] = new SolidColorBrush(Mix(c, away, 0.22));
+                d["OnInk"] = new SolidColorBrush(on);
+            }
             foreach (var (keys, token) in ControlColors)
             {
                 if (token == "Accent" || Resources.TryGetResource(token, variant, out _))
@@ -128,6 +151,16 @@ public sealed class App : Application
             if (Styles.OfType<FluentTheme>().FirstOrDefault()?.Palettes.TryGetValue(variant, out var palette) == true)
                 palette.Accent = c;
         }
+    }
+
+    private (Color, Color, bool, bool)? _accentShown;
+    private static readonly string[] InkTokens = ["Ink", "InkHover", "InkPressed", "OnInk"];
+
+    /// <summary>White or near-black, whichever reads better on <paramref name="c"/>.</summary>
+    public static Color On(Color c)
+    {
+        var dark = Color.FromRgb(0x10, 0x13, 0x18);
+        return Contrast(Colors.White, c) >= Contrast(dark, c) ? Colors.White : dark;
     }
 
     public static Color Mix(Color a, Color b, double t)
@@ -164,7 +197,10 @@ public sealed class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             Startup(desktop.Args ?? []);
+            Theme.Motion.Follow(!OperatingSystem.IsLinux() && Services.SystemMotion.Reduced());
             var shell = new Views.Shell();
+            // The setting can change while the app is open; whoever changes it comes back to this window afterwards.
+            shell.Activated += async (_, _) => Theme.Motion.Follow(OperatingSystem.IsLinux() ? await Task.Run(Services.SystemMotion.Reduced) : Services.SystemMotion.Reduced());
             desktop.MainWindow = shell;
             shell.Opened += async (_, _) =>
             {

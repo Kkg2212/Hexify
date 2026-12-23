@@ -10,6 +10,7 @@ public enum AppTheme { System, Light, Dark }
 public enum StripeMode { None, BottomStripe, FullBackground, TopStripe }
 /// <summary>How much the glass panels blur the picture behind them.</summary>
 public enum GlassBlur { Off, Light, Medium, Strong }
+public enum AnimationSpeed { Quick, Normal, Relaxed }
 
 /// <summary>A picture the user added as a theme. The file is kept in the themes folder next to the settings.</summary>
 public sealed class CustomBackdrop
@@ -25,7 +26,13 @@ public sealed class AppearanceSettings
     [Description("Follow the system, or always use light or dark.")] public AppTheme Theme { get; set; } = AppTheme.System;
     [Description("Colour for what is selected. Game uses the colour of the open game.")] public string Accent { get; set; } = App.GameAccent;
     [Description("Enlarge or shrink the whole interface, in percent.")] public int Scale { get => field; set => field = Math.Clamp(value, 80, 160); } = 100;
+    /// <summary>Turns every animation off. The ones below choose which kinds play while this is off.</summary>
     public bool ReduceMotion { get; set; }
+    [Browsable(false)] public AnimationSpeed AnimationSpeed { get; set; } = AnimationSpeed.Normal;
+    [Browsable(false)] public bool AnimatePages { get; set; } = true;
+    [Browsable(false)] public bool AnimatePopups { get; set; } = true;
+    [Browsable(false)] public bool AnimateControls { get; set; } = true;
+    [Browsable(false)] public bool AnimateSlots { get; set; } = true;
     [Browsable(false)] public bool SidebarCollapsed { get; set; }
     [Description("Save edits to the selected slot as soon as you make them, instead of waiting for Apply.")] public bool AutoApply { get; set; }
     [Browsable(false)] public double WindowWidth { get; set; } = 1440;

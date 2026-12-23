@@ -35,14 +35,8 @@ public sealed class EventFlagsEditor<TSave, TWork>(TSave source, GameVersion ver
         var tabs = new TabStrip { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
         foreach (var t in titles)
             tabs.Items.Add(new TabStripItem { Content = t, MinWidth = 110 });
-        var host = new Panel();
-        foreach (var p in pages)
-            host.Children.Add(p);
         var key = string.Join('|', titles); // the last tab is remembered per kind of page
-        void Show() { var tab = Tabs[key] = Math.Max(0, tabs.SelectedIndex); for (int i = 0; i < pages.Count; i++) pages[i].IsVisible = i == tab; }
-        tabs.SelectedIndex = Math.Min(Tabs.GetValueOrDefault(key), pages.Count - 1);
-        tabs.SelectionChanged += (_, _) => Show();
-        Show();
+        var host = Ui.Pages(tabs, pages, Tabs.GetValueOrDefault(key), i => Tabs[key] = i);
         return Ui.G("*", "Auto,*", tabs.Pad(24, 8, 24, 16).At(0), host.Pad(24, 0, 24, 24).At(1));
     }
 

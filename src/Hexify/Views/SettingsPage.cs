@@ -67,7 +67,7 @@ public sealed class SettingsPage : AppPage
         };
         var accents = Ui.Wrap(8, App.Accents.Select(x => (Control)f.Pill(
             Ui.Hz(8, new Border { Width = 12, Height = 12, CornerRadius = new Avalonia.CornerRadius(6), Background = new SolidColorBrush(App.AccentColors(x.Name).Light) }, Ui.Txt(x.Name)), () => a.Accent == x.Name, _ => a.Accent = x.Name, x.Name)
-            .Tip(x.Name == App.GameAccent ? "The colour the open game is known by" : null)));
+            .Tip(x.Name == App.GameAccent ? "The colour the open game is known by. Main buttons stay black or white" : null)));
         var codes = Loc.Languages.Select(l => l.Code).ToList();
         bool Picture() => Backdrops.Find(a, a.Backdrop) is not null;
         ShowThemes();
@@ -82,9 +82,18 @@ public sealed class SettingsPage : AppPage
         var look = Ui.Section("Look and language",
             f.EnabledWhen(f.Row("Light or dark", f.PickEnum(() => a.Theme, v => a.Theme = v, 190), tip: "Picture themes are always dark, so this applies when no picture is chosen."), () => !Picture()), f.Row("Accent", accents),
             f.Row("Auto-apply edits", f.Toggle(null, () => a.AutoApply, v => a.AutoApply = v), tip: "Apply edits to the selected Pokémon after you pause typing. Adding or replacing a Pokémon still needs your confirmation. Save writes changes to the file."),
-            f.Row("Reduce motion", f.Toggle(null, () => a.ReduceMotion, v => a.ReduceMotion = v)),
             f.Row("Size", f.Pick([.. new[] { 80, 90, 100, 110, 125, 140, 160 }.Select(p => new PKHeX.Core.ComboItem($"{p}%", p))], () => a.Scale, v => a.Scale = v, null, false, 190)),
             f.Row("Language", f.Pick([.. Loc.Languages.Select(l => l.Name)], () => codes.IndexOf(s.Settings.Startup.Language), v => s.SetLanguage(codes[v]), 190), tip: "Names of Pokémon, moves, items and game text"));
+
+        Control Part(string label, Func<bool> get, Action<bool> set, string tip) => f.EnabledWhen(f.Row(label, f.Toggle(null, get, set), tip: tip), () => !a.ReduceMotion);
+        var motion = Ui.Section("Animations",
+            f.Row("Animations", f.Toggle(null, () => !a.ReduceMotion, v => a.ReduceMotion = !v), tip: "Turns every animation on or off"),
+            f.EnabledWhen(f.Row("Speed", f.PickEnum(() => a.AnimationSpeed, v => a.AnimationSpeed = v, 190)), () => !a.ReduceMotion),
+            Part("Pages", () => a.AnimatePages, v => a.AnimatePages = v, "Pages, tabs and the Pokémon editor slide in and out"),
+            Part("Pop-ups", () => a.AnimatePopups, v => a.AnimatePopups = v, "Menus, dialogs, tooltips and messages fade in and out"),
+            Part("Controls", () => a.AnimateControls, v => a.AnimateControls = v, "Buttons, switches, tabs and lists react to the pointer"),
+            Part("Pokémon", () => a.AnimateSlots, v => a.AnimateSlots = v, "Boxes slide as you page through them, and Pokémon grow under the pointer and fade in and out of slots"),
+            f.When(Ui.Txt("Your system is set to reduce motion, so things fade and don't move.", "muted small wrap").Id("motion-calm"), () => Hexify.Theme.Motion.Calm && !a.ReduceMotion));
 
         var groups = typeof(AppSettings).GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Where(p => p.PropertyType.IsClass && p.GetCustomAttribute<BrowsableAttribute>()?.Browsable != false && p.Name is not ("SlotExport" or "EntityDb" or "EncounterDb" or "MysteryDb" or "Report" or "Appearance" or "Backup")).ToList();
@@ -94,7 +103,7 @@ public sealed class SettingsPage : AppPage
         ShowUpdates(shell);
         Updater.Changed += _updatesChanged = () => ShowUpdates(shell);
         var updates = Ui.Section("Updates", _updates);
-        Content = Ui.Scroll(Ui.V(16, themes, look, updates, rest, folder).Pad(24, 8, 24, 32).MaxW(1500).Left());
+        Content = Ui.Scroll(Ui.V(16, themes, look, motion, updates, rest, folder).Pad(24, 8, 24, 32).MaxW(1500).Left());
     }
 
     // Themes

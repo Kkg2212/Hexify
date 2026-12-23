@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
@@ -8,6 +9,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Media.Immutable;
 using Hexify.Services;
 using Hexify.Sprites;
+using Hexify.Theme;
 using PKHeX.Core;
 
 namespace Hexify.Controls;
@@ -27,7 +29,7 @@ public sealed class SlotView : Control
     private bool? _legal;
     private bool _dim;
     private StorageSlotSource _flags;
-    private bool _selected, _hover, _drop;
+    private bool _selected, _hover, _drop, _pressed;
     private Color? _encounterTint;
 
     public bool IsEmpty => Entity is null or { Species: 0 };
@@ -35,6 +37,46 @@ public sealed class SlotView : Control
 
     public bool IsSelected { get => _selected; set => SetState(ref _selected, value); }
     public bool IsDropTarget { get => _drop; set => SetState(ref _drop, value); }
+
+    /// <summary>The Pokémon is being dragged to another slot, so it is only faintly here.</summary>
+    public bool IsDragged { get; set { field = value; Shade(true); } }
+
+    /// <summary>How far the Pokémon has grown under the pointer, from 0 to 1.</summary>
+    private static readonly StyledProperty<double> LiftProperty = AvaloniaProperty.Register<SlotView, double>("Lift");
+    /// <summary>How strongly the Pokémon is drawn: less while it is dragged away or doesn't match the search.</summary>
+    private static readonly StyledProperty<double> StrengthProperty = AvaloniaProperty.Register<SlotView, double>("Strength", 1);
+
+    static SlotView() => AffectsRender<SlotView>(LiftProperty, StrengthProperty);
+
+    private void Animate(bool on) => Transitions = !on || Compact || !Motion.On(MotionPart.Slots) ? null
+        : [new DoubleTransition { Property = LiftProperty, Duration = Motion.Time(140), Easing = Motion.Settle }, new DoubleTransition { Property = StrengthProperty, Duration = Motion.Time(160), Easing = Motion.Settle }];
+
+    /// <summary>It rises under the pointer and gives way under a press.</summary>
+    private void Lift()
+    {
+        Animate(true);
+        SetValue(LiftProperty, _hover && !_pressed && !Compact && Motion.Moves(MotionPart.Slots) ? 1 : 0);
+    }
+
+    private void Shade(bool animate)
+    {
+        Animate(animate);
+        SetValue(StrengthProperty, IsDragged ? 0.35 : _dim ? Session.Current.Settings.Sprite.FilterMismatchOpacity / 100.0 : 1);
+    }
+
+    private void SetHover(bool on)
+    {
+        SetState(ref _hover, on);
+        if (!on) _pressed = false;
+        Lift();
+    }
+
+    private void SetPressed(bool on)
+    {
+        if (_pressed == on) return;
+        _pressed = on;
+        Lift();
+    }
 
     private void SetState<T>(ref T field, T value)
     {
@@ -48,18 +90,22 @@ public sealed class SlotView : Control
     {
         Focusable = true;
         FocusAdorner = null;
+        ActualThemeVariantChanged += (_, _) => InvalidateVisual(); // it looks its colours up while drawing
         Cursor = new Cursor(StandardCursorType.Hand);
     }
 
     public void Load(ISlotInfo slot, SaveFile sav)
     {
+        var (before, pk) = (Entity?.Species ?? 0, slot.Read(sav));
+        bool same = before != 0 && before == pk.Species && Slot?.Equals(slot) == true;
         Slot = slot;
-        LoadEntity(slot.Read(sav), sav);
+        LoadEntity(pk, sav, same);
         _flags = slot is SlotInfoBox b ? sav.GetBoxSlotFlags(b.Box, b.Slot) : 0;
         AutomationProperties.SetName(this, Describe());
     }
 
-    public void LoadEntity(PKM pk, SaveFile sav)
+    /// <param name="same">The slot showed this Pokémon already, so a change of strength (from a search) may fade.</param>
+    public void LoadEntity(PKM pk, SaveFile sav, bool same = false)
     {
         Entity = pk;
         _legal = null;
@@ -67,6 +113,7 @@ public sealed class SlotView : Control
         // Slots draw their own scalable badge. Keep the shiny palette on the underlying sprite.
         _sprite = IsEmpty || IsBroken ? null : SpriteArt.Of(pk, Compact ? 2 : 3);
         _dim = _sprite is not null && Session.Current.Filter is { } f && !f(pk);
+        Shade(same);
         InvalidateVisual();
     }
 
@@ -98,8 +145,11 @@ public sealed class SlotView : Control
         InvalidateVisual();
     }
 
-    protected override void OnPointerEntered(PointerEventArgs e) { base.OnPointerEntered(e); SetState(ref _hover, true); }
-    protected override void OnPointerExited(PointerEventArgs e) { base.OnPointerExited(e); SetState(ref _hover, false); }
+    protected override void OnPointerEntered(PointerEventArgs e) { base.OnPointerEntered(e); SetHover(true); }
+    protected override void OnPointerExited(PointerEventArgs e) { base.OnPointerExited(e); SetHover(false); }
+    protected override void OnPointerPressed(PointerPressedEventArgs e) { base.OnPointerPressed(e); if (!IsEmpty) SetPressed(true); }
+    protected override void OnPointerReleased(PointerReleasedEventArgs e) { base.OnPointerReleased(e); SetPressed(false); }
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e) { base.OnPointerCaptureLost(e); SetPressed(false); }
     protected override void OnGotFocus(FocusChangedEventArgs e) { base.OnGotFocus(e); InvalidateVisual(); }
     protected override void OnLostFocus(FocusChangedEventArgs e) { base.OnLostFocus(e); InvalidateVisual(); }
 
@@ -130,14 +180,17 @@ public sealed class SlotView : Control
 
         if (Entity is { Species: not 0 } pk && _sprite is not null)
         {
-            using (_dim ? g.PushOpacity(settings.Sprite.FilterMismatchOpacity / 100.0) : default(DrawingContext.PushedState?))
+            using (GetValue(StrengthProperty) is var strength and < 1 ? g.PushOpacity(strength) : default(DrawingContext.PushedState?))
             {
                 using var clip = g.PushClip(new RoundedRect(edge, radius));
                 if (pk is ITeraType t && TeraTypeUtil.IsOverrideValid((byte)t.TeraType))
                     Stripe(g, r, settings.Sprite.ShowTeraType, GameColors.Tera((byte)t.TeraType));
                 if (_encounterTint is { } tint)
                     Stripe(g, r, settings.Sprite.ShowEncounterColorPKM, tint);
-                _sprite.Draw(g, area.Deflate(Compact ? 0 : 2));
+                double grow = 1 + 0.08 * GetValue(LiftProperty);
+                var centre = area.Center;
+                using (g.PushTransform(Matrix.CreateTranslation(-centre.X, -centre.Y) * Matrix.CreateScale(grow, grow) * Matrix.CreateTranslation(centre.X, centre.Y)))
+                    _sprite.Draw(g, area.Deflate(Compact ? 0 : 2));
                 if (settings.Sprite.ShowExperiencePercent)
                     Experience(g, r, pk);
             }

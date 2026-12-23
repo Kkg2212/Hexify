@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Hexify.Services;
+using Hexify.Theme;
 using PKHeX.Core;
 
 namespace Hexify.Controls;
@@ -217,9 +218,9 @@ public sealed class Form
         if (tip is not null)
             text.Tip(tip);
         var row = Ui.Row("Auto,*", 10, text, field);
-        return visible is null ? row : Track(row, r => r.IsVisible = visible());
+        return visible is null ? row : Track(row, r => Motion.Show(r, visible()));
     }
 
-    public T When<T>(T control, Func<bool> visible) where T : Control => Track(control, c => c.IsVisible = visible());
+    public T When<T>(T control, Func<bool> visible) where T : Control => Track(control, c => Motion.Show(c, visible()));
     public T EnabledWhen<T>(T control, Func<bool> enabled) where T : Control => Track(control, c => c.IsEnabled = enabled());
 }

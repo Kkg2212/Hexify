@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using Hexify.Controls;
 using Hexify.Services;
 using Hexify.Sprites;
+using Hexify.Theme;
 using PKHeX.Core;
 
 namespace Hexify.Views;
@@ -72,16 +73,26 @@ public sealed class BoxView : UserControl
     public void ReloadSlots(IReadOnlyList<ISlotInfo> changed)
     {
         bool party = changed.Any(c => c is SlotInfoParty);
-        bool any = false;
-        foreach (var v in Slots)
-        {
-            if (v.Slot is not { } s || !(changed.Any(s.Equals) || changed.Any(c => SameBox(c, s)) || party && s is SlotInfoParty))
-                continue;
-            v.Load(s, S.Sav);
-            any = true;
-        }
-        if (!any)
+        var views = Slots.Where(v => v.Slot is { } s && (changed.Any(s.Equals) || changed.Any(c => SameBox(c, s)) || party && s is SlotInfoParty)).ToList();
+        if (views.Count == 0)
             return;
+        void Load(SlotView v) => v.Load(v.Slot!, S.Sav);
+        if (_compact)
+            views.ForEach(Load);
+        else if (views.Count > 8) // sorted, cleared or filled: the box changes as a whole
+            Motion.Swap(this, MotionPart.Slots, () => views.ForEach(Load));
+        else
+        {
+            foreach (var v in views)
+            {
+                int before = v.Entity?.Species ?? 0, now = v.Slot!.Read(S.Sav).Species;
+                if (now == before) { Load(v); continue; } // edited where it is
+                // Whoever leaves fades away where they were, and whoever arrives drops in.
+                if (before == 0) Load(v);
+                else Motion.Swap(v, MotionPart.Slots, () => Load(v));
+                if (now != 0) Motion.Enter(v, MotionPart.Slots, 0, -6, 200);
+            }
+        }
         UpdateSelection();
         CheckLegality();
     }

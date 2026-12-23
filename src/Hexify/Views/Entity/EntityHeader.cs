@@ -7,6 +7,7 @@ using Avalonia.Platform.Storage;
 using Hexify.Controls;
 using Hexify.Services;
 using Hexify.Sprites;
+using Hexify.Theme;
 using PKHeX.Core;
 
 namespace Hexify.Views.Entity;
@@ -20,13 +21,25 @@ public static class EntityHeader
     {
         var f = ed.F;
         var str = GameInfo.Strings;
-        var portrait = f.Track(new SpriteView(null, 116, 94) { Zoom = 1.9 }, v => v.Art = ed.Pk.Species == 0 ? null : SpriteArt.Of(Sprite.KeyOf(ed.Pk), 5));
+        var portrait = new SpriteView(null, 116, 94) { Zoom = 1.9 };
         var art = new Border
         {
             CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), Width = 128, Height = 108, Child = new Panel { Children = { portrait, f.When(Ui.Ico("plus", 32).Center().Mid().Res(Icon.ForegroundProperty, "AccentText"), () => ed.Pk.Species == 0) } }, Cursor = new Cursor(StandardCursorType.Hand),
         }.Res(Border.BorderBrushProperty, "Outline");
+        string? shown = null;
         f.Track(art, b =>
         {
+            var next = ed.Pk.Species == 0 ? null : SpriteArt.Of(Sprite.KeyOf(ed.Pk), 5);
+            var key = ed.Pk.Species == 0 ? "" : $"{Sprite.KeyOf(ed.Pk)}";
+            if (shown is null || key == shown) { shown = key; Paint(b, next); return; }
+            shown = key;
+            // One Pokémon makes room for the next.
+            Motion.Swap(b, MotionPart.Slots, () => Paint(b, next), 0, 0, 140);
+            Motion.Enter(portrait, MotionPart.Slots, 0, 4, 200);
+        });
+        void Paint(Border b, SpriteArt? next)
+        {
+            portrait.Art = next;
             // A soft tint of the Pokémon's types gives the portrait depth without another colour in the interface.
             var pi = ed.Pk.PersonalInfo;
             var (a, z) = (GameColors.Type(pi.Type1), GameColors.Type(pi.Type2));
@@ -35,13 +48,13 @@ public static class EntityHeader
                 StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
                 GradientStops = { new GradientStop(Color.FromArgb(0x3C, a.R, a.G, a.B), 0), new GradientStop(Color.FromArgb(0x3C, z.R, z.G, z.B), 1) },
             };
-        });
+        }
         art.Tip("Drag to a slot or to your desktop");
         DragOut(art, ed);
 
         var name = f.Label(() => ed.Pk.Species == 0 ? "Add Pokémon" : ed.Pk.IsNicknamed || ed.Pk.IsEgg ? ed.Pk.Nickname : str.Species[ed.Pk.Species], "h2").Also(t => { t.FontSize = 21; t.TextTrimming = TextTrimming.CharacterEllipsis; t.MaxWidth = 204; });
         var gender = f.Track(new ContentControl(), c => c.Content = ed.Pk.Species == 0 || ed.Pk.Format == 1 ? null : PreviewCard.GenderMark(ed.Pk.Gender, 17));
-        var shiny = f.Track(Ui.Ico("sparkles", 16), i => { i.IsVisible = ed.Pk.Species != 0 && ed.Pk.IsShiny; i.Foreground = Brushes.Goldenrod; }).Tip("Shiny");
+        var shiny = f.Track(Ui.Ico("sparkles", 16), i => { Motion.Show(i, ed.Pk.Species != 0 && ed.Pk.IsShiny); i.Foreground = Brushes.Goldenrod; }).Tip("Shiny");
         var origin = f.Track(Ui.Img(null, 18, 18), i => { i.Source = ed.Pk.Species != 0 && ed.Pk.Format >= 6 ? Sprite.Themed(Sprite.OriginMarkName(ed.Pk)) : null; i.IsVisible = i.Source is not null; });
         var sub = f.Label(() =>
         {
@@ -145,7 +158,7 @@ public static class EntityHeader
                 : "Copy a Pokémon first");
             remove.IsEnabled = write && !ed.IsNew;
             apply.IsEnabled = write && ed.EditsComplete && changed;
-            save.IsVisible = S.HasRealSave && apply.IsEnabled;
+            Motion.Show(save, S.HasRealSave && apply.IsEnabled);
             var where = ed.Target is null ? "Select an empty slot" : S.Describe(ed.Target);
             var action = !write ? ed.Target is null ? "" : "Read-only  ·  " : ed.IsNew ? "Add to " : changed ? "Apply to " : "In ";
             var label = action + where;

@@ -18,6 +18,8 @@ public static class SlotHost
     private static PointerPressedEventArgs? _press;
     private static Point _pressAt;
     private static bool _dragging;
+    /// <summary>A Pokémon is being dragged out of a slot.</summary>
+    public static bool Dragging => _dragging;
 
     private static readonly KeyModifiers Command = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
 
@@ -33,6 +35,7 @@ public static class SlotHost
         DragDrop.AddDropHandler(v, OnDrop);
         ToolTip.SetTip(v, "");
         ToolTip.SetPlacement(v, PlacementMode.RightEdgeAlignedTop);
+        ToolTip.SetBetweenShowDelay(v, 100); // the card takes some work, so it isn't made for every slot the pointer passes
         ToolTip.AddToolTipOpeningHandler(v, OnTipOpening);
         return v;
     }
@@ -65,6 +68,7 @@ public static class SlotHost
             return;
         _press = null;
         _dragging = true;
+        v.IsDragged = true;
         ToolTip.SetIsOpen(v, false);
         try
         {
@@ -82,7 +86,7 @@ public static class SlotHost
         {
             Dialogs.Toast($"Drag failed: {ex.Message}", "triangle-alert", bad: true);
         }
-        finally { _dragging = false; }
+        finally { _dragging = v.IsDragged = false; }
     }
 
     private static async void OnReleased(object? sender, PointerReleasedEventArgs e)

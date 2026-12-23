@@ -44,7 +44,7 @@ public sealed class BagEditor : SaveEditor
             var count = F.Label(() => pouch.Items.Count(Used).ToString(), "muted strong num");
             var b = new Button { Content = Ui.Row("Auto,*,Auto", 10, Ui.Img(Sprite.Program(Picture(pouch.Type), 2), 24, 24), Ui.Txt(Name(pouch.Type)), count) }.Cls("nav").Named(Name(pouch.Type)).Id($"pocket-{pouch.Type}");
             b.MinHeight = 44;
-            b.Click += (_, _) => { _pocket = index; host.Content = Pocket(); F.Refresh(); };
+            b.Click += (_, _) => { if (_pocket != index) Theme.Motion.Enter(host, Theme.MotionPart.Pages, 0, 6, 160); _pocket = index; host.Content = Pocket(); F.Refresh(); };
             F.Track(b, x => x.Classes.Set("active", _pocket == index));
             tabs.Children.Add(b);
         }

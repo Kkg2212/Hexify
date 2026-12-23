@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Hexify.Theme;
 using PKHeX.Core;
 
 namespace Hexify.Controls;
@@ -147,6 +148,8 @@ public static class Lists
             current = f;
             opened?.Invoke(item);
             host.Content = detail(f, item);
+            // Running through the list with the arrow keys shows each entry as it is.
+            if (host.IsLoaded && !Motion.Keyboard) Motion.Enter(host, MotionPart.Pages, 0, 6, 160);
         }
         list.SelectionChanged += (_, _) => Open();
         IReadOnlyList<T>? shown = null;

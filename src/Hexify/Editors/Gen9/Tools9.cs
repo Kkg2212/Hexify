@@ -17,12 +17,7 @@ internal static class Tabs
             return pages[0].Page;
         var tabs = new TabStrip { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
         foreach (var p in pages) tabs.Items.Add(new TabStripItem { Content = p.Title, MinWidth = 100 });
-        var host = new Panel();
-        foreach (var p in pages) host.Children.Add(p.Page);
-        void Show() { set(Math.Max(0, tabs.SelectedIndex)); for (int i = 0; i < pages.Count; i++) pages[i].Page.IsVisible = i == get(); }
-        tabs.SelectedIndex = Math.Clamp(get(), 0, pages.Count - 1);
-        tabs.SelectionChanged += (_, _) => Show();
-        Show();
+        var host = Ui.Pages(tabs, [.. pages.Select(p => p.Page)], get(), set);
         return Ui.G("*", "Auto,*", tabs.Pad(24, 8, 24, 8).At(0), host.At(1));
     }
 }

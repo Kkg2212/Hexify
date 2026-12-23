@@ -261,11 +261,7 @@ public sealed class Events7b : SaveEditor<SAV7b>
         var pages = new Control[] { flagList, Ui.G("*", "Auto,*", valueSearch.Pad(0, 0, 0, 10).At(0), valueTable.At(1)) };
         var tabs = new Avalonia.Controls.Primitives.TabStrip { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
         foreach (var t in new[] { "Flags", "Values" }) tabs.Items.Add(new Avalonia.Controls.Primitives.TabStripItem { Content = t, MinWidth = 110 });
-        var host = new Panel { Children = { pages[0], pages[1] } };
-        void Show() { for (int i = 0; i < pages.Length; i++) pages[i].IsVisible = i == Math.Max(0, tabs.SelectedIndex); }
-        tabs.SelectedIndex = 0;
-        tabs.SelectionChanged += (_, _) => Show();
-        Show();
+        var host = Ui.Pages(tabs, pages, 0);
         return Ui.G("*", "Auto,*", tabs.Pad(24, 8, 24, 16).At(0), host.Pad(24, 0, 24, 24).At(1));
     }
 }

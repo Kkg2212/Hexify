@@ -231,6 +231,7 @@ public class WorkflowTests
             Assert.Equal(0, editor.Pk.Species);
             s.History.Undo();
             Assert.Equal(133, editor.Pk.Species);
+            await Ux.Settle(15); // the message fades away
             Assert.Empty(Dialogs.ToastLayer!.Children);
             shell.Width = 1050;
             await Ux.Shot(shell, "narrow");

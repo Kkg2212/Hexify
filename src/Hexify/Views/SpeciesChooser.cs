@@ -117,6 +117,7 @@ public static partial class SpeciesChooser
         var none = Ui.V(6, Ui.Ico("search", 26).Center().Res(Icon.ForegroundProperty, "Faint"), Ui.Txt("No Pokémon match", "strong").Center(), Ui.Txt("Try fewer letters, another number or range, or clear the filters", "muted small").Center())
             .Center().Mid().Show(false);
 
+        var tiles = new Dictionary<int, Button>(); // the ones on screen
         Button Tile(Entry e, int index)
         {
             var name = Ui.Txt(e.Item.Text, "strong small").Center().Also(t => { t.TextTrimming = TextTrimming.CharacterEllipsis; t.MaxWidth = tile - 16; });
@@ -129,6 +130,8 @@ public static partial class SpeciesChooser
             b.Classes.Set("current", e.Item.Value == picker.Value);
             b.Classes.Set("highlight", index == highlight);
             b.Click += (_, _) => close(e.Item.Value);
+            b.AttachedToVisualTree += (_, _) => { tiles[index] = b; b.Classes.Set("highlight", index == highlight); };
+            b.DetachedFromVisualTree += (_, _) => { if (tiles.GetValueOrDefault(index) == b) tiles.Remove(index); };
             return b;
         }
 
@@ -191,8 +194,9 @@ public static partial class SpeciesChooser
         {
             if (shown.Count == 0)
                 return;
+            tiles.GetValueOrDefault(highlight)?.Classes.Set("highlight", false);
             highlight = Math.Clamp(highlight + by, 0, shown.Count - 1);
-            Fill();
+            tiles.GetValueOrDefault(highlight)?.Classes.Set("highlight", true);
             Reveal(highlight);
         }
 

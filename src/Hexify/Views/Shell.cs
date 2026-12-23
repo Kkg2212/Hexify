@@ -33,6 +33,9 @@ public sealed class Shell : Window
     private readonly Border _entityPanel;
     private readonly Border _updateBar = new Border { IsVisible = false, MinHeight = 52, BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(OperatingSystem.IsMacOS() ? 92 : 20, 8, 16, 8) }
         .Res(Border.BackgroundProperty, "AccentSoft").Res(Border.BorderBrushProperty, "Line").Id("update-bar");
+    /// <summary>Shown while a file is held over the window, where letting go opens it.</summary>
+    private readonly Border _dropOutline = new Border { IsVisible = false, IsHitTestVisible = false, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(10), Margin = new Thickness(5) }
+        .Res(Border.BorderBrushProperty, "Accent").Id("drop-outline");
     private readonly LayoutTransformControl _zoom = new();
     private readonly BackdropView _backdrop = new();
     private readonly ScrollViewer _navScroll;
@@ -41,6 +44,7 @@ public sealed class Shell : Window
     private bool _entityHidden, _compact;
     private readonly Border _side;
     private AppPage? _current;
+    private SaveFile? _pageSave;
     public string CurrentKey { get; private set; } = "";
     public AppPage? CurrentPage => _current;
     public EntityEditor Editor => _editor;
@@ -89,20 +93,20 @@ public sealed class Shell : Window
         _entityPanel = Glass.Pane(new Border { Width = 486, BorderThickness = new Thickness(1, 0, 0, 0), Child = _editor }.Res(Border.BackgroundProperty, "Surface").Res(Border.BorderBrushProperty, "Line"), "Surface");
         var layout = Ui.G("Auto,*,Auto", "Auto,*", _side.At(0, 0, 2), bar.At(0, 1), _page.At(1, 1), _entityPanel.At(0, 2, 2));
         var dialogs = new Panel();
-        var toasts = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 24) };
+        var toasts = new Panel { VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 24) };
         Dialogs.Layer = dialogs;
         Dialogs.ToastLayer = toasts;
         // Keep notifications in the page column so the editor actions stay accessible.
         layout.Children.Add(toasts.At(1, 1));
-        _zoom.Child = new Grid { Children = { Ui.G("*", "Auto,*", _updateBar.At(0), layout.At(1)), dialogs } };
+        _zoom.Child = new Grid { Children = { Ui.G("*", "Auto,*", _updateBar.At(0), layout.At(1)), _dropOutline, dialogs } };
         History.Entry? latest = null;
         S.Touched += () =>
         {
             var current = S.History.Latest;
-            if (!ReferenceEquals(latest, current)) toasts.Children.Clear();
+            if (!ReferenceEquals(latest, current)) Dialogs.ClearToast();
             latest = current;
         };
-        S.SaveLoaded += toasts.Children.Clear;
+        S.SaveLoaded += Dialogs.ClearToast;
         // The theme picture lies behind everything and isn't zoomed with the interface.
         var root = new Panel { Children = { _backdrop, _zoom } };
         RenderOptions.SetBitmapInterpolationMode(root, Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality);
@@ -134,7 +138,20 @@ public sealed class Shell : Window
         };
 
         DragDrop.SetAllowDrop(this, true);
-        DragDrop.AddDragOverHandler(this, (_, e) => { if (!e.Handled) e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None; });
+        int seen = 0;
+        AddHandler(DragDrop.DragOverEvent, (_, e) =>
+        {
+            seen++;
+            if (!e.Handled) e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
+            Motion.Show(_dropOutline, !e.Handled && e.DragEffects != DragDropEffects.None && !SlotHost.Dragging);
+        }, RoutingStrategies.Bubble, true);
+        // Also raised on the way from one part of the window to the next, so wait and see.
+        AddHandler(DragDrop.DragLeaveEvent, (_, _) =>
+        {
+            var last = seen;
+            DispatcherTimer.RunOnce(() => { if (last == seen) _dropOutline.IsVisible = false; }, TimeSpan.FromMilliseconds(80));
+        }, RoutingStrategies.Bubble, true);
+        AddHandler(DragDrop.DropEvent, (_, _) => { seen++; _dropOutline.IsVisible = false; }, RoutingStrategies.Bubble, true);
         DragDrop.AddDropHandler(this, async (_, e) => { if (!e.Handled && Files.LocalPaths(e.DataTransfer.TryGetFiles()) is { Count: > 0 } p) await Files.OpenPath(p[0]); });
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
 
@@ -209,6 +226,7 @@ public sealed class Shell : Window
     }
 
     private bool _updateHidden, _updateAccepted;
+    private (ProgressBar Bar, TextBlock Text)? _updateProgress;
 
     /// <summary>Looks for a new version because the user asked, so an earlier "Not now" no longer counts.</summary>
     public Task CheckForUpdates()
@@ -231,21 +249,42 @@ public sealed class Shell : Window
     {
         var next = $"Hexify {Updater.Update?.Version.ToString(3)}";
         var later = Ui.Btn("Not now", () => { (_updateHidden, _updateAccepted) = (true, false); ShowUpdateBar(); BuildNav(); }, null, "ghost").Id("update-later");
-        Control? Bar(string title, string text, string? action = null, Action? run = null) => Ui.Row("Auto,*,Auto,Auto", 10,
-            Ui.Ico(Updater.State == UpdateStatus.Failed ? "triangle-alert" : "download", 18).Res(Controls.Icon.ForegroundProperty, Updater.State == UpdateStatus.Failed ? "Bad" : "AccentText"),
-            Ui.V(1, Ui.Txt(title, "strong"), Ui.Txt(text, "muted small wrap")).Mid(),
-            action is null ? new ProgressBar { Maximum = 100, Value = Updater.Percent, Width = 180, Height = 6, MinHeight = 6, CornerRadius = new CornerRadius(3) }.Mid() : later,
-            action is null ? null : Ui.Btn(action, run!, null, "primary").Id("update-now"));
-        _updateBar.Child = _updateHidden ? null : Updater.State switch
+        Control? Bar(string title, string text, string? action = null, Action? run = null)
+        {
+            var about = Ui.Txt(text, "muted small wrap");
+            var progress = action is null ? new ProgressBar { Maximum = 100, Value = Updater.Percent, Width = 180, Height = 6, MinHeight = 6, CornerRadius = new CornerRadius(3) }.Mid() : null;
+            if (progress is not null) _updateProgress = (progress, about);
+            return Ui.Row("Auto,*,Auto,Auto", 10,
+                Ui.Ico(Updater.State == UpdateStatus.Failed ? "triangle-alert" : "download", 18).Res(Controls.Icon.ForegroundProperty, Updater.State == UpdateStatus.Failed ? "Bad" : "AccentText"),
+                Ui.V(1, Ui.Txt(title, "strong"), about).Mid(),
+                progress is null ? later : progress,
+                action is null ? null : Ui.Btn(action, run!, null, "primary").Id("update-now"));
+        }
+        if (Updater.State == UpdateStatus.Downloading && !_updateHidden && _updateBar is { IsVisible: true, Child: not null } && _updateProgress is { } shown)
+        {
+            // Only the figure moves on, so the bar fills up evenly.
+            shown.Bar.Value = Updater.Percent;
+            shown.Text.Text = Progress();
+            return;
+        }
+        _updateProgress = null;
+        static string Progress() => Updater.Percent < 100 ? $"Downloading… {Updater.Percent}%" : "Getting ready to restart…";
+        var content = _updateHidden ? null : Updater.State switch
         {
             UpdateStatus.Available => Bar("Update available", $"{next} is out. You have {Updater.Current.ToString(3)}. Hexify restarts by itself when it's done.", "Update now", () => UpdateNow().Forget()),
-            UpdateStatus.Downloading => Bar($"Updating to {next}", Updater.Percent < 100 ? $"Downloading… {Updater.Percent}%" : "Getting ready to restart…"),
+            UpdateStatus.Downloading => Bar($"Updating to {next}", Progress()),
             UpdateStatus.Ready => Bar($"{next} is ready", "It installs when you close the app.", "Restart now", RestartToUpdate),
             UpdateStatus.Manual => Bar("Update available", $"{next} is out, but this copy can't replace itself. Download it and install it by hand.", "Download", () => OpenWeb(Updater.Update!.Page)),
             UpdateStatus.Failed when _updateAccepted => Bar("The update didn't work", Updater.Problem ?? "", "Try again", () => UpdateNow().Forget()),
             _ => null,
         };
-        _updateBar.IsVisible = _updateBar.Child is not null;
+        void Change() { _updateBar.Child = content; _updateBar.IsVisible = content is not null; }
+        if (content is null && _updateBar.IsVisible) Motion.Swap(_updateBar, MotionPart.Popups, Change, 0, -10);
+        else
+        {
+            if (content is not null && !_updateBar.IsVisible) Motion.Enter(_updateBar, MotionPart.Popups, 0, -10, 200);
+            Change();
+        }
         if (OperatingSystem.IsMacOS()) // the window buttons sit on the bar instead of the sidebar
             _side.Padding = new Thickness(12, _updateBar.IsVisible ? 14 : 44, 12, 12);
     }
@@ -286,9 +325,17 @@ public sealed class Shell : Window
     }
 
     // Navigation
+    private string? _navShown;
+
     private void BuildNav()
     {
         var sav = S.Sav;
+        var tools = EditorRegistry.For(sav).ToDictionary(t => t.Id);
+        // Also called after every undo and setting; the buttons stay as they are unless there is something new to show.
+        var shows = string.Join('|', [_compact, S.HasRealSave, sav.HasBox, sav.HasParty, Loc.Language, _updateHidden, Updater.State, Updater.Update?.Version, .. tools.Values.Select(t => t.DisplayTitle)]);
+        if (shows == _navShown)
+            return;
+        _navShown = shows;
         _nav.Children.Clear();
         _navBottom.Children.Clear();
         void Add(Panel to, string key, string text, string icon)
@@ -305,7 +352,6 @@ public sealed class Shell : Window
         Add(_nav, "home", S.HasRealSave ? "Overview" : "Home", "house");
         if (sav.HasBox || sav.HasParty)
             Add(_nav, "boxes", sav.HasBox ? Loc.T("Main.Tab_Box", "Boxes") : Loc.T("Main.Tab_PartyBattle", "Party"), "boxes");
-        var tools = EditorRegistry.For(sav).ToDictionary(t => t.Id);
         foreach (var id in new[] { "trainer", "bag", "pokedex", "events", "gifts" })
         {
             if (tools.TryGetValue(id, out var t))
@@ -371,9 +417,12 @@ public sealed class Shell : Window
             _current.Leaving();
         }
         if (key == "home" || CurrentKey == "home") _entityHidden = key == "home" && !_editor.HasUnappliedChanges;
+        bool moved = CurrentKey != key || !ReferenceEquals(_pageSave, S.Sav); // another save fills the same page anew
+        _pageSave = S.Sav;
         CurrentKey = key;
         _current = page;
         page.HeaderChanged += UpdateHeader;
+        if (moved) Motion.Enter(page, MotionPart.Pages, 0, 12, 240);
         _page.Content = page;
         foreach (var b in _nav.Children.Concat(_navBottom.Children).OfType<Button>())
             b.Classes.Set("active", (string?)b.Tag == key || b.Tag is "tools" && key.StartsWith("tool:", StringComparison.Ordinal) && !_nav.Children.Any(c => (string?)c.Tag == key));
@@ -397,7 +446,11 @@ public sealed class Shell : Window
     {
         bool useful = _current?.ShowsEntity == true;
         _toggleEntity.IsVisible = useful;
-        _entityPanel.IsVisible = useful && !_entityHidden;
+        bool show = useful && !_entityHidden;
+        if (show && !_entityPanel.IsVisible) Motion.Enter(_entityPanel, MotionPart.Pages, 28, 0, 240);
+        // It goes the way it came. The page takes the room at once, so nothing is laid out again and again on the way.
+        if (!show && _entityPanel.IsVisible) Motion.Swap(_entityPanel, MotionPart.Pages, () => _entityPanel.IsVisible = false, 28, 0, 170);
+        _entityPanel.IsVisible = show;
         _toggleEntity.Classes.Set("on", _entityPanel.IsVisible);
     }
 
@@ -425,19 +478,37 @@ public sealed class Shell : Window
         UpdateSaveButton();
         _save.IsVisible = S.HasRealSave;
         Title = !S.HasRealSave ? "Hexify" : S.Settings.Privacy.HideSAVDetails ? $"Hexify · {Loc.Game(sav.Version)}" : $"{(sav.State.Edited || _draftPending ? "• " : "")}{sav.Metadata.FileName} · {sav.OT} ({Loc.Game(sav.Version)}) · Hexify";
-        _saveCard.Content = SaveCard(sav);
+        // The card stays in place while only its status changes, so its dot can change colour gently.
+        var card = (S.HasRealSave, S.HasRealSave ? sav.OT : "", Loc.Game(sav.Version), _compact);
+        if (card != _cardShown || _compact) { _cardShown = card; _saveCard.Content = SaveCard(sav); }
+        else ShowStatus(sav);
+    }
+
+    private (bool, string, string, bool)? _cardShown;
+    private Avalonia.Controls.Shapes.Ellipse? _dot;
+    private TextBlock? _status;
+
+    private string StatusText(SaveFile sav) => !S.HasRealSave ? "No save open" : _draftPending ? "Unapplied edits" : sav.State.Edited ? "Unsaved changes" : "Saved";
+
+    private void ShowStatus(SaveFile sav)
+    {
+        _dot?.Res(Avalonia.Controls.Shapes.Shape.FillProperty, !S.HasRealSave ? "Faint" : sav.State.Edited || _draftPending ? "Warn" : "Ok");
+        _status?.Text = StatusText(sav);
     }
 
     private Control SaveCard(SaveFile sav)
     {
         bool real = S.HasRealSave;
-        var status = !real ? "No save open" : _draftPending ? "Unapplied edits" : sav.State.Edited ? "Unsaved changes" : "Saved";
-        var dot = new Avalonia.Controls.Shapes.Ellipse { Width = 6, Height = 6, VerticalAlignment = VerticalAlignment.Center }.Res(Avalonia.Controls.Shapes.Shape.FillProperty, !real ? "Faint" : sav.State.Edited || _draftPending ? "Warn" : "Ok");
+        var status = StatusText(sav);
+        _dot = new Avalonia.Controls.Shapes.Ellipse { Width = 6, Height = 6, VerticalAlignment = VerticalAlignment.Center };
+        Motion.SetKind(_dot, "MotionDot");
+        _status = Ui.Txt(status, "faint caption");
+        ShowStatus(sav);
         var b = new Button
         {
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(10, 8, 12, 8), CornerRadius = new CornerRadius(8),
             Content = Ui.Row("Auto,*,Auto", 10, GameStrip(sav.Version, real), Ui.V(2, Ui.Txt(real ? $"{sav.OT}" : "No save open", "strong").Also(t => t.TextTrimming = TextTrimming.CharacterEllipsis),
-                Ui.Txt(real ? Loc.Game(sav.Version) : $"Blank {Loc.Game(sav.Version)}", "muted small").Also(t => t.TextTrimming = TextTrimming.CharacterEllipsis), real ? Ui.Hz(6, dot, Ui.Txt(status, "faint caption")) : null), Ui.Ico("chevrons-up-down", 14).Res(Controls.Icon.ForegroundProperty, "Faint")),
+                Ui.Txt(real ? Loc.Game(sav.Version) : $"Blank {Loc.Game(sav.Version)}", "muted small").Also(t => t.TextTrimming = TextTrimming.CharacterEllipsis), real ? Ui.Hz(6, _dot, _status) : null), Ui.Ico("chevrons-up-down", 14).Res(Controls.Icon.ForegroundProperty, "Faint")),
         }.Named("Save file menu").Id("save-card");
         if (_compact)
         {
@@ -507,16 +578,48 @@ public sealed class Shell : Window
     public void ApplyAppearance()
     {
         var a = S.Settings.Appearance;
+        var look = (a.Backdrop, a.Theme, a.Accent, a.Glass);
+        // A new look dissolves into place. The first one, and changes that only move a slider along, are just there.
+        var cover = _look is { } before && before != look && IsLoaded && Motion.On(MotionPart.Pages) ? Cover() : null;
+        _look = look;
         _theme = Backdrops.Find(a, a.Backdrop);
         // Picture themes are dark: the glass darkens the picture so light text stays readable on it.
         Application.Current!.RequestedThemeVariant = _theme is not null ? ThemeVariant.Dark
             : a.Theme switch { AppTheme.Light => ThemeVariant.Light, AppTheme.Dark => ThemeVariant.Dark, _ => ThemeVariant.Default };
         (Application.Current as App)?.SetAccent(a.Accent);
+        Motion.Apply(Application.Current!);
         MinWidth = Math.Max(1000, 1000 * a.Scale / 100.0);
         _zoom.LayoutTransform = a.Scale == 100 ? null : new ScaleTransform(a.Scale / 100.0, a.Scale / 100.0);
         UpdatePartner();
         AppearanceReady = ShowBackdrop(_theme, a);
         AppearanceReady.Forget();
+        if (cover is not null) Uncover(cover).Forget();
+    }
+
+    private (string, AppTheme, string, GlassBlur)? _look;
+    private Panel? _cover;
+
+    /// <summary>A picture of the window as it is, laid over it.</summary>
+    private Panel? Cover()
+    {
+        var root = (Panel)Content!;
+        _cover?.IsVisible = false; // the last one hasn't finished
+        if (Motion.Picture(root) is not { } picture)
+            return null;
+        _cover = new Panel { Background = Background, IsHitTestVisible = false, Children = { picture } };
+        root.Children.Add(_cover);
+        return _cover;
+    }
+
+    private async Task Uncover(Panel cover)
+    {
+        await Task.WhenAny(AppearanceReady, Task.Delay(400)); // a theme's picture takes a moment to load
+        Motion.Leave(cover, MotionPart.Pages, 0, 0, () =>
+        {
+            ((Panel)Content!).Children.Remove(cover);
+            ((cover.Children[0] as Image)?.Source as IDisposable)?.Dispose();
+            if (_cover == cover) _cover = null;
+        }, 240);
     }
 
     private async Task ShowBackdrop(Backdrop? theme, AppearanceSettings a)

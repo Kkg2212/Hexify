@@ -36,7 +36,7 @@ macOS or Windows may warn you because these builds lack a verified publisher sig
 - **Boxes and party.** Search, copy, move or remove Pokémon. Compare IVs and EVs, edit moves and review encounter notes.
 - **Save progress.** Change trainer details, inventory, Pokédex entries and game-specific event flags. **All tools** shows what’s available for the open save.
 - **Larger collections.** Use the batch editor for repeated changes or export a box report as CSV.
-- **Appearance.** Choose light or dark mode, six [photo themes](licenses/Themes.md) or your own local picture under **Settings → Themes**. The accent takes the colour of the open game unless you choose another.
+- **Appearance.** Choose light or dark mode, six [photo themes](licenses/Themes.md) or your own local picture under **Settings → Themes**. The accent takes the colour of the open game unless you choose another. Animations can be slowed down, sped up or turned off, all together or by kind.
 
 ![The dark-mode Overview for the same save: trainer Serena with 31 hours played, a party of six around level 33, 43 of 721 Pokédex entries caught, and the tools for Pokémon X](docs/screenshots/overview.png)
 

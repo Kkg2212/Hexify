@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Hexify.Controls;
 using Hexify.Services;
+using Hexify.Theme;
 using PKHeX.Core;
 
 namespace Hexify.Views;
@@ -234,29 +235,81 @@ public sealed class BoxesPage : AppPage
     public void ShowBox(int box)
     {
         var count = S.Sav.BoxCount;
+        int before = CurrentBox;
         CurrentBox = (box % count + count) % count;
         if (S.Sav.CurrentBox != CurrentBox)
             S.Sav.CurrentBox = CurrentBox; // the game opens the PC on this box
         _names.Value = CurrentBox;
         UpdateSpace();
         if (_showAll) _all.FirstOrDefault(b => b.Box == CurrentBox)?.BringIntoView();
-        else _box.ShowBox(CurrentBox);
+        else
+        {
+            // One box goes and the next comes from the side you are paging to, also when it wraps around. With the keyboard it is just there.
+            if (box == before || Motion.Keyboard || !Motion.On(MotionPart.Slots)) { _box.ShowBox(CurrentBox); return; }
+            int side = box > before ? 1 : -1;
+            Motion.Swap(_box, MotionPart.Slots, () => _box.ShowBox(CurrentBox), -28 * side, 0, 150);
+            Motion.Enter(_box, MotionPart.Slots, 28 * side, 0, 220);
+        }
     }
 
     private void Step(int by) => ShowBox(CurrentBox + by);
 
     private void OnWheel(object? sender, PointerWheelEventArgs e)
     {
-        if (_showAll || !S.Sav.HasBox || !_box.IsPointerOver || Math.Abs(e.Delta.X) <= Math.Abs(e.Delta.Y) || Math.Abs(e.Delta.X) < 0.6)
+        double d = e.Delta.X;
+        if (_showAll || !S.Sav.HasBox || !_box.IsPointerOver || Math.Abs(d) <= Math.Abs(e.Delta.Y))
             return;
-        Step(e.Delta.X > 0 ? -1 : 1); // sideways swipe turns the page
         e.Handled = true;
+        if (_swipe.Turns(d, Environment.TickCount64)) Step(d > 0 ? -1 : 1); // sideways swipe turns the page
+    }
+
+    private readonly Swipe _swipe = new();
+
+    /// <summary>Tells one swipe from the next. A trackpad sends dozens of small steps for one, and goes on for a while after the fingers have left it.</summary>
+    internal sealed class Swipe
+    {
+        private const double Far = 0.8;
+        private const int Pause = 160;
+        private double _sum, _high, _low;
+        private int _turned;
+        private long _last = long.MinValue / 2;
+
+        /// <summary>Whether this step is the one that turns the page.</summary>
+        public bool Turns(double delta, long now)
+        {
+            bool fresh = now - _last > Pause || _turned != 0 && (Math.Sign(delta) == -_turned
+                || _low < 0.35 * _high && Math.Abs(delta) > 2 * _low + 0.5); // it was running out and speeds up again: a new push
+            _last = now;
+            if (fresh) (_sum, _turned) = (0, 0);
+            if (_turned != 0)
+            {
+                var size = Math.Abs(delta);
+                if (size > _high) _high = _low = size;
+                _low = Math.Min(_low, size);
+                return false;
+            }
+            _sum += delta;
+            if (Math.Abs(_sum) < Far)
+                return false;
+            (_turned, _high, _low) = (Math.Sign(_sum), Math.Abs(delta), Math.Abs(delta));
+            return true;
+        }
     }
 
     private void ToggleAll()
     {
         _showAll = !_showAll;
         Reload();
+        Motion.Enter((Control)_center.Content!, MotionPart.Slots, 0, 10, 200);
+    }
+
+    private void OpenBox(int box)
+    {
+        _showAll = false;
+        CurrentBox = box;
+        Reload();
+        ShowBox(box);
+        Motion.Enter(_box, MotionPart.Slots, 0, 10, 200);
     }
 
     private void ShowAll()
@@ -269,7 +322,7 @@ public sealed class BoxesPage : AppPage
             var view = new BoxView(true) { Width = 296 };
             view.ShowBox(i);
             _all.Add(view);
-            var name = Ui.Btn(S.BoxName(i), () => { _showAll = false; CurrentBox = box; Reload(); ShowBox(box); }, null, "link");
+            var name = Ui.Btn(S.BoxName(i), () => OpenBox(box), null, "link");
             panel.Children.Add(Ui.V(4, name.Left(), view));
         }
         _center.Content = panel;

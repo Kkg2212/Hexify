@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Hexify.Controls;
 using Hexify.Services;
+using Hexify.Theme;
 using Hexify.Sprites;
 using PKHeX.Core;
 
@@ -426,7 +427,14 @@ public sealed class EntityEditor : UserControl, IEntityEditor
         var key = SelectedTab;
         foreach (var (k, page) in _pages)
             page.IsVisible = k == key;
+        // Slides from the side of the tab that was chosen; a rebuilt editor just shows its tab again.
+        int at = _tabs.SelectedIndex;
+        if (_shownTab >= 0 && at >= 0 && at != _shownTab && _pages.TryGetValue(key, out var shown))
+            Motion.Enter(shown, MotionPart.Pages, at > _shownTab ? 18 : -18, 0, 200);
+        _shownTab = at;
     }
+
+    private int _shownTab = -1;
 
     private void Rebuild(Type? type = null)
     {
@@ -436,6 +444,7 @@ public sealed class EntityEditor : UserControl, IEntityEditor
         _builtFor = type;
         _builtLanguage = Loc.Language;
         var selected = SelectedTab;
+        _shownTab = -1;
         F.Clear();
         _pages.Clear();
         _tabs.Items.Clear();

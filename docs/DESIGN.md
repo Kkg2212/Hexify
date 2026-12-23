@@ -18,7 +18,7 @@ The values live in `src/Hexify/Theme` (`Tokens.axaml`, `Styles.axaml`, `Controls
 - Surfaces, lines and text come from one graphite ramp, slightly warm. Light: page `#F5F5F3`, panels and fields `#FFFFFF`, text `#1A1A18`. Dark: page `#141415`, panels `#19191B`, text `#EDEDED`. Lines are text at 8 to 9 %.
 - Three text roles only: `Text`, `Muted`, `Faint`.
 - The accent marks what is selected or focused and switches that are on. It is not for links, counts, headings or icons in lists.
-- The main action is ink (`Button.primary` uses `Ink`/`OnInk`), one per area.
+- The main action is ink (`Button.primary` uses `Ink`/`OnInk`), one per area. When someone picks a colour in Settings, `App.SetAccent` points the ink tokens at it, so the choice shows on the main buttons too; "Game" keeps them black or white.
 - `Ok`, `Warn` and `Bad` carry meaning only. Legality notes are `Warn`.
 - No gradients between hues, glows or coloured shadows. The type tint behind the editor's portrait is an exception, because it shows the Pokémon's types.
 - Picture themes are the one place for frosted glass: the photo fills the window and sections, panels, the sidebar and the editor turn to glass over it (`Theme/Glass.cs`). This is a deliberate choice for the themes; the plain look has no blur or see-through surfaces.
@@ -51,7 +51,13 @@ The values live in `src/Hexify/Theme` (`Tokens.axaml`, `Styles.axaml`, `Controls
 - Screenshots and samples use plausible data (`ShowcaseTests.Sample`), marked as sample data where they're published.
 
 **Motion**
-- Short colour and surface changes on hover, one fade on the Overview. Nothing loops, bounces or lifts. Reduce motion turns the fade off.
+- Everything goes through `Theme/Motion.cs`. Things arrive fast and settle gently (90 to 240 ms), and leave a little quicker, the way they came. Nothing loops or bounces.
+- What changed shows where it went: the next page, tab or box comes from the side you are heading to, and a list comes out of the field it belongs to.
+- Only opacity and position move, on the render thread. Never animate a size that makes the page lay itself out again.
+- Everything can be interrupted. A new movement starts where the last one was, and nothing waits for an animation to finish.
+- The more often something happens, the less it moves. What a key opens only fades, hints after the first are simply there, and a page opens with its controls already settled.
+- With "reduce motion" on in the system, things fade and don't travel (`Motion.Moves`). Each kind can be turned off in Settings › Animations, and the first switch there turns off all of them. New motion needs a `MotionPart`.
+- Use what is there: `Enter` and `Leave` for something that comes and goes, `Show` for a row that appears on a page, `Swap` for a change of content, `Ui.Pages` for tabs. Pop-ups get their entrance by themselves. In a template, `t:Motion.Kind` names the transitions.
 
 ## Before you add something
 

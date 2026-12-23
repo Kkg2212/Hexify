@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Hexify.Controls;
+using Hexify.Theme;
 
 namespace Hexify.Services;
 
@@ -43,6 +44,7 @@ public static class Dialogs
         }
 
         Grid root = null!;
+        Border card = null!;
         LinkedListNode<Action> entry = null!;
         var previousFocus = TopLevel.GetTopLevel(layer)?.FocusManager?.GetFocusedElement();
         bool closed = false;
@@ -51,14 +53,18 @@ public static class Dialogs
             if (closed)
                 return;
             closed = true;
-            layer.Children.Remove(root);
+            // It takes no more input while it fades out.
+            root.AddHandler(InputElement.KeyDownEvent, (_, e) => e.Handled = true, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+            AutomationProperties.SetAutomationId(card, null);
+            Motion.Leave(card, MotionPart.Popups, 0, 8, () => { }, 140);
+            Motion.Leave(root, MotionPart.Popups, 0, 0, () => layer.Children.Remove(root), 140);
             bool top = OpenDialogs.Last == entry;
             OpenDialogs.Remove(entry);
             if (top) previousFocus?.Focus();
             tcs.TrySetResult(result);
         }
 
-        var card = new Border
+        card = new Border
         {
             Width = width, MaxHeight = Math.Max(300, layer.Bounds.Height - 64), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             CornerRadius = new CornerRadius(10), Padding = new Thickness(24), BorderThickness = new Thickness(1),
@@ -76,6 +82,8 @@ public static class Dialogs
             Close(default);
         };
         entry = OpenDialogs.AddLast(() => Close(default));
+        Motion.Enter(root, MotionPart.Popups, 0, 0, 160);
+        Motion.Enter(card, MotionPart.Popups, 0, 12, 240);
         layer.Children.Add(root);
         Dispatcher.UIThread.Post(() =>
         {
@@ -166,16 +174,44 @@ public static class Dialogs
         if (ToastLayer is not { } layer)
             return;
         Border toast = null!;
-        void Remove() => layer.Children.Remove(toast);
+        bool gone = false;
+        // Longer messages stay longer, and none leaves while someone is on it.
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds((action is null ? 3.2 : 6) + Math.Max(0, text.Length - 60) * 0.03) };
+        void Dismiss()
+        {
+            if (gone)
+                return;
+            gone = true;
+            timer.Stop();
+            Motion.Leave(toast, MotionPart.Popups, 0, 8, () => layer.Children.Remove(toast), 150);
+        }
+        timer.Tick += (_, _) =>
+        {
+            if (toast.IsPointerOver || toast.IsKeyboardFocusWithin) timer.Interval = TimeSpan.FromSeconds(1.5);
+            else Dismiss();
+        };
         toast = new Border
         {
             CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 9, action is null ? 14 : 6, 9), BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 640,
-            Child = Ui.Row("Auto,*,Auto", 9, Ui.Ico(icon, 16).Res(Icon.ForegroundProperty, bad ? "Bad" : "Ok"), Ui.Txt(text, "wrap"), action is null ? null : Ui.Btn(action, () => { Remove(); onAction?.Invoke(); }, null, "link")),
+            Child = Ui.Row("Auto,*,Auto", 9, Ui.Ico(icon, 16).Res(Icon.ForegroundProperty, bad ? "Bad" : "Ok"), Ui.Txt(text, "wrap"), action is null ? null : Ui.Btn(action, () => { if (gone) return; Dismiss(); onAction?.Invoke(); }, null, "link")),
         }.Res(Border.BackgroundProperty, "Raised").Res(Border.BorderBrushProperty, "LineStrong").Res(Border.BoxShadowProperty, "ShadowPop");
         // An old Undo link would act on the newest change, not its own message.
-        layer.Children.Clear();
+        bool replaces = _toast is not null && layer.Children.Count != 0;
+        ClearToast();
+        _toast = Dismiss;
+        // The next message takes the place of the last one; only the first comes up from the edge.
+        Motion.Enter(toast, MotionPart.Popups, 0, replaces ? 0 : 14, 220);
         layer.Children.Add(toast);
-        DispatcherTimer.RunOnce(Remove, TimeSpan.FromSeconds(action is null ? 3.2 : 6));
+        timer.Start();
+    }
+
+    private static Action? _toast;
+
+    /// <summary>Takes away the message on screen, for example because its Undo would no longer undo what it says.</summary>
+    public static void ClearToast()
+    {
+        _toast?.Invoke();
+        _toast = null;
     }
 
     public static string? LastToast { get; private set; }

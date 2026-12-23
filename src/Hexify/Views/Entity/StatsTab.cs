@@ -101,16 +101,17 @@ public static class StatsTab
         var chart = f.Track(new HexChart(), h =>
         {
             var p = ed.Pk;
+            double[] stats = new double[6], trained = new double[6];
             int[] clockwise = format == 1 ? [0, 1, 2, 3, 4, 4] : [0, 1, 2, 3, 5, 4];
             for (int i = 0; i < 6; i++)
             {
                 var s = clockwise[i];
-                h.Base[i] = p.PersonalInfo.GetBaseStatValue(s) / 160.0;
+                stats[i] = p.PersonalInfo.GetBaseStatValue(s) / 160.0;
                 var iv = p.GetIV(s) / (double)Math.Max(1, p.MaxIV);
                 var ev = p is IAwakened a ? a.GetAV(s) / 200.0 : p is IGanbaru g ? g.GetGV(s) / 10.0 : Math.Min(1, p.GetEV(s) / (format <= 2 ? 65535.0 : 252.0));
-                h.Trained[i] = iv * 0.5 + ev * 0.5;
+                trained[i] = iv * 0.5 + ev * 0.5;
             }
-            h.InvalidateVisual();
+            h.Show(stats, trained);
         });
         var legend = Ui.V(4, Ui.Hz(6, new Border { Width = 14, Height = 3, CornerRadius = new CornerRadius(2) }.Res(Border.BackgroundProperty, "Accent"), Ui.Txt("Base stats", "muted small")),
             Ui.Hz(6, new Border { Width = 14, Height = 3, CornerRadius = new CornerRadius(2) }.Res(Border.BackgroundProperty, "Ok"), Ui.Txt(awakened ? "Training (IVs and AVs)" : ganbaru ? "Training (IVs and GVs)" : "Training (IVs and EVs)", "muted small")),

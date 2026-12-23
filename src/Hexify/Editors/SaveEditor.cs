@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Hexify.Controls;
 using Hexify.Services;
+using Hexify.Theme;
 using Hexify.Views;
 using PKHeX.Core;
 
@@ -93,7 +94,7 @@ public sealed class ToolPage : AppPage
     private void OnEdited()
     {
         _edited = true;
-        _revert.IsVisible = true;
+        Motion.Show(_revert, true);
         S.Touch();
     }
 

@@ -22,12 +22,7 @@ public sealed class Raids8 : SaveEditor<SAV8SWSH>
             return pages[0];
         var tabs = new TabStrip { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
         foreach (var o in origins) tabs.Items.Add(new TabStripItem { Content = o.Name, MinWidth = 120 });
-        var host = new Panel();
-        foreach (var p in pages) host.Children.Add(p);
-        void Show() { _origin = Math.Max(0, tabs.SelectedIndex); for (int i = 0; i < pages.Length; i++) pages[i].IsVisible = i == _origin; }
-        tabs.SelectedIndex = _origin;
-        tabs.SelectionChanged += (_, _) => Show();
-        Show();
+        var host = Ui.Pages(tabs, pages, _origin, i => _origin = i);
         return Ui.G("*", "Auto,*", tabs.Pad(24, 8, 24, 8).At(0), host.At(1));
     }
 
@@ -90,12 +85,7 @@ public sealed class Events8b : SaveEditor<SAV8BS>
         };
         var tabs = new TabStrip { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
         foreach (var t in new[] { "Flags", "System flags", "Values" }) tabs.Items.Add(new TabStripItem { Content = t, MinWidth = 110 });
-        var host = new Panel();
-        foreach (var p in pages) host.Children.Add(p);
-        void Show() { _tab = Math.Max(0, tabs.SelectedIndex); for (int i = 0; i < pages.Length; i++) pages[i].IsVisible = i == _tab; }
-        tabs.SelectedIndex = Math.Clamp(_tab, 0, pages.Length - 1);
-        tabs.SelectionChanged += (_, _) => Show();
-        Show();
+        var host = Ui.Pages(tabs, pages, _tab, i => _tab = i);
         return Ui.G("*", "Auto,*", tabs.Pad(24, 8, 24, 16).At(0), host.Pad(24, 0, 24, 24).At(1));
     }
 }

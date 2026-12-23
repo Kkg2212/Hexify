@@ -61,6 +61,7 @@ public class ReportTests
             await Ux.Shot(window, "legality-report", 1);
             Dialogs.CloseTop();
             await report;
+            await Ux.Settle(15); // it fades out first
 
             var qr = QrView.Show(pk);
             await Ux.Shot(window, "qr-export", 1);

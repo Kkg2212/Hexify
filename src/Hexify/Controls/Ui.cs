@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
+using Hexify.Theme;
 
 namespace Hexify.Controls;
 
@@ -123,6 +124,26 @@ public static class Ui
         HorizontalScrollBarVisibility = horizontal ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled,
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
     };
+
+    /// <summary>Shows the page of the chosen tab. It comes in from the side its tab is on.</summary>
+    public static Panel Pages(TabStrip tabs, IReadOnlyList<Control> pages, int start, Action<int>? shown = null)
+    {
+        var host = new Avalonia.Controls.Panel();
+        host.Children.AddRange(pages);
+        int at = -1;
+        void Show()
+        {
+            var (from, to) = (at, Math.Max(0, tabs.SelectedIndex));
+            at = to;
+            shown?.Invoke(to);
+            for (int i = 0; i < pages.Count; i++) pages[i].IsVisible = i == to;
+            if (from >= 0 && from != to) Motion.Enter(pages[to], MotionPart.Pages, to > from ? 18 : -18, 0, 200);
+        }
+        tabs.SelectedIndex = Math.Clamp(start, 0, pages.Count - 1);
+        tabs.SelectionChanged += (_, _) => Show();
+        Show();
+        return host;
+    }
 
     // Pieces
     public static TextBlock Txt(string? text, string cls = "") => new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center }.Cls(cls);

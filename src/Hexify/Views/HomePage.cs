@@ -1,8 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Animation;
-using Avalonia.Animation.Easings;
-using Avalonia.Media.Transformation;
 using Avalonia.Threading;
 using Hexify.Editors.Common;
 using Avalonia.Layout;
@@ -56,30 +53,11 @@ public sealed class HomePage : AppPage
     {
         _pending = S.HasRealSave && S.Sav.State.Edited;
         _team = null;
-        var first = Content is null;
         var offset = (Content as ScrollViewer)?.Offset ?? default;
         var content = (S.HasRealSave ? Overview() : Start()).Pad(24, 8, 24, 32);
         var scroll = Ui.Scroll(content);
         Content = scroll;
-        if (!first) Dispatcher.UIThread.Post(() => scroll.Offset = offset, DispatcherPriority.Loaded);
-        else Reveal(content);
-    }
-
-    private static void Reveal(Control content)
-    {
-        if (S.Settings.Appearance.ReduceMotion) return;
-        content.Opacity = 0.6;
-        content.RenderTransform = TransformOperations.Parse("translateY(8px)");
-        content.Transitions = new Transitions
-        {
-            new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(220), Easing = new CubicEaseOut() },
-            new TransformOperationsTransition { Property = RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(280), Easing = new CubicEaseOut() },
-        };
-        content.Loaded += (_, _) =>
-        {
-            content.Opacity = 1;
-            content.RenderTransform = TransformOperations.Parse("translateY(0px)");
-        };
+        if (offset != default) Dispatcher.UIThread.Post(() => scroll.Offset = offset, DispatcherPriority.Loaded);
     }
 
     // Start screen

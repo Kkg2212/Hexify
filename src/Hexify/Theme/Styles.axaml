@@ -29,6 +29,7 @@
   <Style Selector="Border.panel.glass"><Setter Property="Background" Value="{Binding $self.(t:Glass.Brush)}" /></Style>
   <!-- Settings › Themes: one card per theme, outlined in the accent colour when chosen. -->
   <Style Selector="Button.theme-option"><Setter Property="Width" Value="208" /><Setter Property="Padding" Value="0" /><Setter Property="CornerRadius" Value="10" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="VerticalContentAlignment" Value="Top" /><Setter Property="FontWeight" Value="Normal" /></Style>
+  <Style Selector="Button.theme-option:pressed /template/ Border#PART_Root"><Setter Property="RenderTransform" Value="{DynamicResource PressScaleWide}" /></Style>
   <Style Selector="Button.theme-option.on /template/ Border#PART_Root"><Setter Property="BorderBrush" Value="{DynamicResource Accent}" /><Setter Property="BorderThickness" Value="2" /></Style>
   <!-- The large species chooser: the Pokémon already chosen has an accent outline, the one Enter picks is highlighted. -->
   <Style Selector="Button.species-tile"><Setter Property="CornerRadius" Value="8" /><Setter Property="FontWeight" Value="Normal" /><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
@@ -54,6 +55,7 @@
   <Style Selector="TextBox.compact"><Setter Property="MinHeight" Value="28" /><Setter Property="Padding" Value="6,4,6,4" /></Style>
   <Style Selector="TextBox.tight"><Setter Property="Padding" Value="6,5,6,5" /></Style>
   <Style Selector="TextBox.area"><Setter Property="AcceptsReturn" Value="True" /><Setter Property="TextWrapping" Value="Wrap" /><Setter Property="VerticalContentAlignment" Value="Top" /></Style>
+  <Style Selector="TextBox /template/ Border#PART_BorderElement"><Setter Property="t:Motion.Kind" Value="MotionEdge" /></Style><!-- the edge fades; the focus ring is there at once -->
   <Style Selector="TextBox:focus /template/ Border#PART_BorderElement"><Setter Property="BoxShadow" Value="{DynamicResource FocusRing}" /></Style>
   <Style Selector="TextBox.invalid /template/ Border#PART_BorderElement"><Setter Property="BorderBrush" Value="{DynamicResource Bad}" /><Setter Property="BoxShadow" Value="none" /></Style>
   <Style Selector="TextBox.good /template/ Border#PART_BorderElement"><Setter Property="BorderBrush" Value="{DynamicResource Ok}" /><Setter Property="Background" Value="{DynamicResource OkSoft}" /></Style>
@@ -81,15 +83,19 @@
     </Style>
   </Style>
 
-  <Style Selector="ProgressBar"><Setter Property="Background" Value="{DynamicResource Line}" /><Setter Property="CornerRadius" Value="3" /></Style>
+  <Style Selector="ProgressBar"><Setter Property="t:Motion.Kind" Value="MotionValue" /><Setter Property="Background" Value="{DynamicResource Line}" /><Setter Property="CornerRadius" Value="3" /></Style>
   <!-- A bar that has started shows at least a round dot instead of a sliver. -->
   <Style Selector="ProgressBar.started /template/ Border#PART_Indicator"><Setter Property="MinWidth" Value="4" /></Style>
   <Style Selector="ListBox"><Setter Property="Background" Value="Transparent" /><Setter Property="Padding" Value="4" /><Setter Property="BorderThickness" Value="0" /></Style>
-  <Style Selector="ToolTip"><Setter Property="Background" Value="{DynamicResource Raised}" /><Setter Property="Foreground" Value="{DynamicResource Text}" /><Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" /><Setter Property="CornerRadius" Value="6" /><Setter Property="Padding" Value="10,7" /><Setter Property="FontSize" Value="12" /><Setter Property="MaxWidth" Value="380" /></Style>
-  <Style Selector=":is(Control)"><Setter Property="ToolTip.ShowDelay" Value="450" /></Style>
+  <Style Selector="ToolTip"><Setter Property="Background" Value="{DynamicResource Raised}" /><Setter Property="Foreground" Value="{DynamicResource Text}" /><Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" /><Setter Property="CornerRadius" Value="6" /><Setter Property="Padding" Value="10,7" /><Setter Property="FontSize" Value="12" /><Setter Property="MaxWidth" Value="380" /><Setter Property="Opacity" Value="1" /><Setter Property="Transitions" Value="{x:Null}" /></Style><!-- fades in like every other pop-up, see Theme/Motion.cs -->
+  <Style Selector=":is(Control)"><Setter Property="ToolTip.ShowDelay" Value="450" /><Setter Property="ToolTip.BetweenShowDelay" Value="350" /></Style>
   <Style Selector="ScrollViewer"><Setter Property="ScrollViewer.AllowAutoHide" Value="True" /></Style>
   <Style Selector="CheckBox"><Setter Property="MinHeight" Value="26" /><Setter Property="CornerRadius" Value="5" /><Setter Property="Cursor" Value="Hand" /><Setter Property="Padding" Value="8,0,0,0" /><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
+  <Style Selector="CheckBox /template/ Border#NormalRectangle"><Setter Property="t:Motion.Kind" Value="MotionFill" /></Style>
+  <Style Selector="CheckBox /template/ Path#CheckGlyph"><Setter Property="t:Motion.Kind" Value="MotionMark" /><Setter Property="RenderTransform" Value="{DynamicResource MarkOff}" /></Style>
+  <Style Selector="CheckBox:checked /template/ Path#CheckGlyph"><Setter Property="RenderTransform" Value="scale(1)" /></Style>
   <Style Selector="MenuItem"><Setter Property="FontSize" Value="13" /><Setter Property="Padding" Value="8,6,10,6" /><Setter Property="CornerRadius" Value="5" /></Style>
   <Style Selector="Separator"><Setter Property="Background" Value="{DynamicResource Line}" /><Setter Property="Margin" Value="8,4" /></Style>
   <Style Selector="c|Icon"><Setter Property="VerticalAlignment" Value="Center" /></Style>
+  <Style Selector="Button.nav.active c|Icon"><Setter Property="Foreground" Value="{DynamicResource AccentText}" /></Style>
 </Styles>
