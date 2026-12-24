@@ -259,40 +259,70 @@ public sealed class BatchPage : AppPage
                 Ui.Btn("Suggested moves", () => Example(".Moves=$suggest"), null, "small"), Ui.Btn("Make shiny", () => Example(".PID=$shiny"), null, "small")))).Pad(24, 8, 24, 32).MaxW(900));
     }
 
+    /// <summary>The edit would break the party, so none of it is kept.</summary>
+    private sealed class PartyException(string message) : Exception(message);
+
     private void Run(bool boxes)
     {
-        var sets = StringInstructionSet.GetBatchSets((_text.Text ?? "").ReplaceLineEndings("\n").AsSpan()).Where(s => s.Instructions.Count != 0).ToArray();
-        if (sets.Length == 0) { _result.Text = "Add at least one line that starts with a dot."; return; }
-        if (sets.Any(s => s.Instructions.Any(i => string.IsNullOrWhiteSpace(i.PropertyValue)))) { _result.Text = "Every instruction needs a value."; return; }
-        foreach (var s in sets) { EntityBatchEditor.ScreenStrings(s.Filters); EntityBatchEditor.ScreenStrings(s.Instructions); }
+        IReadOnlyList<StringInstructionSet> sets;
+        try { sets = BatchScript.Parse(_text.Text, S.Sav); }
+        catch (FormatException ex) { _result.Text = $"{ex.Message}\nNothing was changed."; return; }
+        if (sets.Count == 0) { _result.Text = "Add at least one line that starts with a dot."; return; }
         var work = new EntityBatchProcessor();
         var sav = S.Sav;
         int changed = 0;
-        S.Edit("Batch edit", () =>
+        try
         {
-            foreach (var set in sets)
+            S.Edit("Batch edit", () =>
             {
-                if (boxes && sav.HasBox)
+                bool couldBattle = CanBattle(sav);
+                foreach (var set in sets)
                 {
-                    for (int b = 0; b < sav.BoxCount; b++)
-                        for (int i = 0; i < sav.BoxSlotCount; i++)
-                        {
-                            var pk = sav.GetBoxSlotAtIndex(b, i);
-                            if (pk.Species == 0) continue;
-                            if (sav.IsBoxSlotOverwriteProtected(b, i)) { work.AddSkipped(); continue; }
-                            if (work.Process(pk, set.Filters, set.Instructions)) { sav.SetBoxSlotAtIndex(pk, b, i, EntityImportSettings.None); changed++; }
-                        }
-                }
-                else if (!boxes && sav.HasParty)
-                {
-                    for (int i = 0; i < sav.PartyCount; i++)
+                    if (boxes && sav.HasBox)
                     {
-                        var pk = sav.GetPartySlotAtIndex(i);
-                        if (work.Process(pk, set.Filters, set.Instructions)) { sav.SetPartySlotAtIndex(pk, i, EntityImportSettings.None); changed++; }
+                        for (int b = 0; b < sav.BoxCount; b++)
+                            for (int i = 0; i < sav.BoxSlotCount; i++)
+                            {
+                                var pk = sav.GetBoxSlotAtIndex(b, i);
+                                if (pk.Species == 0) continue;
+                                if (sav.IsBoxSlotOverwriteProtected(b, i)) { work.AddSkipped(); continue; }
+                                // Let's Go keeps its party in the boxes.
+                                if (Process(set, pk, sav.GetBoxSlotFlags(b, i).IsParty() >= 0)) { sav.SetBoxSlotAtIndex(pk, b, i, EntityImportSettings.None); changed++; }
+                            }
+                    }
+                    else if (!boxes && sav.HasParty)
+                    {
+                        // Writing an empty Pokémon would cut the party short, so the count can't change in here.
+                        int count = Math.Clamp(sav.PartyCount, 0, 6);
+                        for (int i = 0; i < count; i++)
+                        {
+                            var pk = sav.GetPartySlotAtIndex(i);
+                            if (Process(set, pk, true)) { sav.SetPartySlotAtIndex(pk, i, EntityImportSettings.None); changed++; }
+                        }
                     }
                 }
-            }
-        });
+                if (couldBattle && !CanBattle(sav))
+                    throw new PartyException("The party needs at least one Pokémon that isn't an egg.");
+            });
+        }
+        catch (PartyException ex) { _result.Text = $"{ex.Message} Nothing was changed."; return; }
         _result.Text = $"Changed {changed:N0} Pokémon. {work.GetEditorResults(sets)}";
+
+        bool Process(StringInstructionSet set, PKM pk, bool party)
+        {
+            if (!BatchScript.CanCompare(set, pk)) { work.AddSkipped(); return false; }
+            var species = pk.Species;
+            if (!work.Process(pk, set.Filters, set.Instructions)) return false;
+            if (party && pk.Species != species && (pk.Species == 0 || pk.Species > sav.MaxSpeciesID))
+                throw new PartyException("That would leave a party slot without a Pokémon this game has.");
+            return true;
+        }
+    }
+
+    private static bool CanBattle(SaveFile sav)
+    {
+        var party = sav.HasParty ? sav.PartyData
+            : Enumerable.Range(0, sav.HasBox ? sav.SlotCount : 0).Where(i => sav.GetBoxSlotFlags(i).IsParty() >= 0).Select(i => sav.GetBoxSlotAtIndex(i));
+        return party.Any(pk => pk.Species != 0 && !pk.IsEgg);
     }
 }

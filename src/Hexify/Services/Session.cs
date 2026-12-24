@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using PKHeX.Core;
 
 namespace Hexify.Services;
@@ -184,8 +185,10 @@ public abstract class SaveSnapshot
     internal static SaveSnapshot Take(SaveFile sav, SaveSnapshot? previous) => sav switch
     {
         ISCBlockArray blocks => new BlockSnapshot(blocks.AllBlocks, previous as BlockSnapshot),
+        SAV1 or SAV2 => new GameBoySnapshot(sav, previous as GameBoySnapshot),
+        SAV7b letsGo => new LetsGoSnapshot(letsGo, previous as LetsGoSnapshot),
         // These formats restore with SaveFile.CopyChangesFrom, which copies Data verbatim.
-        SAV5 or SAV6 or SAV7 or SAV7b or SAV8BS => new DataSnapshot(sav.Data, previous as DataSnapshot),
+        SAV5 or SAV6 or SAV7 or SAV8BS => new DataSnapshot(sav.Data, previous as DataSnapshot),
         _ => new FullSnapshot(Copy(sav)),
     };
 
@@ -228,12 +231,13 @@ public abstract class SaveSnapshot
         }
     }
 
-    private sealed class DataSnapshot : SaveSnapshot
+    /// <summary>A copy of a buffer, sharing the pages an earlier copy already holds.</summary>
+    private sealed class Pages
     {
         private const int PageSize = 4096;
         private readonly byte[][] _pages;
 
-        public DataSnapshot(ReadOnlySpan<byte> data, DataSnapshot? previous)
+        public Pages(ReadOnlySpan<byte> data, Pages? previous)
         {
             _pages = new byte[(data.Length + PageSize - 1) / PageSize][];
             for (int i = 0; i < _pages.Length; i++)
@@ -245,19 +249,82 @@ public abstract class SaveSnapshot
             }
         }
 
-        public override bool Differs(SaveFile sav)
+        public bool Matches(ReadOnlySpan<byte> data)
         {
             for (int i = 0; i < _pages.Length; i++)
-                if (!sav.Data.Slice(i * PageSize, _pages[i].Length).SequenceEqual(_pages[i]))
-                    return true;
-            return false;
+                if (!data.Slice(i * PageSize, _pages[i].Length).SequenceEqual(_pages[i]))
+                    return false;
+            return true;
+        }
+
+        public void CopyTo(Span<byte> data)
+        {
+            for (int i = 0; i < _pages.Length; i++)
+                _pages[i].CopyTo(data[(i * PageSize)..]);
+        }
+    }
+
+    private sealed class DataSnapshot(ReadOnlySpan<byte> data, DataSnapshot? previous) : SaveSnapshot
+    {
+        private readonly Pages _data = new(data, previous?._data);
+
+        public override bool Differs(SaveFile sav) => !_data.Matches(sav.Data);
+
+        public override void RestoreTo(SaveFile sav)
+        {
+            _data.CopyTo(sav.Data);
+            sav.State.Edited = true;
+        }
+    }
+
+    // Generations 1 and 2 unpack the party, boxes and daycare into a buffer of their own, and pack it into Data only
+    // when the save is written. Keep both exactly as they are: cloning the save would pack the live one as a side effect.
+    private sealed class GameBoySnapshot(SaveFile sav, GameBoySnapshot? previous) : SaveSnapshot
+    {
+        private readonly Pages _data = new(sav.Data, previous?._data);
+        private readonly Pages _slots = new(Slots(sav), previous?._slots);
+
+        public override bool Differs(SaveFile sav) => !_data.Matches(sav.Data) || !_slots.Matches(Slots(sav));
+
+        public override void RestoreTo(SaveFile sav)
+        {
+            _data.CopyTo(sav.Data);
+            _slots.CopyTo(Slots(sav));
+            sav.State.Edited = true;
+        }
+
+        private static Span<byte> Slots(SaveFile sav) => sav is SAV1 one ? Reserved(one).Span : Reserved((SAV2)sav).Span;
+
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "Reserved")]
+        private static extern ref readonly Memory<byte> Reserved(SAV1 sav);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "Reserved")]
+        private static extern ref readonly Memory<byte> Reserved(SAV2 sav);
+    }
+
+    // Let's Go keeps which box slots are the party and the partner outside Data until the save is written.
+    private sealed class LetsGoSnapshot(SAV7b sav, LetsGoSnapshot? previous) : SaveSnapshot
+    {
+        private readonly Pages _data = new(sav.Data, previous?._data);
+        private readonly int[] _pointers = [.. Pointers(sav.Storage)];
+        private readonly int _partyCount = sav.Storage.PartyCount;
+
+        public override bool Differs(SaveFile sav)
+        {
+            var storage = ((SAV7b)sav).Storage;
+            return !_data.Matches(sav.Data) || _partyCount != storage.PartyCount || !_pointers.AsSpan().SequenceEqual(Pointers(storage));
         }
 
         public override void RestoreTo(SaveFile sav)
         {
-            for (int i = 0; i < _pages.Length; i++)
-                sav.SetData(_pages[i], i * PageSize);
+            var storage = ((SAV7b)sav).Storage;
+            _data.CopyTo(sav.Data);
+            _pointers.CopyTo(Pointers(storage), 0);
+            storage.PartyCount = _partyCount;
+            sav.State.Edited = true;
         }
+
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "PokeListInfo")]
+        private static extern ref readonly int[] Pointers(PokeListHeader storage);
     }
 
     internal static SaveFile Copy(SaveFile sav)

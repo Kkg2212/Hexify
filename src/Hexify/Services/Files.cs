@@ -186,7 +186,9 @@ public static class Files
         foreach (var x in data)
         {
             var i = index++;
-            if (i >= sav.BoxSlotCount || sav.IsBoxSlotOverwriteProtected(box, i) || EntityConverter.ConvertToType(x, sav.PKMType, out _) is not { } pk)
+            if (x.Species == 0)
+                continue; // a gap in the team has nothing to place, and would empty the slot
+            if (i >= sav.BoxSlotCount || sav.IsBoxSlotOverwriteProtected(box, i) || BoxTools.IsLinked(sav, box * sav.BoxSlotCount + i) || EntityConverter.ConvertToType(x, sav.PKMType, out _) is not { } pk)
                 skipped++;
             else
                 sav.SetBoxSlotAtIndex(pk, box, i);
@@ -366,11 +368,21 @@ public static class Files
         if (!sav.State.Exportable)
             return await SaveAs();
         // A backup is the copy to fall back on, so never replace it in place.
-        if (S.Settings.Advanced.SaveExportForceSaveAs || sav.Metadata.IsBackup || !File.Exists(sav.Metadata.FilePath))
+        if (S.Settings.Advanced.SaveExportForceSaveAs || IsBackup(sav.Metadata.FilePath) || !File.Exists(sav.Metadata.FilePath))
             return await SaveAs();
         if (!await ReadyToWrite())
             return false;
         return await Write(sav.Metadata.FilePath!);
+    }
+
+    // Windows and macOS ignore case in file names, and other tools write .BAK too.
+    internal static bool IsBackup(string? path) => path?.EndsWith(".bak", StringComparison.OrdinalIgnoreCase) == true;
+
+    /// <summary>The name to offer for a copy: never the backup's own, which would invite replacing it.</summary>
+    internal static string CopyName(SaveFile sav)
+    {
+        var name = sav.Metadata.FileName ?? "main";
+        return IsBackup(name) && name.Length > 4 ? name[..^4] : name;
     }
 
     public static async Task<bool> SaveAs()
@@ -383,7 +395,7 @@ public static class Files
         }
         if (!await ReadyToWrite())
             return false;
-        if (await PickSave("Save a copy as", sav.Metadata.FileName ?? "main", "", sav.Metadata.FileFolder) is not { } path)
+        if (await PickSave("Save a copy as", CopyName(sav), "", sav.Metadata.FileFolder) is not { } path)
             return false;
         return await Write(path);
     }
@@ -601,12 +613,62 @@ public static class Files
         if (path is null || !Directory.Exists(path))
             return;
         var mode = await Dialogs.Ask("Import every Pokémon in this folder?", $"{path}\n\nThey are placed from {S.BoxName(sav.CurrentBox)} onwards, skipping occupied slots.", ["Add to boxes", "Clear boxes first", "Cancel"]);
-        if (mode is not (0 or 1))
+        if (mode is not (0 or 1) || !ReferenceEquals(sav, S.Sav))
             return;
-        string result = "";
-        S.Edit("Import folder", () => sav.LoadBoxes(path, out result, sav.CurrentBox, mode == 1));
-        Dialogs.Toast(result.ReplaceLineEndings(" "), "folder-open", "Undo", S.History.UndoCurrent());
+        List<PKM> found;
+        try { found = ReadFolder(path, sav); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            await Dialogs.Error("Couldn't read the folder", ex.Message);
+            return;
+        }
+        // Know there is something to import before clearing anything.
+        if (found.Count == 0)
+        {
+            await Dialogs.Alert("Nothing to import", "This folder has no Pokémon files that work with this game. Your boxes weren't changed.");
+            return;
+        }
+        int start = sav.CurrentBox, added = 0;
+        S.Edit("Import folder", () =>
+        {
+            if (mode == 1)
+                BoxTools.Clear(sav, start, sav.BoxCount - 1);
+            added = sav.ImportPKMs(found, boxStart: start);
+        });
+        if (added == 0)
+        {
+            await Dialogs.Alert("No room for these Pokémon", $"Every slot from {S.BoxName(start)} onwards is taken. Your boxes weren't changed.");
+            return;
+        }
+        Dialogs.Toast(string.Format(MsgSaveBoxImportSuccess, added), "folder-open", "Undo", S.History.UndoCurrent());
         GoTo("boxes");
+    }
+
+    /// <summary>Every Pokémon in a folder that this save can hold, converted and ready to store.</summary>
+    private static List<PKM> ReadFolder(string path, SaveFile sav)
+    {
+        var found = new List<PKM>();
+        foreach (var file in Directory.EnumerateFiles(path))
+        {
+            try
+            {
+                IEnumerable<PKM> contents = FileUtil.GetSupportedFile(file, sav) switch
+                {
+                    PKM pk => pk.Valid && pk.ChecksumValid ? [pk] : [],
+                    MysteryGift g => g.IsEntity ? [g.ConvertToPKM(sav)] : [],
+                    IEncounterInfo e => e.Species != 0 ? [e.ConvertToPKM(sav)] : [],
+                    IPokeGroup g => g.Contents,
+                    IEnumerable<PKM> many => many,
+                    _ => [],
+                };
+                found.AddRange(sav.GetCompatible(contents.Where(pk => pk.Species != 0)).Where(pk => pk.Species != 0).ToList());
+            }
+            catch (Exception ex) // a damaged file can fail anywhere in the parsers; the others still count
+            {
+                System.Diagnostics.Debug.WriteLine($"{file}: {ex.Message}");
+            }
+        }
+        return found;
     }
 
     public static async Task SaveBoxData(bool all)

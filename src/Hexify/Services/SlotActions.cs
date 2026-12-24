@@ -153,8 +153,7 @@ public static class SlotActions
     {
         for (int i = 0; i < sav.BoxSlotCount; i++)
         {
-            var flags = sav.GetBoxSlotFlags(box, i);
-            if (flags.IsOverwriteProtected() || flags.IsParty() >= 0)
+            if (sav.IsBoxSlotOverwriteProtected(box, i) || BoxTools.IsLinked(sav, box * sav.BoxSlotCount + i))
                 return true;
         }
         return false;
@@ -165,8 +164,7 @@ public static class SlotActions
     private static bool CanClear(ISlotInfo slot)
     {
         if (S.Sav is not SAV7b sav || slot is not SlotInfoBox box) return true;
-        var flags = sav.GetBoxSlotFlags(box.Box, box.Slot);
-        if (flags.IsParty() < 0 && !flags.HasFlag(StorageSlotSource.Starter)) return true;
+        if (!BoxTools.IsLinked(sav, box.Box * sav.BoxSlotCount + box.Slot)) return true;
         Dialogs.Toast("This Pokémon is in the party or is your partner. Swap slots to move it.", "lock", bad: true);
         return false;
     }

@@ -424,12 +424,12 @@ public sealed class BoxesPage : AppPage
         }
     }
 
-    private async Task Organize(IBoxManip manip, string label, bool all)
+    internal async Task Organize(IBoxManip manip, string label, bool all)
     {
         var sav = S.Sav;
         var (first, last) = all ? (0, sav.BoxCount - 1) : (CurrentBox, CurrentBox);
         var where = all ? "every box" : S.BoxName(CurrentBox);
-        if (manip.Type.ToString().StartsWith("Delete", StringComparison.Ordinal) && !await Dialogs.Confirm($"{label}: {where}?", manip.GetPrompt(all), "Delete", danger: true))
+        if (BoxTools.IsDelete(manip) && !await Dialogs.Confirm($"{label}: {where}?", manip.GetPrompt(all), "Delete", danger: true))
             return;
         if (sav.IsAnySlotLockedInBox(first, last))
         {
@@ -437,7 +437,7 @@ public sealed class BoxesPage : AppPage
             return;
         }
         int count = 0;
-        var changed = S.Edit($"{label} ({where})", () => count = manip.Execute(sav, new BoxManipParam(first, last, false)));
+        var changed = S.Edit($"{label} ({where})", () => count = BoxTools.Run(manip, sav, first, last));
         Dialogs.Toast(changed ? $"{label}: {count:N0} Pokémon in {where}" : "Nothing needed to change.", changed ? "check" : "info", changed ? "Undo" : null, S.History.UndoCurrent());
     }
 }

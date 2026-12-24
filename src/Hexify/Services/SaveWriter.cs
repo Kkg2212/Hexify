@@ -20,7 +20,11 @@ internal static class SaveWriter
         if (destination.LinkTarget is not null)
             destination = destination.ResolveLinkTarget(true) as FileInfo ?? throw new IOException("The save link is broken.");
         var temp = Path.Combine(destination.DirectoryName!, $".hexify-{Guid.NewGuid():N}.tmp");
-        var isZip = IsZip(path);
+        // The contents decide, not the name: a renamed archive must never be replaced by a bare save.
+        // An archive that is already there keeps its other files; a new one starts from the archive the save came from.
+        var replacesArchive = IsArchive(destination.FullName);
+        var isZip = replacesArchive || IsZip(path);
+        var template = replacesArchive ? destination.FullName : IsArchive(source) || IsZip(source) ? source : null;
         try
         {
             using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
@@ -28,7 +32,7 @@ internal static class SaveWriter
                 if (!OperatingSystem.IsWindows())
                     File.SetUnixFileMode(temp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
                 if (isZip)
-                    WriteArchive(output, data, source);
+                    WriteArchive(output, data, template);
                 else
                     output.Write(data);
                 output.Flush(flushToDisk: true);
@@ -85,12 +89,23 @@ internal static class SaveWriter
 
     private static bool IsZip(string? path) => string.Equals(Path.GetExtension(path), ".zip", StringComparison.OrdinalIgnoreCase);
 
-    private static void WriteArchive(Stream output, byte[] data, string? source)
+    /// <summary>True when the file is a ZIP archive, whatever it is called.</summary>
+    internal static bool IsArchive(string? path)
     {
-        bool update = IsZip(source);
+        if (!File.Exists(path))
+            return false;
+        using var file = File.OpenRead(path);
+        Span<byte> start = stackalloc byte[4];
+        // A normal archive, an empty one, or the first part of a split one.
+        return file.ReadAtLeast(start, 4, throwOnEndOfStream: false) == 4 && start is [(byte)'P', (byte)'K', 3, 4] or [(byte)'P', (byte)'K', 5, 6] or [(byte)'P', (byte)'K', 7, 8];
+    }
+
+    private static void WriteArchive(Stream output, byte[] data, string? template)
+    {
+        bool update = template is not null;
         if (update)
         {
-            using var input = File.OpenRead(source!);
+            using var input = File.OpenRead(template!);
             input.CopyTo(output);
             output.Position = 0;
         }
