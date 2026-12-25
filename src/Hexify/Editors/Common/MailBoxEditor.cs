@@ -212,8 +212,8 @@ public sealed class MailBoxEditor : SaveEditor
         var type = f.Pick(types, () => types.Any(t => t.Value == M().MailType) ? M().MailType : -1, v => Edit(i, m => { bool was = m.IsEmpty == true; if (was) Blank(m); m.MailType = v; if (was && m.IsEmpty == false) FromPlayer(m); }), v => Sprite.Item(NationalItem(Context <= EntityContext.Gen3 ? v : v is >= 0 and < 12 ? _types[v] : 0), EntityContext.Gen4));
         var author = Ui.Section("Written by",
             f.Row("Name", f.Text(() => M().AuthorName, v => Edit(i, m => m.AuthorName = v), Context == EntityContext.Gen2 && Sav.Language == (int)LanguageID.Japanese ? 5 : Context == EntityContext.Gen2 && Sav.Language == (int)LanguageID.Korean ? 10 : 7, 200)),
-            f.Row("Trainer ID", f.Num(() => M().AuthorTID, v => Edit(i, m => m.AuthorTID = (ushort)v), 0, ushort.MaxValue, 100, 5)),
-            Context == EntityContext.Gen2 ? null : f.Row("Secret ID", f.Num(() => M().AuthorSID, v => Edit(i, m => m.AuthorSID = (ushort)v), 0, ushort.MaxValue, 100, 5)),
+            f.Row("Trainer ID", f.Num(() => M().AuthorTID, v => Edit(i, m => m.AuthorTID = (ushort)v), 0, ushort.MaxValue, 100, 5), Privacy.Shown),
+            Context == EntityContext.Gen2 ? null : f.Row("Secret ID", f.Num(() => M().AuthorSID, v => Edit(i, m => m.AuthorSID = (ushort)v), 0, ushort.MaxValue, 100, 5), Privacy.Shown),
             Context < EntityContext.Gen4 ? null : f.Row("Gender", Views.Entity.MainTab.GenderPicker(f, () => (byte)(M().AuthorGender & 1), v => Edit(i, m => m.AuthorGender = (byte)((m.AuthorGender & 0xFE) | (v & 1))))),
             f.EnabledWhen(f.Row("Language", f.Pick(languages, () => M().AuthorLanguage, v => Edit(i, m => m.AuthorLanguage = (byte)v), width: 200)), () => Context != EntityContext.Gen2 || !(Sav is SAV2 { Japanese: true } or SAV2 { Korean: true })),
             Context < EntityContext.Gen4 ? null : f.Row("Game", f.Pick(GameInfo.Sources.VersionDataSource.Where(v => ((GameVersion)v.Value).Context == Context).ToList(), () => M().AuthorVersion, v => Edit(i, m => m.AuthorVersion = (byte)v), width: 200)));

@@ -288,9 +288,9 @@ public sealed class Paintings3Editor : SaveEditor<SAV3>
                         f.Row("Nickname", f.Text(() => P(i).Nickname, v => Change(i, p => p.Nickname = v), 10, 200)),
                         f.Row("Caption", f.Pick(["First", "Second", "Third"], () => P(i).GetCaptionRelative(i), v => Change(i, p => p.SetCaptionRelative(i, v)), 160), tip: "Which of the three captions is shown under the portrait"))),
                 f.Row("Trainer", f.Text(() => P(i).OT, v => Change(i, p => p.OT = v), 7, 200)),
-                f.Row("Trainer ID", f.Num(() => P(i).TID, v => Change(i, p => p.TID = (ushort)v), 0, ushort.MaxValue, 100, 5)),
-                f.Row("Secret ID", f.Num(() => P(i).SID, v => Change(i, p => p.SID = (ushort)v), 0, ushort.MaxValue, 100, 5)),
-                f.Row("Personality", f.Hex(() => P(i).PID, v => Change(i, p => p.PID = (uint)v), 8, 130), tip: "Decides gender, nature and whether it's shiny"),
+                f.Row("Trainer ID", f.Num(() => P(i).TID, v => Change(i, p => p.TID = (ushort)v), 0, ushort.MaxValue, 100, 5), Privacy.Shown),
+                f.Row("Secret ID", f.Num(() => P(i).SID, v => Change(i, p => p.SID = (ushort)v), 0, ushort.MaxValue, 100, 5), Privacy.Shown),
+                f.Row("Personality", f.Hex(() => P(i).PID, v => Change(i, p => p.PID = (uint)v), 8, 130), Privacy.Shown, tip: "Decides gender, nature and whether it's shiny"),
                 f.Row("Shiny", f.Label(() => P(i).IsShiny ? "Yes" : "No", "muted"))), () => Shown(i))));
         var list = Enumerable.Range(0, Contests.Length).ToList();
         return Page(Ui.Section("Museum paintings", Ui.Txt("Win a Master Rank contest and agree to have your Pokémon painted to hang a portrait in the Lilycove Museum.", "muted wrap"),
@@ -312,7 +312,7 @@ public sealed class Roamer3Editor : SaveEditor<SAV3>
             F.Row("Pokémon", Parts.Species(F, () => R().Species, v => { var r = R(); r.Species = (ushort)v; }, EntityContext.Gen3, 240)),
             F.Row("Level", F.Num(() => R().CurrentLevel, v => { var r = R(); r.CurrentLevel = (byte)v; }, 1, 100, 80)),
             F.Row("HP", F.Num(() => R().HP_Current, v => { var r = R(); r.HP_Current = (ushort)v; }, 0, 999, 80), tip: "What's left of its HP after earlier battles"),
-            F.Row("Personality", F.Hex(() => R().PID, v => { var r = R(); r.PID = (uint)v; }, 8, 130), tip: "Decides gender, nature and whether it's shiny"),
+            F.Row("Personality", F.Hex(() => R().PID, v => { var r = R(); r.PID = (uint)v; }, 8, 130), Privacy.Shown, tip: "Decides gender, nature and whether it's shiny"),
             F.Row("Shiny", F.Label(() => Roamer3.IsShiny(R().PID, Data) ? "Yes" : "No", "muted")),
             F.Row("IVs", Ui.Wrap(8, Enumerable.Range(0, 6).Select(n => Ui.V(2, Ui.Txt(stats[n], "faint caption"), Iv(n))))),
             r0.IsGlitched ? Ui.Txt("In Ruby, Sapphire, FireRed and LeafGreen the game only keeps the first byte of the IVs, so most of them read as 0 once it's met.", "faint small wrap") : null))));
@@ -370,8 +370,8 @@ public sealed class SecretBases3 : SaveEditor<SAV3>
         var trainer = Ui.Section("Owner",
             f.Row("Name", f.Text(() => b.OriginalTrainerName, v => b.OriginalTrainerName = v, 7, 200)),
             f.Row("Gender", Views.Entity.MainTab.GenderPicker(f, () => b.OriginalTrainerGender, v => b.OriginalTrainerGender = v)),
-            f.Row("Trainer ID", f.Num(() => b.TID16, v => b.TID16 = (ushort)v, 0, ushort.MaxValue, 100, 5)),
-            f.Row("Secret ID", f.Num(() => b.SID16, v => b.SID16 = (ushort)v, 0, ushort.MaxValue, 100, 5)),
+            f.Row("Trainer ID", f.Num(() => b.TID16, v => b.TID16 = (ushort)v, 0, ushort.MaxValue, 100, 5), Privacy.Shown),
+            f.Row("Secret ID", f.Num(() => b.SID16, v => b.SID16 = (ushort)v, 0, ushort.MaxValue, 100, 5), Privacy.Shown),
             f.Row("Class", Ui.Txt(b.OriginalTrainerClassName, "muted")),
             f.Row("Times visited", f.Num(() => b.TimesEntered, v => b.TimesEntered = (byte)v, 0, 255, 80)),
             f.Row("Battled today", f.Toggle(null, () => b.BattledToday, v => b.BattledToday = v)),
@@ -388,7 +388,7 @@ public sealed class SecretBases3 : SaveEditor<SAV3>
                     mf.Row("Item", Parts.Item(mf, () => Mon(i).SpriteItem, v => Change(i, p => p.SpriteItem = (ushort)v), EntityContext.Gen3)),
                     mf.Row("Moves", Parts.Four(mf, EntityContext.Gen3, (() => Mon(i).Move1, v => Change(i, p => p.Move1 = v)), (() => Mon(i).Move2, v => Change(i, p => p.Move2 = v)), (() => Mon(i).Move3, v => Change(i, p => p.Move3 = v)), (() => Mon(i).Move4, v => Change(i, p => p.Move4 = v)))),
                     mf.Row("EVs", mf.Num(() => Mon(i).EVAll, v => Change(i, p => p.EVAll = (byte)v), 0, 255, 80), tip: "The same number is used for every stat"),
-                    mf.Row("Personality", mf.Hex(() => Mon(i).PID, v => Change(i, p => p.PID = (uint)v), 8, 130), tip: "Decides gender, nature and Unown's letter")), () => Mon(i).Species != 0)));
+                    mf.Row("Personality", mf.Hex(() => Mon(i).PID, v => Change(i, p => p.PID = (uint)v), 8, 130), Privacy.Shown, tip: "Decides gender, nature and Unown's letter")), () => Mon(i).Species != 0)));
         return Ui.V(14, trainer, Ui.Section("Team", Lists.MasterDetail(f, () => team,
             (lf, i) => Ui.Hz(8, Ui.Txt($"{i + 1}", "faint num"), lf.Label(() => Mon(i).Species is > 0 and var s && s < GameInfo.Strings.Species.Count ? GameInfo.Strings.Species[s] : "Empty")), Member, 150, 420)));
     }

@@ -204,7 +204,7 @@ public sealed class HomePage : AppPage
         void Fact(string label, string value, bool figure = true) => facts.Children.Add(Ui.Hz(6, Ui.Txt(label, "muted"), Ui.Txt(value, figure ? "data" : "").Also(t => t.FontSize = 14)));
         Fact("Played", sav.PlayTimeString.Replace('ː', ':'));
         if (sav.HasParty || sav is SAV7b) Fact("Money", $"{sav.Money:N0}");
-        if (!S.Settings.Privacy.HideSecretDetails)
+        if (!Privacy.Hidden)
         {
             var six = sav.TrainerIDDisplayFormat == TrainerIDFormat.SixDigit;
             var id = sav.DisplayTID.ToString(six ? "D6" : "D5");

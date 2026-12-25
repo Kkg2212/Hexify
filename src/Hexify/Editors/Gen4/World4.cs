@@ -237,8 +237,8 @@ public sealed class Safari4 : SaveEditor<SAV4HGSS>
             F.Row("Linked", F.Toggle(null, () => leader.IsLinked, v => leader.IsLinked = v)),
             F.Row("Name", F.Text(() => leader.OriginalTrainerName, v => leader.OriginalTrainerName = v, 7, 200)),
             F.Row("Gender", Views.Entity.MainTab.GenderPicker(F, () => leader.Gender, v => leader.Gender = v)),
-            F.Row("Trainer ID", F.Num(() => leader.ID32 & 0xFFFF, v => leader.ID32 = (leader.ID32 & 0xFFFF0000) | (uint)v, 0, ushort.MaxValue, 100, 5)),
-            F.Row("Secret ID", F.Num(() => leader.ID32 >> 16, v => leader.ID32 = (leader.ID32 & 0xFFFF) | ((uint)v << 16), 0, ushort.MaxValue, 100, 5)),
+            F.Row("Trainer ID", F.Num(() => leader.ID32 & 0xFFFF, v => leader.ID32 = (leader.ID32 & 0xFFFF0000) | (uint)v, 0, ushort.MaxValue, 100, 5), Privacy.Shown),
+            F.Row("Secret ID", F.Num(() => leader.ID32 >> 16, v => leader.ID32 = (leader.ID32 & 0xFFFF) | ((uint)v << 16), 0, ushort.MaxValue, 100, 5), Privacy.Shown),
             F.Row("Game", F.Pick([new ComboItem("None", 0), .. GameInfo.Sources.VersionDataSource.Where(v => ((GameVersion)v.Value).Context == EntityContext.Gen4)], () => (int)leader.Version, v => leader.Version = (GameVersion)v, width: 200)),
             F.Row("Language", F.Pick([new ComboItem("None", 0), .. GameInfo.LanguageDataSource(4, EntityContext.Gen4).Where(l => l.Value != 0)], () => leader.Language, v => leader.Language = (byte)v, width: 200)));
         return Page(Parts.TrainerCards([progress, friend], [Ages(self, "yours")]), Layout(self, "yours"), Ages(link, "friend's"), Layout(link, "friend's"));

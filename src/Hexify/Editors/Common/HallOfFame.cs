@@ -69,7 +69,7 @@ public sealed class HallOfFame3 : SaveEditor<SAV3>
         {
             Child = Ui.Row("Auto,*", 14, Parts.Live(f, () => (m.Species, m.DisplayForm(Data.Version), 0, m.IsShiny), EntityContext.Gen3, 64, 54).Top(), Ui.V(8,
                 Ui.Row("*,Auto,*", 8, Parts.Species(f, () => m.Species, v => Set(() => m.Species = (ushort)v), EntityContext.Gen3).Named($"Member {i + 1}"), f.Num(() => m.Level, v => Set(() => m.Level = v), 0, 100, 60).Named("Level"), f.Text(() => m.Nickname, v => Set(() => m.Nickname = v), 10).Named("Nickname")),
-                Ui.Hz(8, Ui.Txt("ID", "muted"), f.Num(() => m.TID16, v => Set(() => m.TID16 = (ushort)v), 0, 65535, 70, 5).Named("Trainer ID"), f.Num(() => m.SID16, v => Set(() => m.SID16 = (ushort)v), 0, 65535, 70, 5).Named("Secret ID"), Ui.Txt("PID", "muted"), f.Hex(() => m.PID, v => Set(() => m.PID = (uint)v), 8, 100).Named("PID"),
+                Ui.Hz(8, f.Secret(Ui.Hz(8, Ui.Txt("ID", "muted"), f.Num(() => m.TID16, v => Set(() => m.TID16 = (ushort)v), 0, 65535, 70, 5).Named("Trainer ID"), f.Num(() => m.SID16, v => Set(() => m.SID16 = (ushort)v), 0, 65535, 70, 5).Named("Secret ID"), Ui.Txt("PID", "muted"), f.Hex(() => m.PID, v => Set(() => m.PID = (uint)v), 8, 100).Named("PID"))),
                     f.When(Ui.Chip("Shiny", "warn", "sparkles"), () => m.Species != 0 && m.IsShiny)))),
         }.Cls("card");
     }
@@ -129,7 +129,7 @@ public sealed class HallOfFame6Editor : SaveEditor<SAV6>
         var right = Ui.V(8,
             Parts.Four(f, ctx, (() => Member(entry, i).Move1, v => { var m = Member(entry, i); m.Move1 = v; }), (() => Member(entry, i).Move2, v => { var m = Member(entry, i); m.Move2 = v; }), (() => Member(entry, i).Move3, v => { var m = Member(entry, i); m.Move3 = v; }), (() => Member(entry, i).Move4, v => { var m = Member(entry, i); m.Move4 = v; })),
             f.Row("OT", Ui.Row("*,Auto", 8, f.Text(() => Member(entry, i).OriginalTrainerName, v => { var m = Member(entry, i); m.OriginalTrainerName = v; }, 12), MainTab.GenderPicker(f, () => (byte)Member(entry, i).OriginalTrainerGender, v => { var m = Member(entry, i); m.OriginalTrainerGender = v; })), labelWidth: 40),
-            Ui.Hz(8, Ui.Txt("ID", "muted").W(40), f.Num(() => Member(entry, i).TID16, v => { var m = Member(entry, i); m.TID16 = (ushort)v; }, 0, 65535, 66, 5).Cls("tight").Named("Trainer ID"), f.Num(() => Member(entry, i).SID16, v => { var m = Member(entry, i); m.SID16 = (ushort)v; }, 0, 65535, 66, 5).Cls("tight").Named("Secret ID"), Ui.Txt("EC", "muted"), f.Hex(() => Member(entry, i).EncryptionConstant, v => { var m = Member(entry, i); m.EncryptionConstant = (uint)v; }, 8, 92).Named("Encryption constant")));
+            f.Secret(Ui.Hz(8, Ui.Txt("ID", "muted").W(40), f.Num(() => Member(entry, i).TID16, v => { var m = Member(entry, i); m.TID16 = (ushort)v; }, 0, 65535, 66, 5).Cls("tight").Named("Trainer ID"), f.Num(() => Member(entry, i).SID16, v => { var m = Member(entry, i); m.SID16 = (ushort)v; }, 0, 65535, 66, 5).Cls("tight").Named("Secret ID"), Ui.Txt("EC", "muted"), f.Hex(() => Member(entry, i).EncryptionConstant, v => { var m = Member(entry, i); m.EncryptionConstant = (uint)v; }, 8, 92).Named("Encryption constant"))));
         return new Border { Child = Ui.Row("Auto,*,*", 16, Parts.Live(f, () => { var m = Member(entry, i); return (m.Species, m.Form, (byte)m.Gender, m.IsShiny); }, ctx).Top(), left, right) }.Cls("card");
     }
 
@@ -168,7 +168,7 @@ public sealed class HallOfFame6Editor : SaveEditor<SAV6>
             if (m.Species == 0) continue;
             sb.Append($"\nName: {m.Nickname} ({s.Species[m.Species]} {GameInfo.GenderSymbolUnicode[(int)Math.Min(m.Gender, 2)]})\nLevel: {m.Level}\nShiny: {(m.IsShiny ? "Yes" : "No")}\nHeld item: {s.Item[m.HeldItem]}\n");
             foreach (var move in (ushort[])[m.Move1, m.Move2, m.Move3, m.Move4]) sb.Append($"- {s.Move[move]}\n");
-            sb.Append($"OT: {m.OriginalTrainerName} ({m.TID16:00000}/{m.SID16:00000})\n");
+            sb.Append(Privacy.Hidden ? $"OT: {m.OriginalTrainerName}\n" : $"OT: {m.OriginalTrainerName} ({m.TID16:00000}/{m.SID16:00000})\n");
         }
         return sb.ToString();
     }
@@ -182,6 +182,6 @@ public sealed class HallOfFame7Editor : SaveEditor<SAV7>
         Control Team(string title, int start) => Ui.Section(title, Ui.Btn("Use my party", () => Do(() => { for (int i = 0; i < 6; i++) fame.SetEntry(start + i, i < Data.PartyCount ? Data.GetPartySlotAtIndex(i).Species : (ushort)0); }), "copy", "small"),
             Enumerable.Range(start, 6).Select(i => F.Row($"Member {i - start + 1}", Ui.Row("*,Auto", 10, Parts.Species(F, () => fame.GetEntry(i), v => fame.SetEntry(i, (ushort)v), EntityContext.Gen7), Parts.Live(F, () => (fame.GetEntry(i), 0, 0, false), EntityContext.Gen7, 44, 36)))));
         return Page(Parts.Two([Team("First team", 0)], [Team("Latest team", 6)]),
-            Data is SAV7USUM uu ? Ui.Section("Starter", F.Row("Encryption constant", F.Hex(() => uu.Misc.StarterEncryptionConstant, v => uu.Misc.StarterEncryptionConstant = (uint)v, 8, 110), tip: "Identifies the starter shown in the ending")) : null);
+            Data is SAV7USUM uu ? Ui.Section("Starter", F.Row("Encryption constant", F.Hex(() => uu.Misc.StarterEncryptionConstant, v => uu.Misc.StarterEncryptionConstant = (uint)v, 8, 110), Privacy.Shown, tip: "Identifies the starter shown in the ending")) : null);
     }
 }

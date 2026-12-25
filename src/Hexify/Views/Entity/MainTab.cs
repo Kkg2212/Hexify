@@ -88,7 +88,7 @@ public static class MainTab
             glyphs,
             f.Row("Shiny", Ui.V(4, shinyRow,
                 Ui.Txt(format <= 2 ? "Also changes the IVs" : "Changes the PID unless Options keeps it", "muted small wrap")), tip: format <= 2 ? "In this game, IVs decide whether a Pokémon is shiny." : "The switch updates the PID. Options can change the secret ID instead."),
-            format >= 3 ? ed.Row("Label_PID", "PID", Ui.Hz(6, pid, reroll), () => !S.Settings.Privacy.HideSecretDetails, "Personality ID") : null,
+            format >= 3 ? ed.Row("Label_PID", "PID", Ui.Hz(6, pid, reroll), Privacy.Shown, "Personality ID") : null,
             format >= 2 || S.Settings.EntityEditor.ShowGenderGen1 ? f.Row("Gender", gender) : null,
             ed.Row("Label_CurLevel", "Level", S.Settings.EntityEditor.ShowExperienceBar ? Ui.V(5, levelRow, bar) : levelRow),
             Ui.Line().Pad(0, 4),

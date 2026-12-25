@@ -16,6 +16,8 @@ public sealed class NumberBox : TextBox
     public int PadDigits { get; set; }
     public int Decimals { get; set; }
     public decimal Step { get; set; } = 1;
+    /// <summary>Emptying the box changes nothing until a number is typed. For fields where 0 would remove something.</summary>
+    public bool KeepWhenEmpty { get; set; }
     private decimal _value;
     private bool _updating;
 
@@ -35,7 +37,10 @@ public sealed class NumberBox : TextBox
         get => _value;
         set
         {
+            var same = _value == value;
             _value = value;
+            if (IsFocused && same && KeepWhenEmpty && string.IsNullOrWhiteSpace(Text))
+                return;
             // While typing, keep what the user wrote as long as it means the same number ("05", "").
             if (IsFocused && TryParse(Text, out var typed) && typed == value)
                 return;
@@ -61,7 +66,7 @@ public sealed class NumberBox : TextBox
 
     private bool TryParse(string? text, out decimal value)
     {
-        text = text?.Trim().Replace(",", "").Replace(" ", "") ?? "";
+        text = text?.Trim() ?? "";
         if (text.Length == 0)
         {
             value = Math.Max(0, Min);
@@ -69,17 +74,61 @@ public sealed class NumberBox : TextBox
         }
         if (HexDigits > 0)
         {
+            text = text.Replace(",", "").Replace(" ", "");
             text = text.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? text[2..] : text;
             var ok = ulong.TryParse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var hex);
             value = hex;
             return ok;
         }
-        return decimal.TryParse(text, Decimals > 0 ? NumberStyles.Float : NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out value);
+        return TryParseNumber(text, Decimals > 0, CultureInfo.CurrentCulture, out value);
+    }
+
+    /// <summary>
+    /// Reads a number the way people write it in any region: 1.5 and 1,5 are the same, and 1,234.5 and 1.234,5 are too.
+    /// A separator is never just dropped, which would turn 1,5 into 15. The fields themselves always show a point, so a
+    /// single point is a decimal point everywhere; a single comma is one unless the region groups thousands with it.
+    /// </summary>
+    internal static bool TryParseNumber(string text, bool decimals, CultureInfo culture, out decimal value)
+    {
+        value = 0;
+        text = text.Trim().Replace('٫', '.').Replace('٬', '\'').Replace('’', '\'').Replace('\u00A0', ' ').Replace('\u202F', ' ');
+        int point = text.LastIndexOf('.'), comma = text.LastIndexOf(',');
+        char mark = '\0'; // the decimal separator
+        if (point >= 0 && comma >= 0)
+            mark = point > comma ? '.' : ',';
+        else if (decimals && point >= 0)
+            mark = '.';
+        else if (decimals && comma >= 0 && !(culture.NumberFormat.NumberGroupSeparator == "," && IsGrouped(text, ',')))
+            mark = ',';
+
+        int at = mark == '\0' ? -1 : text.LastIndexOf(mark);
+        var (whole, rest) = at < 0 ? (text, "") : (text[..at], text[(at + 1)..]);
+        if (at >= 0 && !decimals)
+            return false;
+        if (whole.IndexOfAny([',', '.', ' ', '\'']) is >= 0 and var first)
+        {
+            if (whole[first] == mark || !IsGrouped(whole, whole[first]))
+                return false;
+            whole = whole.Replace(whole[first].ToString(), "");
+        }
+        return decimal.TryParse(at < 0 ? whole : $"{whole}.{rest}", decimals ? NumberStyles.Float : NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out value);
+    }
+
+    /// <summary>Thousands in groups of three, such as 12,345,678.</summary>
+    private static bool IsGrouped(string text, char separator)
+    {
+        var parts = text.TrimStart('-', '+').Split(separator);
+        return parts.Length > 1 && parts[0].Length is >= 1 and <= 3 && parts[0][0] != '0' && parts.Skip(1).All(p => p.Length == 3) && parts.All(p => p.All(char.IsAsciiDigit));
     }
 
     private void OnTyped()
     {
         if (_updating)
+        {
+            Classes.Set("invalid", false);
+            return;
+        }
+        if (KeepWhenEmpty && string.IsNullOrWhiteSpace(Text))
         {
             Classes.Set("invalid", false);
             return;

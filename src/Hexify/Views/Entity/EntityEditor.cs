@@ -68,22 +68,30 @@ public sealed class EntityEditor : UserControl, IEntityEditor
     public bool ChangingFields { get; set; }
     public void NotifyWasExported(PKM pk)
     {
-        if (Target is null) { _clean = pk.Data.ToArray(); F.Refresh(); DraftChanged?.Invoke(); }
+        if (Target is null) { _clean = Contents(pk); F.Refresh(); DraftChanged?.Invoke(); }
     }
 
     public void NotifyWritten()
     {
-        _clean = PreparePKM().Data.ToArray();
+        _clean = Contents(PreparePKM());
         RememberTarget();
         F.Refresh();
         DraftChanged?.Invoke();
     }
 
-    private void RememberTarget() => _original = Target?.Read(S.Sav).Data.ToArray() ?? [];
+    private void RememberTarget() => _original = Target is { } t ? Contents(t.Read(S.Sav)) : [];
 
-    public bool MatchesOriginal(ISlotInfo slot) => Target is { } t && Session.SameSlot(slot, t) && slot.Read(S.Sav).Data.SequenceEqual(_original);
+    /// <summary>
+    /// Everything that is stored for a Pokémon, to tell whether it changed. Generations 1 and 2 keep the nickname and the
+    /// trainer's name (and whether it's an egg) beside the rest, so <see cref="PKM.Data"/> alone would miss them.
+    /// </summary>
+    private static byte[] Contents(PKM pk) => pk is GBPKML gb
+        ? [.. gb.Data, .. gb.NicknameTrash, .. gb.OriginalTrainerTrash, gb.IsEgg ? (byte)1 : (byte)0]
+        : pk.Data.ToArray();
 
-    public bool HasUnappliedChanges => _clean.Length != 0 && Pk.Species != 0 && !PreparePKM().Data.SequenceEqual(_clean);
+    public bool MatchesOriginal(ISlotInfo slot) => Target is { } t && Session.SameSlot(slot, t) && Contents(slot.Read(S.Sav)).AsSpan().SequenceEqual(_original);
+
+    public bool HasUnappliedChanges => _clean.Length != 0 && Pk.Species != 0 && !Contents(PreparePKM()).AsSpan().SequenceEqual(_clean);
 
     // Non-standard spreads are informational. Only require a representable species.
     public bool EditsComplete => Pk.Species != 0 && (HaX || Pk.Species <= S.Sav.MaxSpeciesID);
@@ -241,7 +249,7 @@ public sealed class EntityEditor : UserControl, IEntityEditor
         for (int i = 0; i < Math.Min(6, sav.PartyCount); i++)
         {
             var member = sav.GetPartySlotAtIndex(i);
-            if (member.Species == 0 || !member.Data.SequenceEqual(_original)) continue;
+            if (member.Species == 0 || !Contents(member).AsSpan().SequenceEqual(_original)) continue;
             if (match is not null) return;
             match = new SlotInfoParty(i);
         }
@@ -312,7 +320,7 @@ public sealed class EntityEditor : UserControl, IEntityEditor
             Rebuild(Pk.GetType());
         UpdateStats();
         if (markClean)
-            _clean = PreparePKM().Data.ToArray();
+            _clean = Contents(PreparePKM());
         RunLegality();
         F.Refresh();
         LegalityChanged?.Invoke();

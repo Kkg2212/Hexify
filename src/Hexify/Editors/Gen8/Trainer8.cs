@@ -21,7 +21,7 @@ public sealed class Trainer8 : SaveEditor<SAV8SWSH>
                 F.Row("Watts", Parts.MaxNum(F, () => A.MyStatus.Watt, v => { A.MyStatus.Watt = (uint)v; if (A.GetRecord(Record8.WattTotal) < v) A.SetRecord(Record8.WattTotal, (int)v); }, MyStatus8.MaxWatt)),
                 F.Row("Battle Points", Parts.MaxNum(F, () => A.Misc.BP, v => A.Misc.BP = (int)v, 9999)), F.Row("Play time", Parts.PlayTime(F, A))),
             Ui.Section("League card", F.Row("Name", F.Text(() => card.OT, v => card.OT = v, A.MaxStringLengthTrainer, 190)), F.Row("Uniform number", F.Text(() => card.Number, v => A.Blocks.MyStatus.Number = card.Number = v, 3, 70)),
-                F.Row("Trainer ID shown", F.Num(() => card.TrainerID, v => card.TrainerID = v, 0, 999_999, 100, 6)), F.Row("Rotom Rally score", F.Num(() => card.RotoRallyScore, v => card.RotoRallyScore = v, 0, TrainerCard8.RotoRallyScoreMax, 100)),
+                F.Row("Trainer ID shown", F.Num(() => card.TrainerID, v => card.TrainerID = v, 0, 999_999, 100, 6), Privacy.Shown), F.Row("Rotom Rally score", F.Num(() => card.RotoRallyScore, v => card.RotoRallyScore = v, 0, TrainerCard8.RotoRallyScoreMax, 100)),
                 F.Row("Started on", F.Date(() => Safe(card.StartedYear, card.StartedMonth, card.StartedDay), v => { if (v is { } d) (card.StartedYear, card.StartedMonth, card.StartedDay) = ((ushort)d.Year, (byte)d.Month, (byte)d.Day); }).W(150)),
                 Parts.TryRead(() => A.Played.LastSavedDate) is null ? null : F.Row("Last saved", Parts.When(F, () => A.Played.LastSavedDate ?? new DateTime(2000, 1, 1), v => A.Played.LastSavedDate = v, false))),
         ],

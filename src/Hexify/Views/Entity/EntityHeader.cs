@@ -209,7 +209,7 @@ public static class EntityHeader
         if (!await Dialogs.Confirm($"Fill {S.BoxName(box)} with copies?", "Every slot in the box is replaced with this Pokémon.", "Fill box", danger: true))
             return;
         var pk = ed.PreparePKM();
-        S.Edit($"Fill {S.BoxName(box)}", () => S.Sav.SetBoxData([.. Enumerable.Repeat(pk, S.Sav.BoxSlotCount)], box));
-        Dialogs.Toast($"Filled {S.BoxName(box)}", "copy", "Undo", S.History.Undo);
+        var changed = S.Edit($"Fill {S.BoxName(box)}", () => S.Sav.SetBoxData([.. Enumerable.Repeat(pk, S.Sav.BoxSlotCount)], box));
+        Dialogs.Toast(changed ? $"Filled {S.BoxName(box)}" : "The box already holds these copies", changed ? "copy" : "info", changed ? "Undo" : null, S.History.UndoCurrent());
     }
 }

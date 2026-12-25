@@ -46,6 +46,10 @@ GitHub holds the only master copy. Run `git pull` before you start, and never co
 - Whole-save edits go through `Session.Edit(label, change)`, slot edits through `Session.Write/Delete/Swap/...`. Both are undoable.
 - `SaveSnapshot` has to cover everything a format keeps outside `Data`: the unpacked party, boxes and daycare of Generations 1 and 2, and the party and partner references of Let's Go. `DataLossTests` covers these.
 - Delete or clear many box slots through `BoxTools`, not `SaveFile.ClearBoxes` or `IBoxManip.Execute`: PKHeX doesn't protect the Let's Go party, and its Legends: Arceus "untrained" rule deletes trained Pokémon.
+- Slot undo also restores what else the edit touched (Pokédex, records, team references) through `SlotDelta`. Data a save keeps outside its buffers has to be added there and in `SaveSnapshot`.
+- Compare Pokémon with `EntityEditor.Contents`, not `PKM.Data`: Generations 1 and 2 keep names beside it.
+- Wrap anything that shows an ID, PID, encryption constant, seed or tracker in `Form.Secret` or `Privacy.Shown`, and pass report text through `Privacy.Clean`.
+- Read typed numbers with `NumberBox.TryParseNumber`. It accepts a point or a comma and never drops a separator.
 - Read batch instructions with `BatchScript.Parse`. PKHeX's reader drops lines it can't understand, and a dropped filter means everyone is changed.
 - A slot whose `CanWriteTo` is false (daycare, GTS, Battle Box, locked box slots) is view-only. `EntityEditor.IsReadOnly` turns its fields off and `Form.ReadOnly` drops any edit, so never offer to apply a change there. `ReadOnlySlotTests` covers this.
 - A page that is opened and closed without an edit must leave the save byte-for-byte identical. `EditorTests` checks this for every tool and every game, visiting every tab and several entries of each list.

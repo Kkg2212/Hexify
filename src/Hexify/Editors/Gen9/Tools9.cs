@@ -39,9 +39,9 @@ public sealed class Raids9 : SaveEditor<SAV9SV>
     private Control Area(string name, Func<RaidSpawnList9> list)
     {
         var raids = Enumerable.Range(0, list().CountUsed).ToList();
-        Control? seeds = !list().HasSeeds ? null : Ui.Section("Seeds", Ui.Txt("Today's and tomorrow's raids come from these numbers", "muted wrap"),
+        Control? seeds = !list().HasSeeds ? null : F.Secret(Ui.Section("Seeds", Ui.Txt("Today's and tomorrow's raids come from these numbers", "muted wrap"),
             F.Row("Today", F.Hex(() => list().CurrentSeed, v => { var l = list(); l.CurrentSeed = v; }, 16, 200)),
-            F.Row("Tomorrow", F.Hex(() => list().TomorrowSeed, v => { var l = list(); l.TomorrowSeed = v; }, 16, 200)));
+            F.Row("Tomorrow", F.Hex(() => list().TomorrowSeed, v => { var l = list(); l.TomorrowSeed = v; }, 16, 200))));
         string Label(int i) { var r = list().GetRaid(i); return r.IsEnabled ? $"{Loc.Words(r.Content.ToString())} · area {r.AreaID}" : "Off"; }
         Control Detail(Form f, int i) => Ui.V(12, PropertyPanel.Build(f, () => list().GetRaid(i), null, 0, "", 170),
             Ui.Wrap(6, Ui.Btn("Copy to every raid", () => f.Set(() => list().Propagate(i, false)), "copy", "small"), Ui.Btn("Copy with its seed", () => f.Set(() => list().Propagate(i, true)), null, "small")));

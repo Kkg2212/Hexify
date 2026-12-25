@@ -24,7 +24,7 @@ public static class PreviewCard
         if (pk.Format >= 2 && pk.HeldItem > 0) facts.Add($"Holding {str.GetItemStrings(pk.Context, pk.Version)[pk.HeldItem]}");
         facts.Add($"IVs {pk.IV_HP}/{pk.IV_ATK}/{pk.IV_DEF}/{pk.IV_SPA}/{pk.IV_SPD}/{pk.IV_SPE}");
         if (pk is not IAwakened && pk.EVTotal > 0) facts.Add($"EVs {pk.EV_HP}/{pk.EV_ATK}/{pk.EV_DEF}/{pk.EV_SPA}/{pk.EV_SPD}/{pk.EV_SPE}");
-        facts.Add($"OT {pk.OriginalTrainerName} ({pk.DisplayTID})");
+        facts.Add(Privacy.Hidden ? $"OT {pk.OriginalTrainerName}" : $"OT {pk.OriginalTrainerName} ({pk.DisplayTID.ToString(pk.TrainerIDDisplayFormat.GetTrainerIDFormatStringTID())})");
 
         var moves = Ui.V(3);
         var results = la.Info.Moves;
@@ -44,7 +44,7 @@ public static class PreviewCard
         {
             var lines = new List<string>();
             LegalityFormatting.AddEncounterInfo(ctx, lines);
-            enc = Ui.Txt(string.Join('\n', lines.Where(l => !string.IsNullOrWhiteSpace(l))), "muted small wrap");
+            enc = Ui.Txt(string.Join('\n', Privacy.Clean(lines).Where(l => !string.IsNullOrWhiteSpace(l))), "muted small wrap");
         }
 
         var head = Ui.Row("Auto,*", 10, new SpriteView(SpriteArt.Of(pk), 72, 60) { Zoom = 1.7 },

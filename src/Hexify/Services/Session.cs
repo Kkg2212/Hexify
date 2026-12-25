@@ -14,6 +14,8 @@ public sealed class Session
     public SaveFile Sav { get; private set; } = FakeSaveFile.Default;
     /// <summary>Hash of the open file as Hexify last read or wrote it. Null when unknown, such as for a blank save.</summary>
     internal byte[]? FileHash { get; set; }
+    /// <summary>Emulator data around the save that was left out when the file was converted, so later saves leave it out too.</summary>
+    internal BinaryExportSetting LeftOut { get; set; }
     public SlotEditor<object> Slots { get; private set; } = new(FakeSaveFile.Default);
     public History History { get; }
     /// <summary>True when a real save file is open, rather than a blank one.</summary>
@@ -37,6 +39,7 @@ public sealed class Session
     {
         Sav = sav;
         FileHash = fileHash;
+        LeftOut = BinaryExportSetting.None;
         Slots = new SlotEditor<object>(sav);
         History.Clear();
         SlotActions.ClearClipboard();
@@ -131,9 +134,10 @@ public sealed class Session
     private bool Commit(Func<SlotTouchResult> apply, IReadOnlyList<ISlotInfo> slots, SlotTouchType type, string label)
     {
         FlushPage?.Invoke();
+        var before = new SlotDelta.Mark(Sav);
         if (apply() != SlotTouchResult.Success)
             return false;
-        History.PushSlots(label);
+        History.PushSlots(label, before.Changes());
         SlotsChanged?.Invoke(slots, type);
         Touched?.Invoke();
         return true;
@@ -188,8 +192,8 @@ public abstract class SaveSnapshot
         SAV1 or SAV2 => new GameBoySnapshot(sav, previous as GameBoySnapshot),
         SAV7b letsGo => new LetsGoSnapshot(letsGo, previous as LetsGoSnapshot),
         // These formats restore with SaveFile.CopyChangesFrom, which copies Data verbatim.
-        SAV5 or SAV6 or SAV7 or SAV8BS => new DataSnapshot(sav.Data, previous as DataSnapshot),
-        _ => new FullSnapshot(Copy(sav)),
+        SAV5 or SAV6 or SAV7 or SAV8BS => new DataSnapshot(sav, previous as DataSnapshot),
+        _ => new FullSnapshot(Copy(sav), PokedexMemo.Read(sav)),
     };
 
     public abstract bool Differs(SaveFile sav);
@@ -264,15 +268,17 @@ public abstract class SaveSnapshot
         }
     }
 
-    private sealed class DataSnapshot(ReadOnlySpan<byte> data, DataSnapshot? previous) : SaveSnapshot
+    private sealed class DataSnapshot(SaveFile sav, DataSnapshot? previous) : SaveSnapshot
     {
-        private readonly Pages _data = new(data, previous?._data);
+        private readonly Pages _data = new(sav.Data, previous?._data);
+        private readonly int[][] _teams = SavePointers.Copy(sav);
 
-        public override bool Differs(SaveFile sav) => !_data.Matches(sav.Data);
+        public override bool Differs(SaveFile sav) => !_data.Matches(sav.Data) || !SavePointers.Match(sav, _teams);
 
         public override void RestoreTo(SaveFile sav)
         {
             _data.CopyTo(sav.Data);
+            SavePointers.Restore(sav, _teams);
             sav.State.Edited = true;
         }
     }
@@ -293,38 +299,35 @@ public abstract class SaveSnapshot
             sav.State.Edited = true;
         }
 
-        private static Span<byte> Slots(SaveFile sav) => sav is SAV1 one ? Reserved(one).Span : Reserved((SAV2)sav).Span;
-
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "Reserved")]
-        private static extern ref readonly Memory<byte> Reserved(SAV1 sav);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "Reserved")]
-        private static extern ref readonly Memory<byte> Reserved(SAV2 sav);
+        private static Span<byte> Slots(SaveFile sav) => (sav is SAV1 one ? SaveSnapshot.Slots(one) : SaveSnapshot.Slots((SAV2)sav)).Span;
     }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "Reserved")]
+    internal static extern ref readonly Memory<byte> Slots(SAV1 sav);
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "Reserved")]
+    internal static extern ref readonly Memory<byte> Slots(SAV2 sav);
 
     // Let's Go keeps which box slots are the party and the partner outside Data until the save is written.
     private sealed class LetsGoSnapshot(SAV7b sav, LetsGoSnapshot? previous) : SaveSnapshot
     {
         private readonly Pages _data = new(sav.Data, previous?._data);
-        private readonly int[] _pointers = [.. Pointers(sav.Storage)];
+        private readonly int[][] _pointers = SavePointers.Copy(sav);
         private readonly int _partyCount = sav.Storage.PartyCount;
 
         public override bool Differs(SaveFile sav)
         {
             var storage = ((SAV7b)sav).Storage;
-            return !_data.Matches(sav.Data) || _partyCount != storage.PartyCount || !_pointers.AsSpan().SequenceEqual(Pointers(storage));
+            return !_data.Matches(sav.Data) || _partyCount != storage.PartyCount || !SavePointers.Match(sav, _pointers);
         }
 
         public override void RestoreTo(SaveFile sav)
         {
             var storage = ((SAV7b)sav).Storage;
             _data.CopyTo(sav.Data);
-            _pointers.CopyTo(Pointers(storage), 0);
+            SavePointers.Restore(sav, _pointers);
             storage.PartyCount = _partyCount;
             sav.State.Edited = true;
         }
-
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "PokeListInfo")]
-        private static extern ref readonly int[] Pointers(PokeListHeader storage);
     }
 
     internal static SaveFile Copy(SaveFile sav)
@@ -360,17 +363,18 @@ public abstract class SaveSnapshot
     }
 
     // Older saves can have separate working buffers, sector layouts or byte ordering.
-    private sealed class FullSnapshot(SaveFile copy) : SaveSnapshot
+    private sealed class FullSnapshot(SaveFile copy, byte[]? memo) : SaveSnapshot
     {
         public override void RestoreTo(SaveFile sav)
         {
             sav.CopyChangesFrom(copy);
+            PokedexMemo.Restore(sav, memo);
             sav.State.Edited = true;
         }
 
         public override bool Differs(SaveFile sav)
         {
-            if (!sav.Data.SequenceEqual(copy.Data))
+            if (!sav.Data.SequenceEqual(copy.Data) || memo is not null && !memo.AsSpan().SequenceEqual(PokedexMemo.Read(sav)))
                 return true;
             // Some formats keep their working data in separate buffers until it is written out.
             return sav switch
@@ -416,7 +420,8 @@ public sealed class History(Session session)
     private const int MaxSnapshots = 24;
     public sealed record Entry(string Label, SaveSnapshot? Before, SaveSnapshot? After)
     {
-        public bool IsSlot => Before is null;
+        internal SlotDelta? Slots { get; init; }
+        public bool IsSlot => Slots is not null;
     }
 
     private readonly LinkedList<Entry> _undo = [];
@@ -438,7 +443,7 @@ public sealed class History(Session session)
     }
 
     public void Clear() { _undo.Clear(); _redo.Clear(); _snapshots = 0; }
-    internal void PushSlots(string label) => Push(new Entry(label, null, null));
+    internal void PushSlots(string label, SlotDelta changes) => Push(new Entry(label, null, null) { Slots = changes });
     internal void PushSnapshot(string label, SaveSnapshot before, SaveSnapshot after) => Push(new Entry(label, before, after));
 
     private void Push(Entry e)
@@ -478,8 +483,12 @@ public sealed class History(Session session)
         _undo.RemoveLast();
         var e = node.Value;
         _redo.Push(e);
-        if (e.IsSlot)
-            session.NotifySlots(session.Slots.Changelog.Undo(), SlotTouchType.Undo);
+        if (e.Slots is { } changes)
+        {
+            var slots = session.Slots.Changelog.Undo();
+            changes.Undo(session.Sav);
+            session.NotifySlots(slots, SlotTouchType.Undo);
+        }
         else { _snapshots--; e.Before!.RestoreTo(session.Sav); session.ReloadAll(); }
     }
 
@@ -489,8 +498,12 @@ public sealed class History(Session session)
         if (!_redo.TryPop(out var e))
             return;
         _undo.AddLast(e);
-        if (e.IsSlot)
-            session.NotifySlots(session.Slots.Changelog.Redo(), SlotTouchType.Redo);
+        if (e.Slots is { } changes)
+        {
+            var slots = session.Slots.Changelog.Redo();
+            changes.Redo(session.Sav);
+            session.NotifySlots(slots, SlotTouchType.Redo);
+        }
         else { _snapshots++; e.After!.RestoreTo(session.Sav); session.ReloadAll(); }
     }
 }

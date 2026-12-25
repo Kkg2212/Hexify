@@ -108,7 +108,7 @@ public sealed class BagEditor : SaveEditor
                 ? Ui.Row("Auto,*", 9, Ui.Img(Icon(pouch.Items[i].Index), 30, 30), Ui.Txt(NameOf(pouch.Items[i].Index)).Also(t => t.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis))
                 : Ui.Row("*,Auto", 6, f.Pick(choices, () => pouch.Items[i].Index, v => { Change(pouch, i, v, Math.Max(1, pouch.Items[i].Count)); Store(); }, Icon),
                     f.When(Ui.Ico("info", 16).Tip("Usually stored in another pocket."), () => pouch.Items[i].Index != 0 && !pouch.CanContain((ushort)pouch.Items[i].Index)))),
-            new("Count", "82", (f, i) => f.Num(() => pouch.Items[i].Count, v => { if (v == 0 && !Fixed) pouch.Items[i] = pouch.GetEmpty(); else pouch.Items[i].Count = Math.Min(v, Limit(pouch, pouch.Items[i].Index)); Store(); }, 0, Session.HaX ? ushort.MaxValue : Math.Max(pouch.MaxCount, 1), 80).Cls("compact").Mid().Named($"{NameOf(pouch.Items[i].Index)} count")),
+            new("Count", "82", (f, i) => f.Num(() => pouch.Items[i].Count, v => { if (v == 0 && !Fixed) pouch.Items[i] = pouch.GetEmpty(); else pouch.Items[i].Count = Math.Min(v, Limit(pouch, pouch.Items[i].Index)); Store(); }, 0, Session.HaX ? ushort.MaxValue : Math.Max(pouch.MaxCount, 1), 80).Cls("compact").Mid().Named($"{NameOf(pouch.Items[i].Index)} count").Also(b => b.KeepWhenEmpty = true)),
         };
         void Flag(string name, Func<InventoryItem, bool> get, Action<InventoryItem, bool> set)
             => cols.Add(new(name, "70", (f, i) => f.Check(null, () => get(pouch.Items[i]), v => { set(pouch.Items[i], v); Store(); }).Named(name)));
@@ -127,6 +127,14 @@ public sealed class BagEditor : SaveEditor
         {
             add.Value = int.MinValue; // ready for the next one
             var i = Array.FindIndex(pouch.Items, x => x.Index == v);
+            if (i >= 0 && Used(pouch.Items[i]))
+            {
+                int had = pouch.Items[i].Count, now = Math.Max(had, Math.Min(had + (int)addCount.Value, Limit(pouch, v)));
+                if (now == had) { Dialogs.Toast($"You can't carry more {NameOf(v)} than the {had:N0} you have", "info"); return; }
+                Do(() => { pouch.Items[i].Count = now; Store(); });
+                Dialogs.Toast($"Added {now - had:N0} {NameOf(v)}, {now:N0} in total", "plus");
+                return;
+            }
             if (i < 0) i = Array.FindIndex(pouch.Items, x => !Used(x));
             if (i < 0) { Dialogs.Toast("This pocket is full", "info", bad: true); return; }
             Do(() => { Change(pouch, i, v, (int)addCount.Value); Store(); });

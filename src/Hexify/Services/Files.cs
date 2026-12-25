@@ -173,16 +173,24 @@ public static class Files
         var box = S.Sav.CurrentBox;
         if (!S.Sav.HasBox || !await Dialogs.Confirm("Import these Pokémon?", $"They will replace the contents of {S.BoxName(box)}.", "Import"))
             return true;
-        int skipped = 0;
-        S.Edit($"Import into {S.BoxName(box)}", () => skipped = ImportGroup(group.Contents, S.Sav, box));
-        Dialogs.Toast(skipped > 0 ? $"Imported; {skipped} could not be placed." : $"Imported into {S.BoxName(box)}", "check", "Undo", S.History.UndoCurrent());
+        int placed = 0, skipped = 0;
+        var changed = S.Edit($"Import into {S.BoxName(box)}", () => (placed, skipped) = ImportGroup(group.Contents, S.Sav, box));
+        // Undo belongs to this import only. If it did nothing, the latest step is something else.
+        if (placed == 0)
+        {
+            await Dialogs.Alert("Nothing was imported", skipped == 0 ? "This file has no Pokémon in it. Your boxes weren't changed."
+                : $"None of these Pokémon can go into {S.BoxName(box)}: they don't work with this game, or their slots are protected. Your boxes weren't changed.");
+            return true;
+        }
+        if (!changed) Dialogs.Toast($"{S.BoxName(box)} already holds these Pokémon", "info");
+        else Dialogs.Toast(skipped > 0 ? $"Imported; {skipped} could not be placed." : $"Imported into {S.BoxName(box)}", "check", "Undo", S.History.UndoCurrent());
         GoTo("boxes");
         return true;
     }
 
-    private static int ImportGroup(IEnumerable<PKM> data, SaveFile sav, int box)
+    private static (int Placed, int Skipped) ImportGroup(IEnumerable<PKM> data, SaveFile sav, int box)
     {
-        int skipped = 0, index = 0;
+        int placed = 0, skipped = 0, index = 0;
         foreach (var x in data)
         {
             var i = index++;
@@ -191,9 +199,12 @@ public static class Files
             if (i >= sav.BoxSlotCount || sav.IsBoxSlotOverwriteProtected(box, i) || BoxTools.IsLinked(sav, box * sav.BoxSlotCount + i) || EntityConverter.ConvertToType(x, sav.PKMType, out _) is not { } pk)
                 skipped++;
             else
+            {
                 sav.SetBoxSlotAtIndex(pk, box, i);
+                placed++;
+            }
         }
-        return skipped;
+        return (placed, skipped);
     }
 
     private static async Task<bool> OpenBoxData(ConcatenatedEntitySet set)
@@ -293,7 +304,10 @@ public static class Files
         catch (ArgumentOutOfRangeException) { return $"{sav.Metadata.FileName} [backup].bak"; }
     }
 
-    public static async Task<bool> OpenSave(SaveFile sav, string path, byte[]? hash, bool force = false)
+    /// <param name="hash">Fingerprint of the file the save was read from.</param>
+    /// <param name="force">Accept a save whose game isn't recognised.</param>
+    /// <param name="parse">How to read the file again if it changes before it is opened. By default the way any save is read.</param>
+    public static async Task<bool> OpenSave(SaveFile sav, string path, byte[]? hash, bool force = false, Func<byte[], SaveFile?>? parse = null)
     {
         // BD/SP throws from the version getter for an unknown ROM code.
         // Reject the file before replacing the active save or its undo history.
@@ -309,6 +323,33 @@ public static class Files
         sav = resolved;
         if (!await ConfirmLeave())
             return true;
+        // "Save" in that question can have written to this very file, which makes the copy read earlier out of date.
+        if (path.Length != 0 && hash is not null)
+        {
+            try
+            {
+                if (File.Exists(path) && await File.ReadAllBytesAsync(path) is var data && System.Security.Cryptography.SHA256.HashData(data) is var now && !now.AsSpan().SequenceEqual(hash))
+                {
+                    SaveFile? fresh;
+                    try { fresh = parse is null ? Reread(data, path, sav) : parse(data); }
+                    catch (Exception) { fresh = null; } // malformed input can fail anywhere in the parsers
+                    if (fresh is null)
+                    {
+                        await Dialogs.Error("This save can't be read", MsgFileLoadSaveLoadFail + "\n" + path);
+                        return true;
+                    }
+                    SetPath(fresh, path);
+                    if (await ResolveGen3Version(fresh) is not { } latest)
+                        return true;
+                    (sav, hash) = (latest, now);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                await Dialogs.Error("Couldn't read the file", ex.Message);
+                return true;
+            }
+        }
 
         S.Open(sav, hash);
         if (path.Length != 0)
@@ -322,6 +363,19 @@ public static class Files
         }
         GoTo("home");
         return true;
+    }
+
+    private static SaveFile? Reread(byte[] data, string path, SaveFile earlier)
+    {
+        switch (FileUtil.GetSupportedFile(data, Path.GetExtension(path), S.Sav))
+        {
+            case SaveFile sav: return sav;
+            case SAV3GCMemoryCard card: // the game was already chosen
+                card.GetMemoryCardState();
+                card.SelectSaveGame(earlier switch { SAV3Colosseum => SaveFileType.Colosseum, SAV3XD => SaveFileType.XD, _ => SaveFileType.RSBox });
+                return SaveUtil.TryGetSaveFile(card, out var game) ? game : null;
+            default: return null;
+        }
     }
 
     /// <summary>Generation 3 saves sometimes don't say which game they are from; ask when the engine can't tell.</summary>
@@ -425,7 +479,7 @@ public static class Files
 
     // Packing storage moves Pokémon out from under the editor, drafts and slot undo records.
     // Only pack the exported bytes, even if the write is cancelled or fails.
-    private static byte[] ExportData(SaveFile sav, BinaryExportSetting flags, out int? packedCount)
+    internal static byte[] ExportData(SaveFile sav, BinaryExportSetting flags, out int? packedCount)
     {
         packedCount = null;
         if (sav is SAV7b letsGo)
@@ -454,6 +508,23 @@ public static class Files
         }
     }
 
+    /// <summary>
+    /// Which emulator data to leave out. DeSmuME (.dsv) adds a footer and Dolphin (.gci) a header; saving as another type
+    /// drops it. PKHeX decides that from the open file's name, so it would come back the next time the new file is saved.
+    /// </summary>
+    internal static BinaryExportSetting ExportFlags(SaveFile sav, string path, BinaryExportSetting leftOut)
+    {
+        var m = sav.Metadata;
+        bool From(string type) => HasType(m.FileName, type) || HasType(m.FilePath, type);
+        static bool HasType(string? name, string type) => name?.EndsWith(type, StringComparison.OrdinalIgnoreCase) == true;
+        var flags = leftOut;
+        if (HasType(path, ".dsv")) flags &= ~BinaryExportSetting.ExcludeFooter;
+        else if (From(".dsv")) flags |= BinaryExportSetting.ExcludeFooter;
+        if (HasType(path, ".gci")) flags &= ~BinaryExportSetting.ExcludeHeader;
+        else if (From(".gci")) flags |= BinaryExportSetting.ExcludeHeader;
+        return flags;
+    }
+
     internal static async Task<bool> Write(string path)
     {
         var session = S;
@@ -465,7 +536,7 @@ public static class Files
             if (sameFile && expected is not null && session.FileHash is { } known && !expected.AsSpan().SequenceEqual(known)
                 && await Dialogs.Ask("This file changed outside Hexify", $"The game or another program wrote to {Path.GetFileName(path)} after you opened it. Replacing it loses those changes. To keep both, cancel and use Save a copy as.", ["Cancel", "Replace the file"], icon: "triangle-alert") != 1)
                 return false;
-            var flags = sav.Metadata.GetSuggestedFlags(Path.GetExtension(path.AsSpan()));
+            var flags = ExportFlags(sav, path, session.LeftOut);
             var data = ExportData(sav, flags, out var packedCount);
             var source = sav.Metadata.FilePath;
             bool changed = false;
@@ -485,6 +556,7 @@ public static class Files
                 letsGo.Storage.Count = count;
             SetPath(sav, path);
             S.FileHash = written;
+            S.LeftOut = flags;
             S.MarkSaved();
             S.Settings.Startup.Remember(path);
             S.Settings.Save();
@@ -629,12 +701,18 @@ public static class Files
             return;
         }
         int start = sav.CurrentBox, added = 0;
-        S.Edit("Import folder", () =>
+        try
         {
-            if (mode == 1)
-                BoxTools.Clear(sav, start, sav.BoxCount - 1);
-            added = sav.ImportPKMs(found, boxStart: start);
-        });
+            S.Edit("Import folder", () =>
+            {
+                if (mode == 1)
+                    BoxTools.Clear(sav, start, sav.BoxCount - 1);
+                added = sav.ImportPKMs(found, boxStart: start);
+                if (added == 0)
+                    throw new NothingImportedException(); // puts back what was cleared
+            });
+        }
+        catch (NothingImportedException) { }
         if (added == 0)
         {
             await Dialogs.Alert("No room for these Pokémon", $"Every slot from {S.BoxName(start)} onwards is taken. Your boxes weren't changed.");
@@ -642,6 +720,30 @@ public static class Files
         }
         Dialogs.Toast(string.Format(MsgSaveBoxImportSuccess, added), "folder-open", "Undo", S.History.UndoCurrent());
         GoTo("boxes");
+    }
+
+    private sealed class NothingImportedException : Exception;
+
+    /// <summary>
+    /// Other tools sometimes leave a wrong checksum on a good Pokémon, which is easily repaired. The same mismatch also
+    /// marks a damaged file, so repair it only when everything inside is a value the format can hold.
+    /// </summary>
+    private static bool Usable(PKM pk)
+    {
+        if (pk.ChecksumValid) return pk.Valid;
+        if (pk.Species == 0 || pk.Species > pk.MaxSpeciesID || pk.HeldItem > pk.MaxItemID || pk.Version > pk.MaxGameID || pk.Language == 0 || !Enum.IsDefined((LanguageID)pk.Language))
+            return false;
+        if (pk.Format >= 3 && (pk.Ability > pk.MaxAbilityID || pk.Ball > pk.MaxBallID || !pk.Nature.IsFixed || pk.EVTotal > EffortValues.Max510))
+            return false;
+        if (new[] { pk.EV_HP, pk.EV_ATK, pk.EV_DEF, pk.EV_SPA, pk.EV_SPD, pk.EV_SPE }.Any(ev => ev > pk.MaxEV) || pk.EXP > Experience.GetEXP(Experience.MaxLevel, pk.PersonalInfo.EXPGrowth))
+            return false;
+        for (int i = 0; i < 4; i++)
+            if (pk.GetMove(i) > pk.MaxMoveID || pk.Format >= 6 && pk.GetRelearnMove(i) > pk.MaxMoveID)
+                return false;
+        if (pk.Move1 == 0 || string.IsNullOrWhiteSpace(pk.OriginalTrainerName))
+            return false;
+        pk.RefreshChecksum();
+        return pk.Valid;
     }
 
     /// <summary>Every Pokémon in a folder that this save can hold, converted and ready to store.</summary>
@@ -654,7 +756,7 @@ public static class Files
             {
                 IEnumerable<PKM> contents = FileUtil.GetSupportedFile(file, sav) switch
                 {
-                    PKM pk => pk.Valid && pk.ChecksumValid ? [pk] : [],
+                    PKM pk => Usable(pk) ? [pk] : [],
                     MysteryGift g => g.IsEntity ? [g.ConvertToPKM(sav)] : [],
                     IEncounterInfo e => e.Species != 0 ? [e.ConvertToPKM(sav)] : [],
                     IPokeGroup g => g.Contents,

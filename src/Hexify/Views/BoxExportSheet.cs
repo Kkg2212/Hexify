@@ -28,7 +28,7 @@ public static class BoxExportSheet
                 if (await Files.PickFolder("Export Pokémon to") is not { } path)
                     return;
                 s.Sav.CurrentBox = currentBox;
-                var count = await Task.Run(() => BoxExport.Export(s.Sav, path, namers[namer], settings));
+                var count = await Task.Run(() => BoxFiles.Export(s.Sav, path, namers[namer], settings));
                 s.Settings.Save();
                 close(null);
                 Dialogs.Toast($"Exported {count:N0} Pokémon", "folder", "Show", () => Shell.Reveal(path));

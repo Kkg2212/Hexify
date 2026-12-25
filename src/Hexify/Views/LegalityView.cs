@@ -83,7 +83,7 @@ public static partial class LegalityView
 
         var pk = analysis.Info.Entity;
         var summary = Notes(analysis);
-        var details = context.Report(true);
+        var details = Privacy.Clean(context.Report(true), analysis.EncounterOriginal);
         var status = Badge(analysis);
         var heading = Ui.Row("Auto,*,Auto", 12, Ui.Img(Sprite.Pokemon(pk), 68, 56),
             Ui.V(3, Ui.Txt(context.GetSpeciesName(pk.Species), "h2"), Ui.Txt($"Level {pk.CurrentLevel} · {pk.Version}", "muted")).Mid(), status.Mid());
@@ -114,6 +114,6 @@ public static partial class LegalityView
     {
         var verbose = Session.Current.Settings.Display.ExportLegalityVerboseProperties;
         var encounter = analysis.EncounterOriginal.GetTextLines(verbose, Loc.Language);
-        return details + Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, encounter);
+        return details + Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, Privacy.Clean(encounter, analysis.EncounterOriginal));
     }
 }

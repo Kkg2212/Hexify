@@ -32,6 +32,7 @@ public sealed class BoxesPage : AppPage
     private List<(int Box, int Slot)> _hits = [];
 
     public int CurrentBox { get; private set; }
+    private int _saved; // the box the save had open when this page last looked
 
     public BoxesPage()
     {
@@ -47,7 +48,7 @@ public sealed class BoxesPage : AppPage
         _next = Ui.IconBtn("chevron-down", "Next match", () => Seek(1), "ghost small");
         _names.Edited += ShowBox;
         _names.Id("box-name");
-        CurrentBox = S.Sav.HasBox ? Math.Clamp(S.Sav.CurrentBox, 0, Math.Max(0, S.Sav.BoxCount - 1)) : 0;
+        FollowSave();
 
         Content = Build();
         Reload();
@@ -121,12 +122,31 @@ public sealed class BoxesPage : AppPage
     }
 
     // Loading
+    /// <summary>
+    /// The save remembers which box is open, and imports go there. Undoing a change can bring back another box,
+    /// so the page has to show that one, not the one it was on.
+    /// </summary>
+    private void FollowSave()
+    {
+        if (!S.Sav.HasBox) return;
+        _saved = S.Sav.CurrentBox;
+        CurrentBox = Math.Clamp(_saved, 0, Math.Max(0, S.Sav.BoxCount - 1));
+    }
+
+    private void SetCurrentBox(int box)
+    {
+        CurrentBox = box;
+        if (S.Sav.CurrentBox != box)
+            S.Sav.CurrentBox = box; // the game opens the PC on this box
+        _saved = S.Sav.CurrentBox;
+    }
+
     private void Reload()
     {
         var sav = S.Sav;
         if (sav.HasBox)
         {
-            CurrentBox = Math.Clamp(CurrentBox, 0, sav.BoxCount - 1);
+            if (sav.CurrentBox != _saved) FollowSave();
             UpdateNames();
             if (_showAll) ShowAll();
             else { _box.ShowBox(CurrentBox); _center.Content = _box; }
@@ -208,7 +228,7 @@ public sealed class BoxesPage : AppPage
         if (d is IDaycareEggState egg)
             rows.Children.Add(State(Loc.T("Main.DayCare_HasEgg", "Egg waiting"), () => egg.IsEggAvailable));
         if (Seed(d, f) is { } seed)
-            rows.Children.Add(Ui.Hz(8, Ui.Txt(Loc.T("Main.L_DaycareSeed", "Egg seed"), "muted small"), seed.Also(b => b.IsReadOnly = true)));
+            rows.Children.Add(f.Secret(Ui.Hz(8, Ui.Txt(Loc.T("Main.L_DaycareSeed", "Egg seed"), "muted small"), seed.Also(b => b.IsReadOnly = true))));
         return new Border { Child = Ui.V(8, Ui.Hz(8, Ui.Txt(title, "h3"), Lock()), Ui.Hz(12, view, rows)) }.Cls("panel readonly").Id("daycare");
     }
 
@@ -236,9 +256,7 @@ public sealed class BoxesPage : AppPage
     {
         var count = S.Sav.BoxCount;
         int before = CurrentBox;
-        CurrentBox = (box % count + count) % count;
-        if (S.Sav.CurrentBox != CurrentBox)
-            S.Sav.CurrentBox = CurrentBox; // the game opens the PC on this box
+        SetCurrentBox((box % count + count) % count);
         _names.Value = CurrentBox;
         UpdateSpace();
         if (_showAll) _all.FirstOrDefault(b => b.Box == CurrentBox)?.BringIntoView();
@@ -306,7 +324,7 @@ public sealed class BoxesPage : AppPage
     private void OpenBox(int box)
     {
         _showAll = false;
-        CurrentBox = box;
+        SetCurrentBox(box);
         Reload();
         ShowBox(box);
         Motion.Enter(_box, MotionPart.Slots, 0, 10, 200);

@@ -21,8 +21,9 @@ internal static class BoxTools
     /// <summary>Runs one of PKHeX's box tools. Returns how many Pokémon it changed.</summary>
     public static int Run(IBoxManip tool, SaveFile sav, int first, int last)
     {
-        // PKHeX's version for Legends: Arceus deletes everyone who isn't fully trained.
-        if (tool.Type == BoxManipType.DeleteUntrained && sav is SAV8LA)
+        // PKHeX's version for Legends: Arceus deletes everyone who isn't fully trained, and the one for Let's Go
+        // looks at effort values, which that game doesn't use.
+        if (tool.Type == BoxManipType.DeleteUntrained && sav is (SAV8LA or SAV7b))
             tool = new BoxManipClear(BoxManipType.DeleteUntrained, IsUntrained);
         var param = new BoxManipParam(first, last, false);
         return IsDelete(tool) ? KeepingLinked(sav, first, last, () => tool.Execute(sav, param)) : tool.Execute(sav, param);
@@ -30,8 +31,9 @@ internal static class BoxTools
 
     public static bool IsDelete(IBoxManip tool) => tool.Type.ToString().StartsWith("Delete", StringComparison.Ordinal);
 
-    // Effort levels are what training raises in Legends: Arceus. Effort values can come along from another game.
-    private static bool IsUntrained(PKM pk) => pk.EVTotal == 0 && pk is IGanbaru { GV_HP: 0, GV_ATK: 0, GV_DEF: 0, GV_SPA: 0, GV_SPD: 0, GV_SPE: 0 };
+    // Training raises effort levels in Legends: Arceus and awakening values in Let's Go. Effort values can come along from another game.
+    private static bool IsUntrained(PKM pk) => pk.EVTotal == 0
+        && pk is (IGanbaru { GV_HP: 0, GV_ATK: 0, GV_DEF: 0, GV_SPA: 0, GV_SPD: 0, GV_SPE: 0 } or IAwakened { AV_HP: 0, AV_ATK: 0, AV_DEF: 0, AV_SPA: 0, AV_SPD: 0, AV_SPE: 0 });
 
     // The engine's delete rules see a Pokémon but not its slot, so put back the linked ones they removed.
     private static int KeepingLinked(SaveFile sav, int first, int last, Func<int> delete)

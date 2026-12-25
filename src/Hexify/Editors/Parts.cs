@@ -86,7 +86,7 @@ public static class Parts
         var name = f.Text(() => sav.OT, v => { if (v != sav.OT) sav.OT = v; }, sav.MaxStringLengthTrainer).Id("trainer-name");
         return Ui.Section("Trainer profile", [
             f.Row(Loc.T("SAV_SimpleTrainer.L_TrainerName", "Name"), Ui.Row("*,Auto", 8, name, sav.Generation > 1 ? Views.Entity.MainTab.GenderPicker(f, () => sav.Gender, setGender ?? (v => sav.Gender = v)) : null)),
-            f.Row("ID", Views.Entity.OtTab.IdRow(f, () => sav, sav.Generation)),
+            f.Row("ID", Views.Entity.OtTab.IdRow(f, () => sav, sav.Generation), Privacy.Shown),
             .. more]);
     }
 

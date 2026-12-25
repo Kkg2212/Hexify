@@ -50,15 +50,18 @@ public sealed class GiftsEditor : SaveEditor
         (cards as MysteryBlock5)?.EndAccess();
     }
 
-    private void SetReceived(IEnumerable<int> ids)
+    /// <summary>
+    /// Sets single flags. Never clears them all to write them back: around the flags the game keeps other things, and
+    /// PKHeX's clear for Let's Go wipes the received gifts instead of the flags.
+    /// </summary>
+    private void SetReceived(bool value, params IEnumerable<int> ids)
     {
-        if (Cards is not IMysteryGiftFlags f)
+        var cards = Cards;
+        if (cards is not IMysteryGiftFlags f)
             return;
-        var list = ids.ToList();
-        f.ClearReceivedFlags();
-        foreach (var i in list.Where(i => i > 0 && i < f.MysteryGiftReceivedFlagMax))
-            f.SetMysteryGiftReceivedFlag(i, true);
-        (Cards as MysteryBlock5)?.EndAccess();
+        foreach (var i in ids.Where(i => i > 0 && i < f.MysteryGiftReceivedFlagMax))
+            f.SetMysteryGiftReceivedFlag(i, value);
+        (cards as MysteryBlock5)?.EndAccess();
     }
 
     public override IEnumerable<Control> Actions =>
@@ -97,7 +100,7 @@ public sealed class GiftsEditor : SaveEditor
     {
         if (_view is not { IsEmpty: false } g)
             return Ui.Section("Card", Ui.Txt("This slot is empty. Import a card, drop a file here, or pick one from the Mystery Gift database.", "muted wrap"));
-        var lines = string.Join('\n', g.GetDescription());
+        var lines = string.Join('\n', Privacy.Describe(g));
         var buttons = Ui.Wrap(6,
             g.IsEntity ? Ui.Btn("Open Pokémon", () => Files.OpenPokemon(g.ConvertToPKM(Sav)).Forget(), "pencil", "small") : null,
             Ui.Btn("Save as file…", () => Files.SaveBytes("Save card", g.FileName, g.Extension.TrimStart('.'), g.Write().ToArray()).Forget(), "file-down", "small"),
@@ -118,13 +121,13 @@ public sealed class GiftsEditor : SaveEditor
     {
         if (Cards is not IMysteryGiftFlags flags)
             return null;
-        var ids = Received().Order().ToList();
-        var text = F.Label(() => ids.Count == 0 ? "None" : string.Join(", ", ids.Select(i => i.ToString("0000"))), "muted wrap num");
+        // Read again on every refresh: adding a card marks its number too.
+        var text = F.Label(() => Received() is { Count: > 0 } ids ? string.Join(", ", ids.Order().Select(i => i.ToString("0000"))) : "None", "muted wrap num").Id("gift-received");
         var box = new NumberBox { Min = 1, Max = flags.MysteryGiftReceivedFlagMax - 1, Value = 1, Width = 80 }.Named("Card number");
         return Ui.Section("Received card numbers", Ui.Txt("The game refuses a card whose number is listed here", "faint small wrap"), text, Ui.Hz(6, box,
-            Ui.Btn("Add", () => Do(() => { ids = [.. ids.Append((int)box.Value).Distinct().Order()]; SetReceived(ids); }), null, "small"),
-            Ui.Btn("Remove", () => Do(() => { ids.Remove((int)box.Value); SetReceived(ids); }), null, "small"),
-            Ui.Btn("Clear all", () => Do(() => { ids.Clear(); SetReceived(ids); }), null, "small")));
+            Ui.Btn("Add", () => Do(() => SetReceived(true, (int)box.Value)), null, "small").Id("gift-received-add"),
+            Ui.Btn("Remove", () => Do(() => SetReceived(false, (int)box.Value)), null, "small").Id("gift-received-remove"),
+            Ui.Btn("Clear all", () => Do(() => SetReceived(false, Received())), null, "small")));
     }
 
     private void Menu(Control at, int n) => Ui.OpenMenu(at,
@@ -206,8 +209,7 @@ public sealed class GiftsEditor : SaveEditor
         {
             _album[index] = gift.Clone();
             Store();
-            if (gift.CardID > 0 && Cards is IMysteryGiftFlags)
-                SetReceived(Received().Append(gift.CardID).Distinct());
+            SetReceived(true, gift.CardID);
             _selected = index;
             _view = _album[index];
         }

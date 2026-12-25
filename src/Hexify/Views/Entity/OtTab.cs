@@ -25,24 +25,40 @@ public static class OtTab
         return Ui.V(8,
             EntityEditor.Group(Loc.T("Main.GB_OT", "Original trainer"), mine,
                 ed.Row("Label_OT", "Name", Ui.Row("*,Auto,Auto", 6, ot, otBytes, format >= 2 ? otGender : null)),
-                f.Row("ID", IdRow(f, () => ed.Pk, format)),
+                f.Row("ID", IdRow(f, () => ed.Pk, format), Privacy.Shown),
                 pk is IRegionOrigin ? RegionRows(ed) : null),
             handler,
             format >= 6 && pk is not PB7 ? EntityEditor.Group(Loc.T("Main.BTN_History", "Memories"), Ui.Btn("Edit", () => MemorySheets.Memories(ed).Forget(), "heart", "small").Id("edit-memories"),
                 f.Label(() => MemorySheets.Summary(ed.Pk), "muted small wrap")) : null,
-            S.Settings.Privacy.HideSecretDetails ? null : EntityEditor.Group("Identifiers",
+            f.Secret(EntityEditor.Group("Identifiers",
                 format >= 6 ? ed.Row("Label_EncryptionConstant", "Encryption constant", Ui.Hz(6, f.Hex(() => ed.Pk.EncryptionConstant, v => ed.Pk.EncryptionConstant = (uint)v, 8, 104), Ui.IconBtn("shuffle", "New encryption constant", () => ed.Change(p => p.SetRandomEC()), "small"))) : null,
                 pk is IHomeTrack ? ed.Row("L_HomeTracker", "HOME tracker", f.Hex(() => ((IHomeTrack)ed.Pk).Tracker, v => ((IHomeTrack)ed.Pk).Tracker = v, 16)) : null,
                 format >= 3 ? f.Row("Shiny value", f.Label(() => $"PSV {ed.Pk.PSV:0000}   TSV {ed.Pk.TSV:0000}   XOR {ed.Pk.ShinyXor}", "muted num small")) : null,
-                pk.ExtraBytes.Length != 0 && format >= 3 ? ExtraBytes(ed) : null));
+                pk.ExtraBytes.Length != 0 && format >= 3 ? ExtraBytes(ed) : null)));
     }
 
     /// <summary>Trainer ID fields in the format the games display.</summary>
     public static Control IdRow(Form f, Func<ITrainerID32> get, byte format)
     {
-        bool six = get() is { } t && (t is PKM p ? p.TrainerIDDisplayFormat : ((SaveFile)t).TrainerIDDisplayFormat) is TrainerIDFormat.SixDigit;
-        var tid = six ? f.Num(() => (decimal)get().GetTrainerTID7(), v => get().SetTrainerTID7((uint)v), 0, 999_999, 84, 6) : f.Num(() => (decimal)get().TID16, v => get().TID16 = (ushort)v, 0, 65535, 74, 5);
-        var sid = six ? f.Num(() => (decimal)get().GetTrainerSID7(), v => get().SetTrainerSID7((uint)v), 0, 4294, 64, 4) : f.Num(() => (decimal)get().SID16, v => get().SID16 = (ushort)v, 0, 65535, 74, 5);
+        // The format depends on the game a Pokémon comes from, which can change while this is open.
+        bool Six() => get().TrainerIDDisplayFormat is TrainerIDFormat.SixDigit;
+        NumberBox Field(Func<decimal> six, Func<decimal> sixteen, decimal maxSix, int padSix, double widthSix, Func<uint, bool> fits, Action<uint> set)
+        {
+            var box = new NumberBox { Min = 0 };
+            box.Edited += v =>
+            {
+                if (!Six() || fits((uint)v)) { f.Set(() => set((uint)v)); return; }
+                Dialogs.Toast("That trainer ID and secret ID can't go together. The highest pair is 967295 with secret ID 4294.", "triangle-alert", bad: true);
+                f.Refresh();
+            };
+            return f.Track(box, x =>
+            {
+                (x.Max, x.PadDigits, x.Width) = Six() ? (maxSix, padSix, widthSix) : (ushort.MaxValue, 5, 74);
+                x.Value = Six() ? six() : sixteen();
+            });
+        }
+        var tid = Field(() => get().GetTrainerTID7(), () => get().TID16, 999_999, 6, 84, v => get().IsValidTrainerID7(get().GetTrainerSID7(), v), v => { if (Six()) get().SetTrainerTID7(v); else get().TID16 = (ushort)v; });
+        var sid = Field(() => get().GetTrainerSID7(), () => get().SID16, 4294, 4, 64, v => get().IsValidTrainerID7(v, get().GetTrainerTID7()), v => { if (Six()) get().SetTrainerSID7(v); else get().SID16 = (ushort)v; });
         tid.Named("Trainer ID").Id("tid");
         sid.Named("Secret ID").Id("sid");
         return format >= 3 ? Ui.Hz(8, tid, Ui.Txt("Secret", "muted"), sid) : tid;

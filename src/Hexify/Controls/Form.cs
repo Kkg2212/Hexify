@@ -222,5 +222,7 @@ public sealed class Form
     }
 
     public T When<T>(T control, Func<bool> visible) where T : Control => Track(control, c => Motion.Show(c, visible()));
+    /// <summary>For identifiers: hidden while "Hide secret details" is on.</summary>
+    public T Secret<T>(T control) where T : Control => When(control, Privacy.Shown);
     public T EnabledWhen<T>(T control, Func<bool> enabled) where T : Control => Track(control, c => c.IsEnabled = enabled());
 }

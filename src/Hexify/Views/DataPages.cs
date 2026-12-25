@@ -68,7 +68,7 @@ public sealed class ReportPage : TablePage
 
     private async Task Export()
     {
-        var props = typeof(EntitySummary).GetProperties().Where(p => p.GetIndexParameters().Length == 0 && !p.PropertyType.IsByRefLike && p.Name != "Entity").ToArray();
+        var props = typeof(EntitySummary).GetProperties().Where(p => p.GetIndexParameters().Length == 0 && !p.PropertyType.IsByRefLike && p.Name != "Entity" && !(Privacy.Hidden && Privacy.IsSecret(p.Name))).ToArray();
         static string Quote(object? v) { var s = v?.ToString() ?? ""; return s.AsSpan().IndexOfAny(",\"\n") >= 0 ? $"\"{s.Replace("\"", "\"\"")}\"" : s; }
         var text = string.Join('\n', _shown.Select(r => string.Join(',', props.Select(p => Quote(p.GetValue(r))))).Prepend(string.Join(',', props.Select(p => p.Name))));
         if (await Files.SaveBytes("Export report", "boxes.csv", "csv", [0xEF, 0xBB, 0xBF, .. System.Text.Encoding.UTF8.GetBytes(text)]))
@@ -259,8 +259,8 @@ public sealed class BatchPage : AppPage
                 Ui.Btn("Suggested moves", () => Example(".Moves=$suggest"), null, "small"), Ui.Btn("Make shiny", () => Example(".PID=$shiny"), null, "small")))).Pad(24, 8, 24, 32).MaxW(900));
     }
 
-    /// <summary>The edit would break the party, so none of it is kept.</summary>
-    private sealed class PartyException(string message) : Exception(message);
+    /// <summary>The edit would break the party or an ID, so none of it is kept.</summary>
+    private sealed class RefusedException(string message) : Exception(message);
 
     private void Run(bool boxes)
     {
@@ -302,19 +302,23 @@ public sealed class BatchPage : AppPage
                     }
                 }
                 if (couldBattle && !CanBattle(sav))
-                    throw new PartyException("The party needs at least one Pokémon that isn't an egg.");
+                    throw new RefusedException("The party needs at least one Pokémon that isn't an egg.");
             });
         }
-        catch (PartyException ex) { _result.Text = $"{ex.Message} Nothing was changed."; return; }
+        catch (RefusedException ex) { _result.Text = $"{ex.Message} Nothing was changed."; return; }
         _result.Text = $"Changed {changed:N0} Pokémon. {work.GetEditorResults(sets)}";
 
         bool Process(StringInstructionSet set, PKM pk, bool party)
         {
             if (!BatchScript.CanCompare(set, pk)) { work.AddSkipped(); return false; }
             var species = pk.Species;
+            var effects = new BatchEffects(pk);
             if (!work.Process(pk, set.Filters, set.Instructions)) return false;
             if (party && pk.Species != species && (pk.Species == 0 || pk.Species > sav.MaxSpeciesID))
-                throw new PartyException("That would leave a party slot without a Pokémon this game has.");
+                throw new RefusedException("That would leave a party slot without a Pokémon this game has.");
+            if (effects.CheckIds(pk, set.Instructions) is { } problem)
+                throw new RefusedException(problem);
+            effects.UpdateStats(pk, set.Instructions, party);
             return true;
         }
     }

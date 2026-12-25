@@ -30,6 +30,7 @@ internal static class BatchScript
                 continue;
             if (StringInstruction.TryParseFilter(line, out var filter))
             {
+                filter = Decimal(filter, sav.BlankPKM, number);
                 Check(filter, sav.BlankPKM, number);
                 filters.Add(filter);
             }
@@ -37,7 +38,7 @@ internal static class BatchScript
             {
                 if (string.IsNullOrWhiteSpace(change.PropertyValue))
                     throw new FormatException($"Line {number}: every instruction needs a value.");
-                changes.Add(change);
+                changes.Add(Decimal(change, sav.BlankPKM, number));
             }
             else
             {
@@ -70,6 +71,22 @@ internal static class BatchScript
                 return false;
         }
         return true;
+    }
+
+    /// <summary>
+    /// Sizes and other fractions can be typed with a point or a comma. The engine reads them the way this computer's region
+    /// writes them, and there the other sign can separate thousands: 1.5 would become 15.
+    /// </summary>
+    private static StringInstruction Decimal(StringInstruction line, PKM blank, int number)
+    {
+        if (!EntityBatchEditor.Instance.TryGetHasProperty(blank, line.PropertyName, out var pi) || pi.PropertyType != typeof(float) && pi.PropertyType != typeof(double) || line.Random
+            || line.PropertyValue.Length == 0 || line.PropertyValue[0] is BatchEditingUtil.PointerToken or '$')
+            return line;
+        if (!Controls.NumberBox.TryParseNumber(line.PropertyValue, true, CultureInfo.CurrentCulture, out var value))
+            throw new FormatException($"Line {number}: \"{line.PropertyValue.Trim()}\" isn't a value {line.PropertyName} can have.");
+        // Calculations are read without regard to the region, plain values with it.
+        var culture = line.Operation == InstructionOperation.Set ? CultureInfo.CurrentCulture : CultureInfo.InvariantCulture;
+        return new StringInstruction(line.PropertyName, value.ToString(culture), line.Comparer, line.Operation);
     }
 
     private static bool MayBeEmpty(PropertyInfo pi) => pi.CanRead && Nullable.GetUnderlyingType(pi.PropertyType) is not null;

@@ -65,6 +65,7 @@ jobs:
         include:
           - { os: windows-latest, package: Windows.zip }
           - { os: macos-latest, package: Mac-AppleSilicon.dmg }
+          - { os: macos-15-intel, package: Mac-Intel.dmg }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults:

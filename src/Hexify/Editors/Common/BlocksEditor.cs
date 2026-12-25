@@ -70,7 +70,7 @@ public sealed class BlocksEditor : SaveEditor
                 var (min, max) = Limits(type);
                 editor = f.Row("Value", type == typeof(float) || type == typeof(double)
                     ? f.Dec(() => Convert.ToSingle(block.GetValue()), v => block.SetValue(Convert.ChangeType(v, type)), float.MinValue, float.MaxValue, 6, 200)
-                    : f.Num(() => Convert.ToDecimal(block.GetValue()), v => block.SetValue(Convert.ChangeType(v, type)), min, max, 200));
+                    : f.Num(() => Convert.ToDecimal(block.GetValue()), v => block.SetValue(Convert.ChangeType(v, type)), min, max, 200), name is not null && Privacy.IsSecret(name) ? Privacy.Shown : null);
             }
             else if (obj is not null && obj.GetType().GetProperties().Any(p => p.CanWrite))
             {

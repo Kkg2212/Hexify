@@ -76,7 +76,7 @@ public static class PropertyPanel
             else if (t == typeof(string)) field = f.Text(() => Value() as string ?? "", v => Store(v), 0, 260);
             else if (t == typeof(float)) field = f.Dec(() => Read<float>(), v => Store(v), -1e15f, 1e15f, 6, 160);
             else if (t == typeof(double)) field = f.Dec(() => (float)Read<double>(), v => Store((double)v), -1e15f, 1e15f, 6, 160);
-            else if (t == typeof(decimal)) field = f.Num(() => Read<decimal>(), v => Store(v), decimal.MinValue, decimal.MaxValue, 160);
+            else if (t == typeof(decimal)) field = f.Num(() => Read<decimal>(), v => Store(v), decimal.MinValue, decimal.MaxValue, 160).Also(b => b.Decimals = 6);
             else if (Limits(t) is { } range) field = f.Num(() => Value() is { } v ? Convert.ToDecimal(v) : 0, Number, range.Min, range.Max, 160);
             else if (t == typeof(DateTime)) field = Parts.When(f, () => Value() is DateTime d ? d : new DateTime(2000, 1, 1), v => Store(v), true, new DateTime(1970, 1, 1));
             else if (depth < 2 && t is { IsClass: true, IsArray: false } && last is { } child && child is not (System.Collections.IEnumerable or Delegate) && t.Namespace?.StartsWith("PKHeX", StringComparison.Ordinal) == true && Properties(t).Any())
@@ -86,7 +86,7 @@ public static class PropertyPanel
         if (field is null)
             return null;
         field.IsEnabled = write;
-        return f.Row(label, field, null, tip, labelWidth);
+        return f.Row(label, field, Privacy.IsSecret(p.Name) ? Privacy.Shown : null, tip, labelWidth);
     }
 
     private static Control Enumeration(Form f, Type t, Func<object> get, Action<object> set)

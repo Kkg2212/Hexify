@@ -31,7 +31,7 @@ public sealed class Trainer4BR : SaveEditor<SAV4BR>
         ];
         return Page(Slots(), Parts.TrainerCards(
         [
-            Ui.Section("Trainer", F.Row("Name", F.Text(() => A.CurrentOT, v => A.CurrentOT = v, A.MaxStringLengthTrainer, 190)), F.Row("ID", OtTab.IdRow(F, () => A, 4)), F.Row("Player ID", F.Hex(() => A.PlayerID, v => A.PlayerID = v, 16, 170)),
+            Ui.Section("Trainer", F.Row("Name", F.Text(() => A.CurrentOT, v => A.CurrentOT = v, A.MaxStringLengthTrainer, 190)), F.Row("ID", OtTab.IdRow(F, () => A, 4), Privacy.Shown), F.Row("Player ID", F.Hex(() => A.PlayerID, v => A.PlayerID = v, 16, 170), Privacy.Shown),
                 F.Row("Birthday", Ui.Hz(6, F.Text(() => A.BirthMonth, v => A.BirthMonth = v, 2, 50).Named("Month"), Ui.Txt("/", "faint"), F.Text(() => A.BirthDay, v => A.BirthDay = v, 2, 50).Named("Day")), tip: "Month, then day"),
                 F.Row("Country", country), F.Row("Region", region), F.Row("Language", F.Pick(names, () => A.Language, v => A.Language = v)), F.Row("Poké Coupons", Parts.Money(F, A)), F.Row("Play time", Parts.PlayTime(F, A))),
             Ui.Section("Introduction", Intro()),
