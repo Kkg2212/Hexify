@@ -78,9 +78,9 @@ public sealed class Shell : Window
         MakeDraggable(_updateBar);
 
         // Top bar
-        _undo = Ui.IconBtn("undo-2", "Undo", () => S.History.Undo()).Id("undo");
-        _redo = Ui.IconBtn("redo-2", "Redo", () => S.History.Redo()).Id("redo");
-        _save = Ui.Btn("Save", () => Files.Save().Forget(), "save", "primary").Id("save");
+        _undo = Ui.IconBtn("undo-2", Loc.Text("Undo"), () => S.History.Undo()).Id("undo");
+        _redo = Ui.IconBtn("redo-2", Loc.Text("Redo"), () => S.History.Redo()).Id("redo");
+        _save = Ui.Btn(Loc.Text("Save"), () => Files.Save().Forget(), "save", "primary").Id("save");
         _toggleEntity = Ui.IconBtn("panel-right", "Show or hide the Pokémon editor", () => { _entityHidden = !_entityHidden; UpdateEntityPanel(); });
         var find = Ui.IconBtn("search", $"Find anything ({(mac ? "⌘" : "Ctrl+")}K)", () => CommandPalette.Show(this).Forget()).Id("palette");
         var bar = new Border
@@ -157,7 +157,23 @@ public sealed class Shell : Window
 
         S.Touched += UpdateState;
         S.SaveLoaded += OnSaveLoaded;
-        S.Reloaded += () => { BuildNav(); UpdateState(); };
+        S.Reloaded += () =>
+        {
+            if (_shownLanguage != Loc.UiLanguage)
+            {
+                _shownLanguage = Loc.UiLanguage;
+                _cardShown = null;
+                var save = Loc.Text("Save");
+                _save.Content = Ui.Hz(8, Ui.Ico("save", 15), Ui.Txt(save));
+                _save.Named(save);
+                _undo.Named(Loc.Text("Undo"));
+                _redo.Named(Loc.Text("Redo"));
+                if (mac) NativeMenu.SetMenu(this, MacMenu());
+                if (_updateBar.IsVisible) ShowUpdateBar();
+            }
+            BuildNav();
+            UpdateState();
+        };
         Files.NavigateRequested += Navigate;
         Updater.Changed += OnUpdateChanged;
         ApplyAppearance();
@@ -271,7 +287,7 @@ public sealed class Shell : Window
         static string Progress() => Updater.Percent < 100 ? $"Downloading… {Updater.Percent}%" : "Getting ready to restart…";
         var content = _updateHidden ? null : Updater.State switch
         {
-            UpdateStatus.Available => Bar("Update available", $"{next} is out. You have {Updater.Current.ToString(3)}. Hexify restarts by itself when it's done.", "Update now", () => UpdateNow().Forget()),
+            UpdateStatus.Available => Bar("Update available", $"{next} is out. You have {Updater.Current.ToString(3)}. Hexify restarts by itself when it's done.", Loc.Text("Update now"), () => UpdateNow().Forget()),
             UpdateStatus.Downloading => Bar($"Updating to {next}", Progress()),
             UpdateStatus.Ready => Bar($"{next} is ready", "It installs when you close the app.", "Restart now", RestartToUpdate),
             UpdateStatus.Manual => Bar("Update available", $"{next} is out, but this copy can't replace itself. Download it and install it by hand.", "Download", () => OpenWeb(Updater.Update!.Page)),
@@ -325,6 +341,7 @@ public sealed class Shell : Window
     }
 
     // Navigation
+    private string _shownLanguage = Loc.UiLanguage;
     private string? _navShown;
 
     private void BuildNav()
@@ -332,7 +349,7 @@ public sealed class Shell : Window
         var sav = S.Sav;
         var tools = EditorRegistry.For(sav).ToDictionary(t => t.Id);
         // Also called after every undo and setting; the buttons stay as they are unless there is something new to show.
-        var shows = string.Join('|', [_compact, S.HasRealSave, sav.HasBox, sav.HasParty, Loc.Language, _updateHidden, Updater.State, Updater.Update?.Version, .. tools.Values.Select(t => t.DisplayTitle)]);
+        var shows = string.Join('|', [_compact, S.HasRealSave, sav.HasBox, sav.HasParty, Loc.UiLanguage, _updateHidden, Updater.State, Updater.Update?.Version, .. tools.Values.Select(t => t.DisplayTitle)]);
         if (shows == _navShown)
             return;
         _navShown = shows;
@@ -340,8 +357,8 @@ public sealed class Shell : Window
         _navBottom.Children.Clear();
         void Add(Panel to, string key, string text, string icon)
         {
-            var b = new Button { Content = _compact ? Ui.Ico(icon, 19).Center() : Ui.Row("Auto,*", 11, Ui.Ico(icon, 17), Ui.Txt(text)) }.Cls("nav").Named(text).Id($"nav-{key}");
-            if (_compact) b.Tip(text);
+            var b = new Button { Content = _compact ? Ui.Ico(icon, 19).Center() : Ui.Row("Auto,*", 11, Ui.Ico(icon, 17), Ui.Txt(text).Also(t => t.TextTrimming = TextTrimming.CharacterEllipsis)) }.Cls("nav").Named(text).Id($"nav-{key}");
+            if (_compact || text.Length > 18) b.Tip(text);
             b.Click += (_, _) => Navigate(key);
             b.Classes.Set("active", key == CurrentKey);
             b.Tag = key;
@@ -349,32 +366,32 @@ public sealed class Shell : Window
         }
         void Head(string text) => _nav.Children.Add(_compact ? Ui.Line().Pad(2, 7) : Ui.Txt(text, "eyebrow").Pad(10, 14, 0, 4));
 
-        Add(_nav, "home", S.HasRealSave ? "Overview" : "Home", "house");
+        Add(_nav, "home", S.HasRealSave ? Loc.Text("Overview") : Loc.Text("Home"), "house");
         if (sav.HasBox || sav.HasParty)
-            Add(_nav, "boxes", sav.HasBox ? Loc.T("Main.Tab_Box", "Boxes") : Loc.T("Main.Tab_PartyBattle", "Party"), "boxes");
+            Add(_nav, "boxes", sav.HasBox ? Loc.Text("Boxes") : Loc.Text("Party"), "boxes");
         foreach (var id in new[] { "trainer", "bag", "pokedex", "events", "gifts" })
         {
             if (tools.TryGetValue(id, out var t))
                 Add(_nav, "tool:" + id, t.DisplayTitle, t.Icon);
         }
         if (tools.Count != 0)
-            Add(_nav, "tools", "All tools", "layout-grid");
+            Add(_nav, "tools", Loc.Text("All tools"), "layout-grid");
 
-        Head("Library");
-        Add(_nav, "db", Loc.T("Main.Menu_Database", "Pokémon database"), "database");
-        Add(_nav, "encounters", Loc.T("Main.Menu_EncDatabase", "Encounters"), "map-pin");
-        Add(_nav, "giftdb", "Gift database", "gift");
+        Head(Loc.Text("Library"));
+        Add(_nav, "db", Loc.Text("Pokémon database"), "database");
+        Add(_nav, "encounters", Loc.Text("Encounters"), "map-pin");
+        Add(_nav, "giftdb", Loc.Text("Gift database"), "gift");
         if (sav.HasBox)
         {
-            Head("Bulk");
-            Add(_nav, "batch", Loc.T("Main.Menu_BatchEditor", "Batch editor"), "layers");
-            Add(_nav, "report", Loc.T("Main.Menu_Report", "Box report"), "table-2");
+            Head(Loc.Text("Bulk"));
+            Add(_nav, "batch", Loc.Text("Batch editor"), "layers");
+            Add(_nav, "report", Loc.Text("Box report"), "table-2");
         }
         if (_updateHidden && Updater.State is (UpdateStatus.Available or UpdateStatus.Ready or UpdateStatus.Manual)) // "Not now" leaves a way back
         {
             var (text, run) = Updater.State switch
             {
-                UpdateStatus.Available => ("Update now", () => UpdateNow().Forget()),
+                UpdateStatus.Available => (Loc.Text("Update now"), () => UpdateNow().Forget()),
                 UpdateStatus.Ready => ("Restart to update", RestartToUpdate),
                 _ => ("Download update", (Action)(() => OpenWeb(Updater.Update!.Page))),
             };
@@ -387,8 +404,8 @@ public sealed class Shell : Window
             }
             _navBottom.Children.Add(update.Pad(0, 0, 0, 8));
         }
-        Add(_navBottom, "settings", Loc.T("Main.Menu_Settings", "Settings"), "settings");
-        Add(_navBottom, "about", "About and licenses", "info");
+        Add(_navBottom, "settings", Loc.Text("Settings"), "settings");
+        Add(_navBottom, "about", Loc.Text("About and licenses"), "info");
     }
 
     private AppPage? Create(string key) => key switch
@@ -473,8 +490,8 @@ public sealed class Shell : Window
         var redo = pending is null ? h.RedoLabel : null;
         _undo.IsEnabled = undo is not null;
         _redo.IsEnabled = redo is not null;
-        _undo.Tip(undo is null ? "Nothing to undo" : $"Undo: {undo}");
-        _redo.Tip(redo is null ? "Nothing to redo" : $"Redo: {redo}");
+        _undo.Tip(undo is null ? "Nothing to undo" : $"{Loc.Text("Undo")}: {undo}");
+        _redo.Tip(redo is null ? "Nothing to redo" : $"{Loc.Text("Redo")}: {redo}");
         UpdateSaveButton();
         _save.IsVisible = S.HasRealSave;
         Title = !S.HasRealSave ? "Hexify" : S.Settings.Privacy.HideSAVDetails ? $"Hexify · {Loc.Game(sav.Version)}" : $"{(sav.State.Edited || _draftPending ? "• " : "")}{sav.Metadata.FileName} · {sav.OT} ({Loc.Game(sav.Version)}) · Hexify";
@@ -488,7 +505,7 @@ public sealed class Shell : Window
     private Avalonia.Controls.Shapes.Ellipse? _dot;
     private TextBlock? _status;
 
-    private string StatusText(SaveFile sav) => !S.HasRealSave ? "No save open" : _draftPending ? "Unapplied edits" : sav.State.Edited ? "Unsaved changes" : "Saved";
+    private string StatusText(SaveFile sav) => !S.HasRealSave ? Loc.Text("No save open") : _draftPending ? Loc.Text("Unapplied edits") : sav.State.Edited ? Loc.Text("Unsaved changes") : Loc.Text("Saved");
 
     private void ShowStatus(SaveFile sav)
     {
@@ -507,7 +524,7 @@ public sealed class Shell : Window
         var b = new Button
         {
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(10, 8, 12, 8), CornerRadius = new CornerRadius(8),
-            Content = Ui.Row("Auto,*,Auto", 10, GameStrip(sav.Version, real), Ui.V(2, Ui.Txt(real ? $"{sav.OT}" : "No save open", "strong").Also(t => t.TextTrimming = TextTrimming.CharacterEllipsis),
+            Content = Ui.Row("Auto,*,Auto", 10, GameStrip(sav.Version, real), Ui.V(2, Ui.Txt(real ? $"{sav.OT}" : Loc.Text("No save open"), "strong").Also(t => t.TextTrimming = TextTrimming.CharacterEllipsis),
                 Ui.Txt(real ? Loc.Game(sav.Version) : $"Blank {Loc.Game(sav.Version)}", "muted small").Also(t => t.TextTrimming = TextTrimming.CharacterEllipsis), real ? Ui.Hz(6, _dot, _status) : null), Ui.Ico("chevrons-up-down", 14).Res(Controls.Icon.ForegroundProperty, "Faint")),
         }.Named("Save file menu").Id("save-card");
         if (_compact)
@@ -533,17 +550,17 @@ public sealed class Shell : Window
 
     private static IEnumerable<Control> SaveMenu()
     {
-        yield return Ui.Item("Open…", () => Files.OpenDialog().Forget(), "folder-open", new KeyGesture(Key.O, Cmd));
+        yield return Ui.Item(Loc.Text("Open…"), () => Files.OpenDialog().Forget(), "folder-open", new KeyGesture(Key.O, Cmd));
         var recent = S.Settings.Startup.RecentlyLoaded.Where(File.Exists).Take(8).ToList();
         if (recent.Count != 0)
-            yield return Ui.Sub("Open recent", "history", recent.Select(p => (Control)Ui.Item($"{Path.GetFileName(p)}   ({Path.GetFileName(Path.GetDirectoryName(p))})", () => Files.OpenPath(p).Forget())));
+            yield return Ui.Sub(Loc.Text("Open recent"), "history", recent.Select(p => (Control)Ui.Item($"{Path.GetFileName(p)}   ({Path.GetFileName(Path.GetDirectoryName(p))})", () => Files.OpenPath(p).Forget())));
         yield return Ui.Sep();
-        yield return Ui.Item("Save", () => Files.Save().Forget(), "save", new KeyGesture(Key.S, Cmd), S.HasRealSave);
-        yield return Ui.Item("Save a copy as…", () => Files.SaveAs().Forget(), "save-all", new KeyGesture(Key.S, Cmd | KeyModifiers.Shift), S.HasRealSave);
+        yield return Ui.Item(Loc.Text("Save"), () => Files.Save().Forget(), "save", new KeyGesture(Key.S, Cmd), S.HasRealSave);
+        yield return Ui.Item(Loc.Text("Save a copy as…"), () => Files.SaveAs().Forget(), "save-all", new KeyGesture(Key.S, Cmd | KeyModifiers.Shift), S.HasRealSave);
         yield return Ui.Item("Copy the original file…", () => Files.ExportBackup().Forget(), "archive", enabled: S.HasRealSave);
         yield return Ui.Sep();
         yield return Ui.Item("Check every Pokémon", () => HomePage.CheckAll().Forget(), "shield-check", enabled: S.HasRealSave);
-        yield return Ui.Item("Show in folder", () => Reveal(S.Sav.Metadata.FilePath), "folder", enabled: S.HasRealSave);
+        yield return Ui.Item(Loc.Text("Show in folder"), () => Reveal(S.Sav.Metadata.FilePath), "folder", enabled: S.HasRealSave);
         yield return Ui.Item("Open as another game…", () => Troubleshoot.ForceLoad().Forget(), "wrench");
         yield return Ui.Item("Open data from the clipboard (hex)", () => Troubleshoot.HexImport().Forget(), "binary");
     }
@@ -744,7 +761,7 @@ public sealed class Shell : Window
     {
         NativeMenuItem I(string text, Action a, Key key = Key.None, KeyModifiers mods = KeyModifiers.Meta)
         {
-            var m = new NativeMenuItem(text);
+            var m = new NativeMenuItem(Loc.Text(text));
             if (key != Key.None)
                 m.Gesture = new KeyGesture(key, mods);
             m.Click += (_, _) => a();

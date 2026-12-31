@@ -52,9 +52,9 @@ public static class EntityHeader
         art.Tip("Drag to a slot or to your desktop");
         DragOut(art, ed);
 
-        var name = f.Label(() => ed.Pk.Species == 0 ? "Add Pokémon" : ed.Pk.IsNicknamed || ed.Pk.IsEgg ? ed.Pk.Nickname : str.Species[ed.Pk.Species], "h2").Also(t => { t.FontSize = 21; t.TextTrimming = TextTrimming.CharacterEllipsis; t.MaxWidth = 204; });
+        var name = f.Label(() => ed.Pk.Species == 0 ? Loc.Text("Add Pokémon") : ed.Pk.IsNicknamed || ed.Pk.IsEgg ? ed.Pk.Nickname : str.Species[ed.Pk.Species], "h2").Also(t => { t.FontSize = 21; t.TextTrimming = TextTrimming.CharacterEllipsis; t.MaxWidth = 204; });
         var gender = f.Track(new ContentControl(), c => c.Content = ed.Pk.Species == 0 || ed.Pk.Format == 1 ? null : PreviewCard.GenderMark(ed.Pk.Gender, 17));
-        var shiny = f.Track(Ui.Ico("sparkles", 16), i => { Motion.Show(i, ed.Pk.Species != 0 && ed.Pk.IsShiny); i.Foreground = Brushes.Goldenrod; }).Tip("Shiny");
+        var shiny = f.Track(Ui.Ico("sparkles", 16), i => { Motion.Show(i, ed.Pk.Species != 0 && ed.Pk.IsShiny); i.Foreground = Brushes.Goldenrod; }).Tip(Loc.Text("Shiny"));
         var origin = f.Track(Ui.Img(null, 18, 18), i => { i.Source = ed.Pk.Species != 0 && ed.Pk.Format >= 6 ? Sprite.Themed(Sprite.OriginMarkName(ed.Pk)) : null; i.IsVisible = i.Source is not null; });
         var sub = f.Label(() =>
         {
@@ -137,11 +137,11 @@ public static class EntityHeader
     public static Control BuildFooter(EntityEditor ed)
     {
         var f = ed.F;
-        var apply = Ui.Btn("Apply", () => ed.Apply().Forget(), "check", "primary").Id("entity-apply").Stretch();
-        var copy = Ui.Btn("Copy", () => SlotActions.Copy(ed.PreparePKM()), "copy", "ghost").Id("entity-copy").Stretch();
-        var paste = Ui.Btn("Paste", () => { if (ed.Target is { } t) SlotActions.Paste(t).Forget(); }, "clipboard-paste", "ghost").Id("entity-paste").Stretch();
-        var remove = Ui.Btn("Remove", () => { if (ed.Target is { } t) SlotActions.Delete(t).Forget(); }, "trash-2", "ghost danger").Id("entity-remove").Stretch();
-        var save = Ui.Btn("Apply & save", async () =>
+        var apply = Ui.Btn(Loc.Text("Apply"), () => ed.Apply().Forget(), "check", "primary").Id("entity-apply").Stretch();
+        var copy = Ui.Btn(Loc.Text("Copy"), () => SlotActions.Copy(ed.PreparePKM()), "copy", "ghost").Id("entity-copy").Stretch();
+        var paste = Ui.Btn(Loc.Text("Paste"), () => { if (ed.Target is { } t) SlotActions.Paste(t).Forget(); }, "clipboard-paste", "ghost").Id("entity-paste").Stretch();
+        var remove = Ui.Btn(Loc.Text("Remove"), () => { if (ed.Target is { } t) SlotActions.Delete(t).Forget(); }, "trash-2", "ghost danger").Id("entity-remove").Stretch();
+        var save = Ui.Btn(Loc.Text("Apply & save"), async () =>
         {
             var sav = S.Sav;
             if (await ed.Apply() && ReferenceEquals(sav, S.Sav))
@@ -159,9 +159,19 @@ public static class EntityHeader
             remove.IsEnabled = write && !ed.IsNew;
             apply.IsEnabled = write && ed.EditsComplete && changed;
             Motion.Show(save, S.HasRealSave && apply.IsEnabled);
-            var where = ed.Target is null ? "Select an empty slot" : S.Describe(ed.Target);
+            var where = ed.Target switch
+            {
+                null => Loc.Text("Select an empty slot"),
+                SlotInfoParty p => $"{Loc.Text("Party")} · {p.Slot + 1}",
+                var target => S.Describe(target),
+            };
             var action = !write ? ed.Target is null ? "" : "Read-only  ·  " : ed.IsNew ? "Add to " : changed ? "Apply to " : "In ";
             var label = action + where;
+            if (Loc.UiLanguage != "en" && ed.Target is not null)
+            {
+                var verb = !write ? "Read-only" : ed.IsNew ? "Add" : changed ? "Apply" : null;
+                label = verb is null ? where : $"{Loc.Text(verb)} · {where}";
+            }
             apply.Content = Ui.Hz(7, Ui.Ico(ed.IsReadOnly ? "lock" : ed.IsNew ? "plus" : changed ? "check" : "circle-check", 16), Ui.Txt(label).MaxW(save.IsVisible ? 194 : 310).Also(t => t.TextTrimming = TextTrimming.CharacterEllipsis));
             apply.Named(label);
             apply.Classes.Set("primary", write && changed);

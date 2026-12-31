@@ -13,9 +13,9 @@ public static partial class LegalityView
     {
         var summary = new SelectableTextBlock { TextWrapping = TextWrapping.Wrap, LineHeight = 20 };
         var details = new SelectableTextBlock { TextWrapping = TextWrapping.Wrap, LineHeight = 20 };
-        var full = Ui.Btn("Full report", () => ShowReport(editor.CheckNow()).Forget(), "file-text");
+        var full = Ui.Btn(Loc.Text("Full report"), () => ShowReport(editor.CheckNow()).Forget(), "file-text");
         var status = new ContentControl();
-        var page = Ui.V(12, Ui.Row("*,Auto", 8, Ui.Txt("Encounter notes", "h2"), full), status, Ui.Txt(Explanation, "muted wrap"), Ui.Line(), summary,
+        var page = Ui.V(12, Ui.Row("*,Auto", 8, Ui.Txt(Loc.Text("Encounter notes"), "h2"), full), status, Ui.Txt(Explanation, "muted wrap"), Ui.Line(), summary,
             Ui.Line(), Ui.Txt("Encounter", "h3"), details);
         LegalityAnalysis? last = null;
         bool hidden = false;

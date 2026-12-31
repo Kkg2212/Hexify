@@ -74,7 +74,7 @@ public sealed class StartupSettings : IStartupSettings
     public string Language
     {
         get;
-        set => field = GameLanguage.IsLanguageValid(value) ? value : field;
+        set => field = Loc.Supports(value) ? value : field;
     } = GetSystemLanguage();
 
     [Description("Game used for the blank save when nothing is open.")]

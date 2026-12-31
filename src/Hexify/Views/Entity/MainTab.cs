@@ -74,9 +74,9 @@ public static class MainTab
         // PID
         var pid = f.Hex(() => ed.Pk.PID, v => { ed.Pk.PID = (uint)v; SyncTransferredConstant(ed.Pk); }, 8, 104).Id("pid");
         var reroll = Ui.IconBtn("shuffle", "New PID with the same gender and nature", () => ed.Change(pk => { if (CanRollPid(pk)) { pk.SetPIDGender(pk.Gender); SyncTransferredConstant(pk); } }), "small");
-        var shinyBtn = Ui.MenuBtn("Options", "chevron-down", () => ShinyMenu(ed), "small").Id("make-shiny");
-        var shiny = f.Toggle(null, () => ed.Pk.IsShiny, value => SetShiny(ed.Pk, value)).Named("Shiny").Id("shiny-toggle");
-        var finish = f.Label(() => !ed.Pk.IsShiny ? "Normal" : format < 8 ? "Shiny"
+        var shinyBtn = Ui.MenuBtn(Loc.Text("Options"), "chevron-down", () => ShinyMenu(ed), "small").Id("make-shiny");
+        var shiny = f.Toggle(null, () => ed.Pk.IsShiny, value => SetShiny(ed.Pk, value)).Named(Loc.Text("Shiny")).Id("shiny-toggle");
+        var finish = f.Label(() => !ed.Pk.IsShiny ? Loc.Text("Normal") : format < 8 ? Loc.Text("Shiny")
             : ShinyExtensions.GetType(ed.Pk) == Shiny.AlwaysSquare ? "Square shiny" : "Star shiny", "strong");
         var sparkle = f.Track(Ui.Ico("sparkles", 18), i => i.Res(Icon.ForegroundProperty, ed.Pk.IsShiny ? "Warn" : "Faint"));
         var shinyRow = Ui.Row("Auto,Auto,*,Auto", 8, shiny, sparkle, finish, shinyBtn);
@@ -86,13 +86,13 @@ public static class MainTab
             FormArgumentRow(ed),
             ed.Row("CHK_Nicknamed", "Nickname", nickRow),
             glyphs,
-            f.Row("Shiny", Ui.V(4, shinyRow,
+            f.Row(Loc.Text("Shiny"), Ui.V(4, shinyRow,
                 Ui.Txt(format <= 2 ? "Also changes the IVs" : "Changes the PID unless Options keeps it", "muted small wrap")), tip: format <= 2 ? "In this game, IVs decide whether a Pokémon is shiny." : "The switch updates the PID. Options can change the secret ID instead."),
             format >= 3 ? ed.Row("Label_PID", "PID", Ui.Hz(6, pid, reroll), Privacy.Shown, "Personality ID") : null,
-            format >= 2 || S.Settings.EntityEditor.ShowGenderGen1 ? f.Row("Gender", gender) : null,
+            format >= 2 || S.Settings.EntityEditor.ShowGenderGen1 ? f.Row(Loc.Text("Gender"), gender) : null,
             ed.Row("Label_CurLevel", "Level", S.Settings.EntityEditor.ShowExperienceBar ? Ui.V(5, levelRow, bar) : levelRow),
             Ui.Line().Pad(0, 4),
-            Ui.Txt("Attributes", "h3"),
+            Ui.Txt(Loc.Text("Attributes"), "h3"),
             format >= 3 ? ed.Row("Label_Nature", "Nature", format >= 8 ? nature : Ui.V(3, nature, natureHint)) : null,
             format >= 8 ? ed.Row("L_StatAlignment", "Stat alignment", Ui.V(3, align, natureHint), tip: "The nature used for stats (changed by Mints)") : null,
             format >= 3 ? ed.Row("Label_Ability", "Ability", abilityField) : null,

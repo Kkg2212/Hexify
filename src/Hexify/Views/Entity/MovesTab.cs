@@ -20,8 +20,8 @@ public static class MovesTab
             current.Children.Add(MoveRow(ed, i));
 
         var tools = Ui.Hz(6,
-            Ui.Btn("Fill PP", () => ed.Change(Heal), null, "small"),
-            Ui.Btn("Suggest", () => SuggestMoves(ed, false).Forget(), null, "small").Id("suggest-moves"),
+            Ui.Btn(Loc.Text("Fill PP"), () => ed.Change(Heal), null, "small"),
+            Ui.Btn(Loc.Text("Suggest"), () => SuggestMoves(ed, false).Forget(), null, "small").Id("suggest-moves"),
             Ui.MenuBtn(null, "ellipsis", () =>
             [
                 Ui.Item("Random suggested moves", () => SuggestMoves(ed, true).Forget(), "shuffle"),
@@ -36,7 +36,7 @@ public static class MovesTab
             var list = Ui.V(7);
             for (int i = 0; i < 4; i++)
                 list.Children.Add(RelearnRow(ed, i));
-            relearn = EntityEditor.Group(Loc.T("Main.GB_RelearnMoves", "Relearn moves"), Ui.Btn("Suggest", () => SuggestRelearn(ed).Forget(), null, "small"), list);
+            relearn = EntityEditor.Group(Loc.T("Main.GB_RelearnMoves", "Relearn moves"), Ui.Btn(Loc.Text("Suggest"), () => SuggestRelearn(ed).Forget(), null, "small"), list);
         }
 
         var records = Ui.Wrap(8,
@@ -52,7 +52,7 @@ public static class MovesTab
 
         return Ui.V(6,
             EntityEditor.GroupWith(Loc.T("Main.GB_CurrentMoves", "Current moves"), tools,
-                Ui.Row("*,Auto,Auto,Auto", 6, Ui.Txt("Move", "faint small"), Ui.Txt("PP", "faint small").W(46), Ui.Txt("PP Ups", "muted small").W(60), new Panel { Width = 18 }),
+                Ui.Row("*,Auto,Auto,Auto", 6, Ui.Txt(Loc.Text("Move"), "faint small"), Ui.Txt("PP", "faint small").W(46), Ui.Txt("PP Ups", "muted small").W(60), new Panel { Width = 18 }),
                 current),
             relearn, alpha, records.Children.Count == 0 ? null : records.Pad(0, 8, 0, 0));
     }

@@ -8,24 +8,51 @@ namespace Hexify.Services;
 public static class Loc
 {
     private static FrozenDictionary<string, string> Lines = FrozenDictionary<string, string>.Empty;
-    private static readonly FrozenDictionary<string, string> English = Read("en");
+    private static readonly FrozenDictionary<string, string> English = Read("lang_en");
+    private static FrozenDictionary<string, string> Interface = FrozenDictionary<string, string>.Empty;
+
+    /// <summary>Always a supported PKHeX code for game data, reports and exports.</summary>
     public static string Language { get; private set; } = GameLanguage.DefaultLanguage;
+    public static string UiLanguage { get; private set; } = GameLanguage.DefaultLanguage;
 
     public static readonly (string Code, string Name)[] Languages =
     [
-        ("en", "English"), ("ja", "日本語"), ("fr", "Français"), ("it", "Italiano"), ("de", "Deutsch"), ("es", "Español"),
-        ("es-419", "Español (LA)"), ("ko", "한국어"), ("zh-Hans", "简体中文"), ("zh-Hant", "繁體中文"),
+        ("en", "English"),
+        ("zh-Hans", "Chinese, Simplified (简体中文)"),
+        ("zh-Hant", "Chinese, Traditional (繁體中文)"),
+        ("fr", "French (Français)"),
+        ("de", "German (Deutsch)"),
+        ("hi", "Hindi (हिंदी)"),
+        ("id", "Indonesian (Bahasa Indonesia)"),
+        ("it", "Italian (Italiano)"),
+        ("ja", "Japanese (日本語)"),
+        ("ko", "Korean (한국어)"),
+        ("pl", "Polish (Polski)"),
+        ("pt-BR", "Portuguese, Brazil (Português do Brasil)"),
+        ("ru", "Russian (Русский)"),
+        ("es", "Spanish, Spain (Español de España)"),
+        ("es-419", "Spanish, Latin America (Español de Latinoamérica)"),
+        ("tr", "Turkish (Türkçe)"),
     ];
+
+    public static bool Supports(string code) => Languages.Any(l => l.Code == code);
 
     public static void Load(string language)
     {
-        Language = language;
-        Lines = language == "en" ? English : Read(language);
+        UiLanguage = Supports(language) ? language : GameLanguage.DefaultLanguage;
+        Language = GameLanguage.IsLanguageValid(UiLanguage) ? UiLanguage : GameLanguage.DefaultLanguage;
+        Lines = Language == "en" ? English : Read($"lang_{Language}");
+        // The two Spanish editions share interface wording but have distinct game resources.
+        Interface = UiLanguage == "en" ? FrozenDictionary<string, string>.Empty
+            : Read(UiLanguage == "es-419" ? "ui_es" : $"ui_{UiLanguage}");
     }
 
-    private static FrozenDictionary<string, string> Read(string language)
+    /// <summary>Only pass interface labels here. Never translate names or data from a save.</summary>
+    public static string Text(string english) => Interface.GetValueOrDefault(english, english);
+
+    private static FrozenDictionary<string, string> Read(string resource)
     {
-        var path = $"text/lang_{language}.txt";
+        var path = $"text/{resource}.txt";
         using var stream = SpriteStore.OpenAsset(path);
         if (stream is null)
             return FrozenDictionary<string, string>.Empty;
@@ -45,8 +72,8 @@ public static class Loc
     {
         // In English keep Hexify's own, clearer wording; other languages use the translated label.
         if (Language == "en")
-            return fallback;
-        return Lines.TryGetValue(key, out var v) && v.Length != 0 ? Clean(v) : fallback;
+            return Text(fallback);
+        return Lines.TryGetValue(key, out var v) && v.Length != 0 ? Clean(v) : Text(fallback);
     }
 
     /// <summary>The label exactly as PKHeX words it, or null when the key is unknown.</summary>

@@ -147,9 +147,9 @@ public sealed class Picker : Button
         var list = new ListBox { Background = Brushes.Transparent, SelectionMode = SelectionMode.Single };
         list.ItemTemplate = new FuncDataTemplate<ComboItem>((item, _) => item is null ? new Panel() : BuildRow(item));
         ScrollViewer.SetHorizontalScrollBarVisibility(list, ScrollBarVisibility.Disabled);
-        var search = new TextBox { PlaceholderText = "Search", Text = query, Margin = new Thickness(6, 6, 6, 2), IsVisible = _items.Count > SearchThreshold };
+        var search = new TextBox { PlaceholderText = Services.Loc.Text("Search"), Text = query, Margin = new Thickness(6, 6, 6, 2), IsVisible = _items.Count > SearchThreshold };
         search.Id("picker-search");
-        var empty = Ui.Txt("No matches", "faint small").Center().Pad(12).Show(false);
+        var empty = Ui.Txt(Services.Loc.Text("No matches"), "faint small").Center().Pad(12).Show(false);
 
         void Apply()
         {

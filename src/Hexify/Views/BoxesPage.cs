@@ -15,12 +15,12 @@ namespace Hexify.Views;
 public sealed class BoxesPage : AppPage
 {
     private static Session S => Session.Current;
-    public override string Title => S.Sav.HasBox ? Loc.T("Main.Tab_Box", "Boxes") : Loc.T("Main.Tab_PartyBattle", "Party");
+    public override string Title => S.Sav.HasBox ? Loc.Text("Boxes") : Loc.Text("Party");
 
     private readonly BoxView _box = new();
     private readonly BoxView _party = new();
     private readonly Picker _names = new() { MinWidth = 86, DropWidth = 230 };
-    private readonly TextBox _search = new() { PlaceholderText = "Search Pokémon", MinWidth = 100, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBox _search = new() { PlaceholderText = Loc.Text("Search Pokémon"), MinWidth = 100, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _matches = Ui.Txt("", "muted small num");
     private readonly Button _next, _previous;
     private readonly ContentControl _center = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
@@ -79,7 +79,7 @@ public sealed class BoxesPage : AppPage
         Control? party = null;
         if (sav.HasParty)
         {
-            party = new Border { Child = Ui.V(8, Ui.Row("*,Auto", 4, Ui.Txt(Loc.T("Main.Tab_PartyBattle", "Party"), "h3").Pad(4, 0, 0, 0), PartyMenu()), _party) }.Cls("panel");
+            party = new Border { Child = Ui.V(8, Ui.Row("*,Auto", 4, Ui.Txt(Loc.Text("Party"), "h3").Pad(4, 0, 0, 0), PartyMenu()), _party) }.Cls("panel");
             party.VerticalAlignment = VerticalAlignment.Top;
         }
         if (!sav.HasBox)
@@ -88,12 +88,12 @@ public sealed class BoxesPage : AppPage
         var left = Ui.IconBtn("chevron-left", "Previous box", () => Step(-1)).Id("box-prev");
         var right = Ui.IconBtn("chevron-right", "Next box", () => Step(1)).Id("box-next");
         var view = Ui.IconBtn("layout-grid", "Show all boxes", ToggleAll).Id("box-all");
-        var tools = Ui.MenuBtn("Organize", "arrow-down-up", OrganizeMenu, "small").Id("box-organize");
+        var tools = Ui.MenuBtn(Loc.Text("Organize"), "arrow-down-up", OrganizeMenu, "small").Id("box-organize");
         var data = Ui.MenuBtn(null, "ellipsis", DataMenu, "ghost", "Import and export");
         var bar = Ui.Row("Auto,Auto,*,Auto,Auto,Auto", 5, view, left, _names, right, tools, data);
         var main = Ui.G("*", "Auto,*", bar.Pad(0, 0, 0, 10).At(0), _center.At(1));
         var body = Ui.Row(party is null ? "*" : "Auto,*", 12, party is null ? [main] : [party, main]);
-        var add = Ui.Btn("Add Pokémon", SelectEmpty, "plus", "primary").Id("box-add")
+        var add = Ui.Btn(Loc.Text("Add Pokémon"), SelectEmpty, "plus", "primary").Id("box-add")
             .Tip("Select the first empty slot in this box");
         var search = Ui.Row("*,Auto,Auto,Auto", 8, _search, Ui.Hz(4, _matches, _previous, _next), _space, add);
         return Ui.Scroll(Ui.V(16, search, body, _extra).Pad(24, 8, 24, 32));

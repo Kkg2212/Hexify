@@ -58,12 +58,10 @@ public sealed class Session
 
     public void SetLanguage(string language)
     {
-        if (!GameLanguage.IsLanguageValid(language))
-            language = GameLanguage.DefaultLanguage;
-        Settings.Startup.Language = language;
-        GameInfo.CurrentLanguage = language;
         Loc.Load(language);
-        LocalizeUtil.InitializeStrings(language, Sav is FakeSaveFile ? null : Sav, HaX);
+        Settings.Startup.Language = Loc.UiLanguage;
+        GameInfo.CurrentLanguage = Loc.Language;
+        LocalizeUtil.InitializeStrings(Loc.Language, Sav is FakeSaveFile ? null : Sav, HaX);
         Reloaded?.Invoke();
     }
 

@@ -1,3 +1,9 @@
+## Choose your language
+
+Open **Settings → Language** to search 16 options by English or native name, including **Hindi (हिंदी)**. The interface updates immediately and remembers your choice. Switching languages preserves pending edits and leaves your save’s language unchanged.
+
+The six new choices cover the main controls. Hindi, Indonesian, Polish, Brazilian Portuguese, Russian and Turkish use English for game text. Some tools and help text remain in English.
+
 ## Download Hexify
 
 Choose the file ending below from **Assets**. Each app download includes the .NET runtime.

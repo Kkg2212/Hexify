@@ -32,7 +32,7 @@ public sealed class ReportPage : TablePage
     private IReadOnlyList<Row> _shown = [];
     private readonly TextBox _search = new() { PlaceholderText = "Search, e.g. shiny, pikachu, lv50" };
     private int _sort;
-    public override string Title => "Box report";
+    public override string Title => Loc.Text("Box report");
     public override IEnumerable<Control> Actions => [Ui.Btn("Export CSV…", () => Export().Forget(), "file-down", "small")];
 
     public ReportPage()
@@ -82,7 +82,7 @@ public sealed class EncountersPage : TablePage
     private IReadOnlyList<IEncounterable> _found = [];
     private int _species, _run;
     private string _status = "Choose a Pokémon to see every way to get it.";
-    public override string Title => "Encounters";
+    public override string Title => Loc.Text("Encounters");
 
     public EncountersPage()
     {
@@ -134,7 +134,7 @@ public sealed class GiftDatabasePage : TablePage
     private IReadOnlyList<MysteryGift> _shown = [];
     private bool _mine = true;
     private readonly TextBox _search = new() { PlaceholderText = "Pokémon, item or card title" };
-    public override string Title => "Gift database";
+    public override string Title => Loc.Text("Gift database");
 
     public GiftDatabasePage()
     {
@@ -170,7 +170,7 @@ public sealed class DatabasePage : TablePage
     private IReadOnlyList<Entry> _shown = [];
     private readonly TextBox _search = new() { PlaceholderText = "Search, e.g. shiny, pikachu, lv50" };
     private static string Folder => AppPaths.Ensure(S.Settings.LocalResources.GetDatabasePath());
-    public override string Title => "Pokémon database";
+    public override string Title => Loc.Text("Pokémon database");
     public override IEnumerable<Control> Actions => [Ui.Btn("Add files…", () => Add().Forget(), "file-up", "small"), Ui.Btn("Add my boxes", AddBoxes, "box", "small")];
 
     public DatabasePage()
@@ -238,7 +238,7 @@ public sealed class BatchPage : AppPage
     private static Session S => Session.Current;
     private readonly TextBox _text = new() { AcceptsReturn = true, MinHeight = 200, PlaceholderText = "=Species=25\n.CurrentLevel=50", FontFamily = new FontFamily("Menlo,Consolas,monospace"), VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Top };
     private readonly TextBlock _result = Ui.Txt("", "muted wrap");
-    public override string Title => "Batch editor";
+    public override string Title => Loc.Text("Batch editor");
     public override bool ShowsEntity => false;
 
     public BatchPage()

@@ -15,7 +15,16 @@ namespace Hexify.Views;
 /// <summary>Type to jump to any tool, page, action, box or stored Pokémon.</summary>
 public static class CommandPalette
 {
-    private sealed record Entry(string Text, string Kind, string Icon, Action Run, Avalonia.Media.Imaging.Bitmap? Image = null);
+    private sealed record Entry(string Text, string Kind, string Icon, Action Run, Avalonia.Media.Imaging.Bitmap? Image = null)
+    {
+        public string SearchText { get; init; } = Text;
+
+        public Entry Localized()
+        {
+            var label = Loc.Text(Text);
+            return label == Text ? this : this with { Text = label, SearchText = $"{label} {Text}" };
+        }
+    }
 
     public static async Task Show(Shell shell)
     {
@@ -29,6 +38,8 @@ public static class CommandPalette
             new("Pokémon database", "Page", "database", () => shell.Navigate("db")), new("Encounters", "Page", "map-pin", () => shell.Navigate("encounters")), new("Mystery Gift database", "Page", "gift", () => shell.Navigate("giftdb")),
             new("Batch editor", "Page", "layers", () => shell.Navigate("batch")), new("Box report", "Page", "table-2", () => shell.Navigate("report")), new("Settings", "Page", "settings", () => shell.Navigate("settings")), new("About and licenses", "Page", "info", () => shell.Navigate("about")),
         };
+        // Keep English shortcuts searchable. Only the built-in commands are interface strings.
+        commands = commands.ConvertAll(c => c.Localized());
         commands.AddRange(EditorRegistry.For(s.Sav).Select(t => new Entry(t.DisplayTitle, "Tool", t.Icon, () => shell.Navigate("tool:" + t.Id))));
         if (s.Sav.HasBox)
         {
@@ -50,7 +61,7 @@ public static class CommandPalette
             void Update()
             {
                 var q = box.Text ?? "";
-                var items = Picker.Find([.. commands.Select((c, i) => new ComboItem(c.Text, i))], q).Select(c => commands[c.Value]).Take(40).ToList();
+                var items = Picker.Find([.. commands.Select((c, i) => new ComboItem(c.SearchText, i))], q).Select(c => commands[c.Value]).Take(40).ToList();
                 if (PkmSearch.Parse(q) is { } filter && q.Trim().Length >= 2)
                     items.AddRange(stored.Where(c => filter(c.Entity)).Take(40).Select(c => new Entry($"{(c.Entity.IsNicknamed ? c.Entity.Nickname + " · " : "")}{GameInfo.Strings.Species[c.Entity.Species]}  Lv {c.Entity.CurrentLevel}", s.Describe(c.Source), "box", () => { if (c.Source is SlotInfoBox b) { shell.Navigate("boxes"); (shell.CurrentPage as BoxesPage)?.ShowBox(b.Box); } else shell.Navigate("boxes"); SlotActions.View(c.Source).Forget(); }, Sprite.Pokemon(c.Entity, 2))));
                 list.ItemsSource = items;

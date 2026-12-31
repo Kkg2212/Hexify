@@ -16,7 +16,7 @@ namespace Hexify.Views;
 public sealed class HomePage : AppPage
 {
     private static Session S => Session.Current;
-    public override string Title => S.HasRealSave ? "Overview" : "Open a save";
+    public override string Title => S.HasRealSave ? Loc.Text("Overview") : Loc.Text("Open a save");
     public override bool ShowsEntity => S.HasRealSave;
 
     private bool _pending;
@@ -64,12 +64,12 @@ public sealed class HomePage : AppPage
     private static Control Start()
     {
         var intro = Ui.V(16,
-            Ui.Txt("Drop a save, Pokémon, box or gift file onto this window. Hexify opens saves from Pokémon Red and Blue to Legends: Z-A.", "muted wrap").Also(t => { t.FontSize = 15; t.MaxWidth = 620; t.HorizontalAlignment = HorizontalAlignment.Left; }),
-            Ui.Wrap(8, Ui.Btn("Open file…", () => Files.OpenDialog().Forget(), null, "primary").Id("start-open"),
-                Ui.Btn("Find saves", () => FindSaves().Forget()).Id("start-find").Tip("Looks in the folders of Citra, Azahar, Lime3DS, Ryujinx, melonDS and OpenEmu, and on memory cards")));
+            Ui.Txt(Loc.Text("Drop a save, Pokémon, box or gift file onto this window. Hexify opens saves from Pokémon Red and Blue to Legends: Z-A."), "muted wrap").Also(t => { t.FontSize = 15; t.MaxWidth = 620; t.HorizontalAlignment = HorizontalAlignment.Left; }),
+            Ui.Wrap(8, Ui.Btn(Loc.Text("Open file…"), () => Files.OpenDialog().Forget(), null, "primary").Id("start-open"),
+                Ui.Btn(Loc.Text("Find saves"), () => FindSaves().Forget()).Id("start-find").Tip("Looks in the folders of Citra, Azahar, Lime3DS, Ryujinx, melonDS and OpenEmu, and on memory cards")));
 
         var recent = S.Settings.Startup.RecentlyLoaded.Where(File.Exists).Take(8).ToList();
-        var recents = Ui.Section("Recent files", recent.Count == 0 ? [Ui.Txt("No recent files", "muted")] : recent.Select(p =>
+        var recents = Ui.Section(Loc.Text("Recent files"), recent.Count == 0 ? [Ui.Txt(Loc.Text("No recent files"), "muted")] : recent.Select(p =>
         {
             var info = new FileInfo(p);
             var b = new Button { Content = Ui.Row("*,Auto", 12, Ui.V(2, Ui.Txt(info.Name, "strong"), Ui.Txt(info.DirectoryName, "faint small").Also(t => t.TextTrimming = TextTrimming.PrefixCharacterEllipsis)), Ui.Txt(info.LastWriteTime.ToString("d MMM yyyy, HH:mm"), "muted small num")) }.Cls("row").Named(info.Name);
@@ -80,8 +80,8 @@ public sealed class HomePage : AppPage
         var games = GameInfo.Sources.VersionDataSource.Where(v => ((GameVersion)v.Value).IsValidSavedVersion())
             .Select(v => new ComboItem(Loc.Game((GameVersion)v.Value), v.Value)).ToList();
         var pick = new Picker { Items = games, Value = (int)S.Settings.Startup.DefaultSaveVersion, Width = 240 };
-        var blank = Ui.Section("Start without a save", Ui.Txt("Creates an empty save for the game you choose. Export Pokémon from it as files or Showdown sets.", "muted wrap"),
-            Ui.Hz(8, pick, Ui.Btn("Create empty save", () => Files.NewBlank((GameVersion)pick.Value).Forget()).Id("start-blank")));
+        var blank = Ui.Section(Loc.Text("Start without a save"), Ui.Txt(Loc.Text("Creates an empty save for the game you choose. Export Pokémon from it as files or Showdown sets."), "muted wrap"),
+            Ui.Wrap(8, pick, Ui.Btn(Loc.Text("Create empty save"), () => Files.NewBlank((GameVersion)pick.Value).Forget()).Id("start-blank")));
         return Ui.V(32, intro, AdaptiveGrid.Create(424, 2, [recents, blank], 32)).MaxW(1160).Left();
     }
 
@@ -145,11 +145,11 @@ public sealed class HomePage : AppPage
             var ids = Enumerable.Range(1, sav.MaxSpeciesID).Select(i => (ushort)i).Where(i => DexEditor.Includes(sav, i)).ToArray();
             var caught = ids.Count(sav.GetCaught);
             var seen = ids.Count(sav.GetSeen);
-            facts.Add(Stat("Pokédex", "tool:pokedex", caught, $"of {ids.Length:N0} caught", caught, ids.Length,
+            facts.Add(Stat(Loc.Text("Pokédex"), "tool:pokedex", caught, $"of {ids.Length:N0} caught", caught, ids.Length,
                 caught == ids.Length ? $"{seen:N0} seen · every entry caught" : $"{seen:N0} seen · {ids.Length - caught:N0} left to catch").Id("overview-dex"));
         }
         if (sav.HasBox)
-            facts.Add(Stat("Boxes", "boxes", stored, $"of {sav.SlotCount:N0} slots used", stored, sav.SlotCount,
+            facts.Add(Stat(Loc.Text("Boxes"), "boxes", stored, $"of {sav.SlotCount:N0} slots used", stored, sav.SlotCount,
                 $"{sav.BoxCount} boxes{(shiny > 0 ? $" · {shiny:N0} shiny" : "")}").Id("overview-boxes"));
         facts.Add(SaveFacts(sav));
 
@@ -176,11 +176,11 @@ public sealed class HomePage : AppPage
                 conditions > 0 ? Ui.Chip(conditions == 1 ? "1 with a status condition" : $"{conditions} with a status condition", "warn") : null).Id("party-trouble");
             var hp = health.Length == 0 ? "" : $" · HP {health.Sum(p => (int)p.Stat_HPCurrent):N0} of {health.Sum(p => (int)p.Stat_HPMax):N0}";
             var summary = levels.Length == 0 ? "Empty. Select a slot to add a Pokémon" : $"{sav.PartyCount} of 6 · average level {levels.Average():0.#}{hp}";
-            team = Ui.SectionWith("Party", Ui.Btn(sav.HasBox ? "Open boxes" : "Edit party", () => Files.GoTo("boxes"), null, "link").Id("open-boxes"),
+            team = Ui.SectionWith(Loc.Text("Party"), Ui.Btn(sav.HasBox ? Loc.Text("Open boxes") : Loc.Text("Edit party"), () => Files.GoTo("boxes"), null, "link").Id("open-boxes"),
                 Ui.Row("Auto,*", 12, Ui.Txt(summary, "muted num").Id("party-summary"), trouble?.Left()).Pad(0, -6, 0, 0), view);
         }
         var tools = EditorRegistry.For(sav).Take(12).Select(t => (Control)ToolRow(t)).ToList();
-        var quick = tools.Count == 0 ? null : Ui.SectionWith("Tools for this game", Ui.Btn("All tools", () => Files.GoTo("tools"), null, "link"),
+        var quick = tools.Count == 0 ? null : Ui.SectionWith(Loc.Text("Tools for this game"), Ui.Btn(Loc.Text("All tools"), () => Files.GoTo("tools"), null, "link"),
             AdaptiveGrid.Create(250, 4, tools, 4, even: true));
         var figures = Ui.Card(AdaptiveGrid.Create(240, 3, facts, 32));
         return Ui.V(32, TrainerBanner(sav), team, figures, quick).MaxW(1480).Left();
@@ -195,15 +195,15 @@ public sealed class HomePage : AppPage
         }.Res(Border.BackgroundProperty, "Field").Res(Border.BorderBrushProperty, "Line");
         var revision = sav is ISaveFileRevision { SaveRevisionString: { Length: > 0 } r } ? $" · {r.Trim('-', ' ')}" : "";
         var game = $"{Loc.Game(sav.Version)} · Generation {sav.Generation}{revision}";
-        var edit = EditorRegistry.Find("trainer")?.Available(sav) == true ? Ui.Btn("Edit trainer", () => Files.GoTo("tool:trainer")).Id("edit-trainer").Top() : null;
-        var title = Ui.Txt(string.IsNullOrEmpty(sav.OT) ? "Trainer" : sav.OT, "h1").Also(t => { t.FontSize = 32; t.FontWeight = FontWeight.Medium; t.TextTrimming = TextTrimming.CharacterEllipsis; });
+        var edit = EditorRegistry.Find("trainer")?.Available(sav) == true ? Ui.Btn(Loc.Text("Edit trainer"), () => Files.GoTo("tool:trainer")).Id("edit-trainer").Top() : null;
+        var title = Ui.Txt(string.IsNullOrEmpty(sav.OT) ? Loc.Text("Trainer") : sav.OT, "h1").Also(t => { t.FontSize = 32; t.FontWeight = FontWeight.Medium; t.TextTrimming = TextTrimming.CharacterEllipsis; });
         var line = Ui.Hz(8, Shell.GameStrip(sav.Version, true, 14), Ui.Txt(game, "muted"));
 
         // The figures straight from the save, in one line, labels quiet and values in the data face.
         var facts = Ui.Wrap(24).Id("trainer-facts");
         void Fact(string label, string value, bool figure = true) => facts.Children.Add(Ui.Hz(6, Ui.Txt(label, "muted"), Ui.Txt(value, figure ? "data" : "").Also(t => t.FontSize = 14)));
-        Fact("Played", sav.PlayTimeString.Replace('ː', ':'));
-        if (sav.HasParty || sav is SAV7b) Fact("Money", $"{sav.Money:N0}");
+        Fact(Loc.Text("Played"), sav.PlayTimeString.Replace('ː', ':'));
+        if (sav.HasParty || sav is SAV7b) Fact(Loc.Text("Money"), $"{sav.Money:N0}");
         if (!Privacy.Hidden)
         {
             var six = sav.TrainerIDDisplayFormat == TrainerIDFormat.SixDigit;
@@ -212,7 +212,7 @@ public sealed class HomePage : AppPage
             Fact(sav.Generation >= 3 ? "ID / SID" : "ID", id);
         }
         if (sav.Language > 0)
-            Fact("Language", GameInfo.LanguageDataSource(sav.Generation, sav.Context).FirstOrDefault(l => l.Value == sav.Language)?.Text ?? "—", false);
+            Fact(Loc.Text("Language"), GameInfo.LanguageDataSource(sav.Generation, sav.Context).FirstOrDefault(l => l.Value == sav.Language)?.Text ?? "—", false);
         return new Border { Child = Ui.Row("Auto,*,Auto", 20, avatar, Ui.V(8, title, line, facts.Pad(0, 4, 0, 0)), edit) }.Cls("sheet").Id("trainer-banner");
     }
 
@@ -234,10 +234,10 @@ public sealed class HomePage : AppPage
         Control? check = pending ? Ui.Txt("Checksums refresh when you save", "muted small")
             : ok ? null : Ui.Hz(6, Ui.Ico("shield-alert", 14).Res(Icon.ForegroundProperty, "Bad"), Ui.Txt("Checksums don't match", "bad small"));
         var saved = sav is SAV6 s6 && s6.Played.LastSavedDate is not null ? Ui.Txt($"Last saved in the game {s6.Played.LastSavedTime.Replace('ː', ':')}", "muted small") : null;
-        return Ui.V(8, Ui.Txt("Save file", "muted").Pad(0, 2, 0, 2), file, saved, check?.Id("checksums"),
-            Ui.Wrap(8, Ui.Btn("Review all Pokémon", () => CheckAll().Forget(), null, "small").Id("check-all").Tip("Look for encounter notes and duplicates in every Pokémon"),
-                Ui.Btn("Backups", () => Shell.Reveal(S.Settings.LocalResources.GetBackupPath()), null, "small").Tip("Show the backups folder"),
-                string.IsNullOrEmpty(path) ? null : Ui.IconBtn("folder", "Show in folder", () => Shell.Reveal(path), "small")).Pad(0, 4, 0, 0)).Id("overview-file");
+        return Ui.V(8, Ui.Txt(Loc.Text("Save file"), "muted").Pad(0, 2, 0, 2), file, saved, check?.Id("checksums"),
+            Ui.Wrap(8, Ui.Btn(Loc.Text("Review all Pokémon"), () => CheckAll().Forget(), null, "small").Id("check-all").Tip("Look for encounter notes and duplicates in every Pokémon"),
+                Ui.Btn(Loc.Text("Backups"), () => Shell.Reveal(S.Settings.LocalResources.GetBackupPath()), null, "small").Tip("Show the backups folder"),
+                string.IsNullOrEmpty(path) ? null : Ui.IconBtn("folder", Loc.Text("Show in folder"), () => Shell.Reveal(path), "small")).Pad(0, 4, 0, 0)).Id("overview-file");
     }
 
     /// <summary>A tool as a row in a list: its name and what you can change there.</summary>

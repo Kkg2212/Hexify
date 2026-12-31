@@ -56,7 +56,18 @@ public sealed class EntityEditor : UserControl, IEntityEditor
         _tabs.SelectionChanged += (_, _) => ShowTab();
         _tabs.Id("entity-tabs");
         S.SaveLoaded += OnSaveLoaded;
-        S.Reloaded += () => { if (S.Sav is not FakeSaveFile) { if (_builtLanguage != Loc.Language) Rebuild(); SyncTarget(); F.Refresh(); } };
+        S.Reloaded += () =>
+        {
+            if (S.Sav is FakeSaveFile) return;
+            if (_builtLanguage != Loc.UiLanguage)
+            {
+                LegalMoves.ChangeMoveSource(GameInfo.FilteredSources.Moves);
+                LegalMoves.Display.ReloadMoves(LegalMoves.Info);
+                Rebuild();
+            }
+            SyncTarget();
+            F.Refresh();
+        };
         S.SlotsChanged += OnSlotsChanged;
         Content = _body;
     }
@@ -450,7 +461,7 @@ public sealed class EntityEditor : UserControl, IEntityEditor
         if (Pk.GetType() != type)
             Pk = S.Sav.BlankPKM;
         _builtFor = type;
-        _builtLanguage = Loc.Language;
+        _builtLanguage = Loc.UiLanguage;
         var selected = SelectedTab;
         _shownTab = -1;
         F.Clear();
@@ -482,8 +493,8 @@ public sealed class EntityEditor : UserControl, IEntityEditor
             page.IsVisible = false;
             _pages[key] = page;
             _pageHost.Children.Add(page);
-            var title = key == "legality" ? "Notes" : Loc.T(tkey, label);
-            if (key == "cosmetic" && Loc.Language == "en") title = "Looks";
+            var title = key == "legality" ? Loc.Text("Notes") : Loc.T(tkey, label);
+            if (key == "cosmetic" && Loc.Language == "en") title = Loc.Text("Looks");
             var caption = new Viewbox
             {
                 StretchDirection = Avalonia.Media.StretchDirection.DownOnly,

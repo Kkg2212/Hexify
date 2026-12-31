@@ -16,7 +16,7 @@ namespace Hexify.Views;
 
 public sealed class SettingsPage : AppPage
 {
-    public override string Title => "Settings";
+    public override string Title => Loc.Text("Settings");
     public override bool ShowsEntity => false;
 
     private readonly ContentControl _updates = new();
@@ -25,6 +25,7 @@ public sealed class SettingsPage : AppPage
     private readonly Dictionary<string, Bitmap?> _thumbs = [];
     private readonly Form _form = new();
     private readonly Shell _shell;
+    private readonly Picker _languagePicker = new() { Width = 392, DropWidth = 392 };
 
     public override void Leaving() => Updater.Changed -= _updatesChanged;
 
@@ -44,10 +45,10 @@ public sealed class SettingsPage : AppPage
         };
         var button = Updater.State switch
         {
-            UpdateStatus.Available => Ui.Btn("Update now", () => shell.UpdateNow().Forget(), null, "primary"),
+            UpdateStatus.Available => Ui.Btn(Loc.Text("Update now"), () => shell.UpdateNow().Forget(), null, "primary"),
             UpdateStatus.Ready => Ui.Btn("Restart to update", shell.RestartToUpdate, null, "primary"),
             UpdateStatus.Manual => Ui.Btn("Download", () => Shell.OpenWeb(Updater.Update!.Page), "external-link", "primary"),
-            _ => Ui.Btn("Check for updates", () => shell.CheckForUpdates().Forget()).Also(b => b.IsEnabled = Updater.State is not (UpdateStatus.Checking or UpdateStatus.Downloading)),
+            _ => Ui.Btn(Loc.Text("Check for updates"), () => shell.CheckForUpdates().Forget()).Also(b => b.IsEnabled = Updater.State is not (UpdateStatus.Checking or UpdateStatus.Downloading)),
         };
         _updates.Content = Ui.Row("*,Auto", 12, Ui.V(3, Ui.Txt($"Version {Updater.Current.ToString(3)}", "strong"), Ui.Txt(status, "muted wrap")), button.Id("check-updates"));
     }
@@ -68,42 +69,70 @@ public sealed class SettingsPage : AppPage
         var accents = Ui.Wrap(8, App.Accents.Select(x => (Control)f.Pill(
             Ui.Hz(8, new Border { Width = 12, Height = 12, CornerRadius = new Avalonia.CornerRadius(6), Background = new SolidColorBrush(App.AccentColors(x.Name).Light) }, Ui.Txt(x.Name)), () => a.Accent == x.Name, _ => a.Accent = x.Name, x.Name)
             .Tip(x.Name == App.GameAccent ? "The colour the open game is known by. Main buttons stay black or white" : null)));
-        var codes = Loc.Languages.Select(l => l.Code).ToList();
         bool Picture() => Backdrops.Find(a, a.Backdrop) is not null;
         ShowThemes();
         var dims = new[] { 20, 30, 40, 50, 60, 70, 80 };
-        var themes = Ui.Section("Themes",
-            Ui.Txt("A picture behind the whole window, under frosted glass panels. Hexify darkens it so text stays readable.", "muted wrap"),
+        Picker ThemeChoice<T>(Func<T> get, Action<T> set) where T : struct, Enum
+        {
+            var values = Enum.GetValues<T>();
+            return f.Pick([.. values.Select(v => Loc.Text(v.ToString()))], () => Array.IndexOf(values, get()), i => set(values[i]), 190);
+        }
+        var themes = Ui.Section(Loc.Text("Themes"),
+            Ui.Txt(Loc.Text("A picture behind the whole window, under frosted glass panels. Hexify darkens it so text stays readable."), "muted wrap"),
             _themes,
-            f.EnabledWhen(f.Row("Darken picture", f.Pick([.. dims.Select(p => new PKHeX.Core.ComboItem($"{p}%", p))], () => dims.OrderBy(d => Math.Abs(d - a.BackdropDim)).First(), v => a.BackdropDim = v, null, false, 190),
+            f.EnabledWhen(f.Row(Loc.Text("Darken picture"), f.Pick([.. dims.Select(p => new PKHeX.Core.ComboItem($"{p}%", p))], () => dims.OrderBy(d => Math.Abs(d - a.BackdropDim)).First(), v => a.BackdropDim = v, null, false, 190),
                 tip: "How dark the picture is behind the window. Bright pictures are darkened more when needed, so text stays readable."), Picture),
-            f.EnabledWhen(f.Row("Glass", f.PickEnum(() => a.Glass, v => a.Glass = v, 190), tip: "How much the panels blur the picture behind them"), Picture),
-            f.EnabledWhen(f.Row("Show Pokémon", f.Toggle(null, () => a.ShowPartner, v => a.ShowPartner = v), tip: "Shows the theme's Pokémon in the sidebar when there's room for it."), Picture));
-        var look = Ui.Section("Look and language",
-            f.EnabledWhen(f.Row("Light or dark", f.PickEnum(() => a.Theme, v => a.Theme = v, 190), tip: "Picture themes are always dark, so this applies when no picture is chosen."), () => !Picture()), f.Row("Accent", accents),
-            f.Row("Auto-apply edits", f.Toggle(null, () => a.AutoApply, v => a.AutoApply = v), tip: "Apply edits to the selected Pokémon after you pause typing. Adding or replacing a Pokémon still needs your confirmation. Save writes changes to the file."),
-            f.Row("Size", f.Pick([.. new[] { 80, 90, 100, 110, 125, 140, 160 }.Select(p => new PKHeX.Core.ComboItem($"{p}%", p))], () => a.Scale, v => a.Scale = v, null, false, 190)),
-            f.Row("Language", f.Pick([.. Loc.Languages.Select(l => l.Name)], () => codes.IndexOf(s.Settings.Startup.Language), v => s.SetLanguage(codes[v]), 190), tip: "Names of Pokémon, moves, items and game text"));
+            f.EnabledWhen(f.Row(Loc.Text("Glass"), ThemeChoice(() => a.Glass, v => a.Glass = v), tip: "How much the panels blur the picture behind them"), Picture),
+            f.EnabledWhen(f.Row(Loc.Text("Show Pokémon"), f.Toggle(null, () => a.ShowPartner, v => a.ShowPartner = v), tip: "Shows the theme's Pokémon in the sidebar when there's room for it."), Picture));
+        var look = Ui.Section(Loc.Text("Appearance"),
+            f.EnabledWhen(f.Row(Loc.Text("Light or dark"), ThemeChoice(() => a.Theme, v => a.Theme = v), tip: "Picture themes are always dark, so this applies when no picture is chosen."), () => !Picture()), f.Row(Loc.Text("Accent"), accents),
+            f.Row(Loc.Text("Auto-apply edits"), f.Toggle(null, () => a.AutoApply, v => a.AutoApply = v), tip: "Apply edits to the selected Pokémon after you pause typing. Adding or replacing a Pokémon still needs your confirmation. Save writes changes to the file."),
+            f.Row(Loc.Text("Size"), f.Pick([.. new[] { 80, 90, 100, 110, 125, 140, 160 }.Select(p => new PKHeX.Core.ComboItem($"{p}%", p))], () => a.Scale, v => a.Scale = v, null, false, 190)));
 
         Control Part(string label, Func<bool> get, Action<bool> set, string tip) => f.EnabledWhen(f.Row(label, f.Toggle(null, get, set), tip: tip), () => !a.ReduceMotion);
-        var motion = Ui.Section("Animations",
-            f.Row("Animations", f.Toggle(null, () => !a.ReduceMotion, v => a.ReduceMotion = !v), tip: "Turns every animation on or off"),
-            f.EnabledWhen(f.Row("Speed", f.PickEnum(() => a.AnimationSpeed, v => a.AnimationSpeed = v, 190)), () => !a.ReduceMotion),
-            Part("Pages", () => a.AnimatePages, v => a.AnimatePages = v, "Pages, tabs and the Pokémon editor slide in and out"),
-            Part("Pop-ups", () => a.AnimatePopups, v => a.AnimatePopups = v, "Menus, dialogs, tooltips and messages fade in and out"),
-            Part("Controls", () => a.AnimateControls, v => a.AnimateControls = v, "Buttons, switches, tabs and lists react to the pointer"),
+        var motion = Ui.Section(Loc.Text("Animations"),
+            f.Row(Loc.Text("Animations"), f.Toggle(null, () => !a.ReduceMotion, v => a.ReduceMotion = !v), tip: "Turns every animation on or off"),
+            f.EnabledWhen(f.Row(Loc.Text("Speed"), ThemeChoice(() => a.AnimationSpeed, v => a.AnimationSpeed = v)), () => !a.ReduceMotion),
+            Part(Loc.Text("Pages"), () => a.AnimatePages, v => a.AnimatePages = v, "Pages, tabs and the Pokémon editor slide in and out"),
+            Part(Loc.Text("Pop-ups"), () => a.AnimatePopups, v => a.AnimatePopups = v, "Menus, dialogs, tooltips and messages fade in and out"),
+            Part(Loc.Text("Controls"), () => a.AnimateControls, v => a.AnimateControls = v, "Buttons, switches, tabs and lists react to the pointer"),
             Part("Pokémon", () => a.AnimateSlots, v => a.AnimateSlots = v, "Boxes slide as you page through them, and Pokémon grow under the pointer and fade in and out of slots"),
             f.When(Ui.Txt("Your system is set to reduce motion, so things fade and don't move.", "muted small wrap").Id("motion-calm"), () => Hexify.Theme.Motion.Calm && !a.ReduceMotion));
 
         var groups = typeof(AppSettings).GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Where(p => p.PropertyType.IsClass && p.GetCustomAttribute<BrowsableAttribute>()?.Browsable != false && p.Name is not ("SlotExport" or "EntityDb" or "EncounterDb" or "MysteryDb" or "Report" or "Appearance" or "Backup")).ToList();
-        var rest = Ui.Section("Everything else", Lists.MasterDetail(f, () => groups, g => Ui.Txt(Loc.Words(g.Name)),
+        var rest = Ui.Section(Loc.Text("Everything else"), Lists.MasterDetail(f, () => groups, g => Ui.Txt(Loc.Words(g.Name)),
             (df, g) => Ui.V(12, Ui.Txt(Loc.Words(g.Name), "h3"), PropertyPanel.Build(df, () => g.GetValue(s.Settings)!, null, 0, "", 260)), 220, 520));
-        var folder = Ui.Section("Files", Ui.Txt($"Save replaces the open file without creating a backup. Settings are kept in {AppPaths.Root}", "muted wrap"));
+        var folder = Ui.Section(Loc.Text("Files"), Ui.Txt($"Save replaces the open file without creating a backup. Settings are kept in {AppPaths.Root}", "muted wrap"));
         ShowUpdates(shell);
         Updater.Changed += _updatesChanged = () => ShowUpdates(shell);
-        var updates = Ui.Section("Updates", _updates);
-        Content = Ui.Scroll(Ui.V(16, themes, look, motion, updates, rest, folder).Pad(24, 8, 24, 32).MaxW(1500).Left());
+        var updates = Ui.Section(Loc.Text("Updates"), _updates);
+        Content = Ui.Scroll(Ui.V(16, LanguageSection(), themes, look, motion, updates, rest, folder).Pad(24, 8, 24, 32).MaxW(1500).Left());
+    }
+
+    private Control LanguageSection()
+    {
+        var languages = Loc.Languages;
+        var label = Loc.Text("Language");
+        // Keep an English landmark for anyone trying to switch back.
+        var title = label == "Language" ? label : $"{label} / Language";
+        var field = _languagePicker.Named(title).Id("app-language");
+        field.Items = [.. languages.Select((l, i) => new PKHeX.Core.ComboItem(l.Name, i))];
+        field.Value = Array.FindIndex(languages, l => l.Code == Loc.UiLanguage);
+        // A language change rebuilds the labels once, without reapplying unrelated settings.
+        field.Edited += index =>
+        {
+            var session = Session.Current;
+            session.SetLanguage(languages[index].Code);
+            session.Settings.Save();
+            _shell.Navigate("settings");
+            if (_shell.CurrentPage is SettingsPage next)
+                next._languagePicker.Focus();
+        };
+        var hint = Loc.UiLanguage == Loc.Language
+            ? Loc.Text("Changes the interface and game text in Hexify only. Your save stays in its original language.")
+            : Loc.Text("Game text and untranslated labels appear in English. Your save stays in its original language.");
+        return Ui.SectionWith(title, field, Ui.Txt(hint, "muted small wrap"));
     }
 
     // Themes
@@ -199,7 +228,7 @@ public sealed class SettingsPage : AppPage
         if (b is null)
         {
             var plain = new Border { Child = Ui.Ico("square-dashed", 26).Center().Mid().Res(Icon.ForegroundProperty, "Faint") }.Res(Border.BackgroundProperty, "Field");
-            return Option(plain, "None", "Plain light or dark look", on, () => Choose(null), "none");
+            return Option(plain, Loc.Text("None"), Loc.Text("Plain light or dark look"), on, () => Choose(null), "none");
         }
         var picture = new Panel();
         if (Thumb(b) is { } thumb)
@@ -224,7 +253,7 @@ public sealed class SettingsPage : AppPage
     {
         var plus = new Border { Child = Ui.V(6, Ui.Ico("image-plus", 26).Center().Res(Icon.ForegroundProperty, "Faint"), Ui.Txt("JPEG, PNG, WebP, GIF or BMP", "faint caption").Center()).Center().Mid() }
             .Res(Border.BackgroundProperty, "Field");
-        return Option(plus, "Add your own…", "Any picture on this computer", false, () => AddPicture().Forget(), "add");
+        return Option(plus, Loc.Text("Add your own…"), Loc.Text("Any picture on this computer"), false, () => AddPicture().Forget(), "add");
     }
 
     private static Control? Credit(Backdrop? b)
@@ -246,7 +275,7 @@ public sealed class SettingsPage : AppPage
 
 public sealed class AboutPage : AppPage
 {
-    public override string Title => "About and licenses";
+    public override string Title => Loc.Text("About and licenses");
     public override bool ShowsEntity => false;
 
     public AboutPage()

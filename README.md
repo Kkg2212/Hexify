@@ -22,6 +22,12 @@ On a Mac, **Apple menu → About This Mac** shows which chip you have. The `sour
 
 macOS or Windows may warn you because these builds lack a verified publisher signature. Check that you downloaded the file from **Kkg2212/Hexify**. If you’re unsure about a warning, stop before opening it.
 
+## Choose a language
+
+Open **Settings → Language** or press **⌘,** on Mac or **Ctrl+,** on Windows. Search by English or native name, for example **Hindi (हिंदी)**. Hexify remembers your choice and leaves your save’s language alone.
+
+The picker has 16 options. Game text follows the selection for English, French, German, Italian, Japanese, Korean, both Spanish variants and both Chinese scripts. Hindi, Indonesian, Polish, Brazilian Portuguese, Russian and Turkish translate the main controls and use English game text. Some tools, messages and help text are still in English.
+
 ## Make your first edit
 
 1. **Close the game or emulator and back up your save.** Keep the original somewhere separate. Open a working copy of the in-game save in Hexify. Console saves must already be exported and decrypted.
